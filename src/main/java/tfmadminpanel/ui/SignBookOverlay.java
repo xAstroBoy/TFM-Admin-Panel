@@ -100,6 +100,20 @@ public final class SignBookOverlay extends CompatWidget {
                     : (unread > 0 ? ("Spy (" + unread + ")") : "Sign/Book");
             int color = flagged > 0 ? 0xFFFF7777 : (unread > 0 ? 0xFFFFCC55 : 0xFFC9D4E3);
             g.text(font, label, x + 20, y + 5, color, false);
+            if (hov) {
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.literal("Sign & Book Spy (" + SignBookSpyStore.snapshot().size() + " captured)")
+                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                tip.add(Component.literal("Left-click to open · Right-drag to move").withStyle(ChatFormatting.GRAY));
+                List<Entry> recent = SignBookSpyStore.snapshot();
+                for (int i = 0; i < Math.min(4, recent.size()); i++) {
+                    Entry re = recent.get(i);
+                    String line = (re.kind == Kind.SIGN ? "[S] " : "[B] ") + re.player + ": " + re.summary;
+                    if (line.length() > 52) line = line.substring(0, 52) + "...";
+                    tip.add(Component.literal(line).withStyle(re.flagged ? ChatFormatting.RED : ChatFormatting.WHITE));
+                }
+                g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+            }
             return;
         }
 
@@ -241,21 +255,30 @@ public final class SignBookOverlay extends CompatWidget {
         if (mx < getX() || mx >= getX() + getWidth() || my < getY() || my >= getY() + getHeight()) {
             return false;
         }
-        if (event.button() != 0) return true;
 
         int x = getX();
         int y = getY();
         int w = getWidth();
 
         if (!expanded) {
-            dragging = true;
-            dragMoved = false;
-            dragStartX = (int) mx;
-            dragStartY = (int) my;
-            dragOffX = (int) mx - x;
-            dragOffY = (int) my - y;
+            if (event.button() == 1) {
+                dragging = true;
+                dragMoved = false;
+                dragStartX = (int) mx;
+                dragStartY = (int) my;
+                dragOffX = (int) mx - x;
+                dragOffY = (int) my - y;
+                return true;
+            }
+            if (event.button() == 0) {
+                expanded = true;
+                SignBookSpyStore.markRead();
+                syncBounds();
+                return true;
+            }
             return true;
         }
+        if (event.button() != 0) return true;
 
         // Header buttons
         int closeX = x + w - 16;
@@ -371,16 +394,10 @@ public final class SignBookOverlay extends CompatWidget {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (!dragging) return false;
         dragging = false;
-        if (dragMoved) {
-            AdminPresets.Data d = AdminPresets.get();
-            d.signBookX = getX();
-            d.signBookY = getY();
-            AdminPresets.save();
-        } else if (!expanded) {
-            expanded = true;
-            SignBookSpyStore.markRead();
-            syncBounds();
-        }
+        AdminPresets.Data d = AdminPresets.get();
+        d.signBookX = getX();
+        d.signBookY = getY();
+        AdminPresets.save();
         return true;
     }
 
