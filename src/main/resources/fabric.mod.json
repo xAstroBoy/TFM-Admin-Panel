@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "tfmadminpanel",
+  "version": "${version}",
+  "name": "TFM Admin Panel",
+  "description": "Standalone TotalFreedomMod & CoreProtect admin control panel with live player selector, ban assist, server toggles, command browser, and programmable macros.",
+  "authors": ["xAstroBoy"],
+  "license": "GPL-3.0-only",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "tfmadminpanel.TfmAdminPanel"
+    ]
+  },
+  "mixins": [
+    "tfmadminpanel.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "${minecraft_dep}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

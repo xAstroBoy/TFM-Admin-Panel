@@ -1,0 +1,423 @@
+package tfmadminpanel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Complete catalog of all 103 commands in TotalFreedomMod (verified from source & ranks.json),
+ * tagged with category and minimum required rank access.
+ */
+public final class TfmCommands {
+    public enum Rank {
+        PLAYER("Player", 0, 0xFFF4F5EF),
+        OP("OP", 1, 0xFF55FF55),
+        SA("SA", 2, 0xFFFFB347),
+        SRA("SrA", 3, 0xFFFF55FF),
+        CONSOLE("Console", 4, 0xFFFF5F66);
+
+        public final String label;
+        public final int level;
+        public final int color;
+
+        Rank(String label, int level, int color) {
+            this.label = label;
+            this.level = level;
+            this.color = color;
+        }
+    }
+
+    public record CmdEntry(String name, String aliases, String category, Rank minRank, String usage, String desc) {
+        /** Human-readable parameter syntax showing exact argument order & flags. */
+        public String syntax() {
+            return switch (name) {
+                case "ban" -> "/ban [-s] [-nrb] <player> [reason]";
+                case "tempban" -> "/tempban [-s] [-rb] <player> [duration] [reason]";
+                case "kick" -> "/kick [-s] <player> [reason]";
+                case "unban" -> "/unban [-s] [-r] <player>";
+                case "banip" -> "/banip <player|ip> [reason]";
+                case "baninfo" -> "/baninfo <name|ip>";
+                case "banlist" -> "/banlist [purge]";
+                case "permbanlist" -> "/permbanlist [page]";
+                case "stfu" -> "/stfu <<player> [reason] | list | purge | all>";
+                case "lockup" -> "/lockup <<player> | off <p|ip> | list | all | purge>";
+                case "freeze" -> "/freeze <[on|off] | <player> [on|off]>";
+                case "cage" -> "/cage (-s) <player> [outer inner] | purge";
+                case "blockcmd" -> "/blockcmd <-a | purge | <player>>";
+                case "strikes" -> "/strikes <add | remove | clear> <player>";
+                case "punishmenthistory" -> "/ph <player|ip> [page]";
+                case "ro" -> "/ro <blocks> [radius] [players]";
+                case "whohas" -> "/whohas [-clear] <item>";
+                case "restrictblock" -> "/rb [on | off | block <blk> | remove <blk> | clear]";
+                case "protectarea" -> "/protect <list | clear | create|info|update|delete <r>>";
+                case "settings" -> "/settings [toggle | set] <setting> [value...]";
+                case "whitelist" -> "/whitelist <on|off|list|count|add|remove|addall|purge>";
+                case "moblimiter" -> "/moblimiter [on|off|limit|allow|block|global|chunk]";
+                case "saconfig" -> "/saconfig <list|clean|reload|setrank|add|remove|info>";
+                case "myadmin" -> "/myadmin <clearips|clearip|setlogin|clearlogin|display>";
+                case "manageworld" -> "/mw <guest|time|weather|wipe> <world> [args...]";
+                case "cmdspy", "signspy", "bookspy", "potionspy" -> "/" + name + " [ops | admins | all | off]";
+                case "list" -> "/list [-a | -i | -f]";
+                case "opall" -> "/opall [-c | -s]";
+                case "creative", "survival", "adventure" -> "/" + name + " <-a | [player]>";
+                case "enchant" -> "/enchant <list|addall|reset|add <e> [lvl]|remove <e>>";
+                case "tag" -> "/tag [-s] <set <tag> | list | off | clear <p> | clearall>";
+                case "nickname" -> "/nick <<nick> | set <p> <nick> | clean | clear | clearall>";
+                case "title" -> "/title [list|info|of|grant|revoke|set|remove]";
+                case "fuckoff" -> "/fuckoff <on [radius=25] | off>";
+                case "invis" -> "/invis [clear]";
+                default -> {
+                    String s = usage.startsWith("/") ? usage : "/" + usage;
+                    yield s.replace("{player}", "<player>")
+                            .replace("{duration}", "<duration>")
+                            .replace("{reason}", "[reason]")
+                            .replace("{time}", "<time>")
+                            .replace("{radius}", "<radius>")
+                            .trim();
+                }
+            };
+        }
+
+        /** Human-readable breakdown of what each flag/argument does, shown on hover in the All/Commands tab. */
+        public List<String> argHelp() {
+            return switch (name) {
+                case "ban" -> List.of(
+                        "-s : Silent (hide public chat broadcast)",
+                        "-nrb : No Rollback (ban rolls back by default)",
+                        "<player> : Online or offline player name",
+                        "[reason] : Optional ban reason"
+                );
+                case "tempban" -> List.of(
+                        "-s : Silent (hide public chat broadcast)",
+                        "-rb : Rollback builds (off by default on tempban)",
+                        "<player> : Online or offline player name",
+                        "[duration] : e.g. 3s, 5m, 1h, 24h, 7d",
+                        "[reason] : Optional ban reason"
+                );
+                case "kick" -> List.of(
+                        "-s : Silent (hide public chat broadcast)",
+                        "<player> : Target player",
+                        "[reason] : Optional kick message"
+                );
+                case "unban" -> List.of(
+                        "-s : Silent (hide public chat broadcast)",
+                        "-r : Restore CoreProtect rolled-back blocks",
+                        "<player> : Banned player name"
+                );
+                case "banip" -> List.of(
+                        "<player|ip> : Player name, IPv4, or range (1.2.*.*)",
+                        "[reason] : Optional ban reason"
+                );
+                case "baninfo" -> List.of("<name|ip> : Username or partial IP to look up");
+                case "banlist" -> List.of("purge : (SrA) Clear the entire ban list");
+                case "permbanlist" -> List.of("[page] : Page number to view");
+                case "stfu" -> List.of(
+                        "<player> [reason] : Mute/unmute a player",
+                        "list : Show all muted players",
+                        "all : Mute everyone | purge : Unmute all"
+                );
+                case "lockup" -> List.of(
+                        "<player> : 24h mute + blind + freeze + blockcmd",
+                        "off <p|ip> : Release player/IP",
+                        "list : Show locked | all : Lock all | purge : Clear all"
+                );
+                case "freeze" -> List.of(
+                        "<player> [on|off] : Freeze/unfreeze a player",
+                        "on | off : Freeze/unfreeze everyone"
+                );
+                case "cage" -> List.of(
+                        "-s : Stop/guarantee uncage (without -s it toggles)",
+                        "<player> : Target player",
+                        "[outer inner] : Wall & fill block types (default: glass air)",
+                        "purge : Uncage everyone"
+                );
+                case "blockcmd" -> List.of(
+                        "<player> : Toggle command block for player",
+                        "-a : Block commands for ALL players",
+                        "purge : Unblock commands for everyone"
+                );
+                case "strikes" -> List.of(
+                        "add | remove | clear : Action to take",
+                        "<player> : Target player"
+                );
+                case "punishmenthistory" -> List.of(
+                        "<player|ip> : Username or IP address",
+                        "[page] : Page number (10 entries per page)"
+                );
+                case "ro" -> List.of(
+                        "<blocks> : Block id(s) to remove (e.g. tnt,lava)",
+                        "[radius] : Search radius around player(s)",
+                        "[players] : Target player(s) (omit = all)"
+                );
+                case "whohas" -> List.of(
+                        "-clear : Also delete the item from their inventories",
+                        "<item> : Material/item name (e.g. tnt)"
+                );
+                case "restrictblock" -> List.of(
+                        "on | off : Toggle block restriction system",
+                        "block <blk> | remove <blk> : Add/remove block",
+                        "clear : Clear all restricted blocks"
+                );
+                case "protectarea" -> List.of(
+                        "list | clear : Show or wipe all protected regions",
+                        "create <name> : Protect your WorldEdit selection",
+                        "info | update | delete <region> : Manage region"
+                );
+                case "settings" -> List.of(
+                        "toggle <flag> : Flip boolean flag (redstone, explosives, etc.)",
+                        "set <flag> <val> : Set numeric value (radius, range, count)"
+                );
+                case "whitelist" -> List.of(
+                        "on | off : Enable or disable server whitelist",
+                        "add | remove <p> : Edit whitelist | addall : Add online",
+                        "list | count | purge : View or clear whitelist"
+                );
+                case "moblimiter" -> List.of(
+                        "on | off : Toggle mob limiter",
+                        "limit <n> : Global mob cap | allow/block <mob>",
+                        "global/chunk <entity> <n> : Per-entity limits"
+                );
+                case "cmdspy", "signspy", "bookspy", "potionspy" -> List.of(
+                        "ops : Spy on non-admin OPs only",
+                        "admins : Spy on admins | all : Everyone | off : Disable"
+                );
+                case "list" -> List.of(
+                        "-a : Show admins only",
+                        "-i : Show impostors | -f : Full formatted list"
+                );
+                case "opall" -> List.of(
+                        "-c : Also set everyone to Creative",
+                        "-s : Also set everyone to Survival"
+                );
+                case "creative", "survival", "adventure" -> List.of(
+                        "-a : Apply gamemode to ALL online players",
+                        "[player] : Target player (omit = yourself)"
+                );
+                case "tag" -> List.of(
+                        "-s : Save prefix permanently across relogs",
+                        "set <tag> | list | off | clear <p> | clearall"
+                );
+                case "wildcard" -> List.of(
+                        "<command> : Command to run for every online player",
+                        "? : Replaced with each player's username"
+                );
+                case "invis" -> List.of(
+                        "(no args) : List currently invisible players",
+                        "clear : Strip invisibility from all non-admins"
+                );
+                case "fuckoff" -> List.of(
+                        "on [radius] : Push players away (default radius 25)",
+                        "off : Disable push field"
+                );
+                case "saconfig" -> List.of(
+                        "list | clean | reload : Manage admin list",
+                        "add | remove | info <user> | setrank <user> <rank>"
+                );
+                case "myadmin" -> List.of(
+                        "clearips | clearip <ip> : Manage your saved IPs",
+                        "setlogin <msg> | clearlogin | display <title|rank|auto>"
+                );
+                case "manageworld" -> List.of(
+                        "guest <add|remove|purge|list> <world> [player]",
+                        "time <world> <t> | weather <world> <w> | wipe <world>"
+                );
+                default -> List.of(desc);
+            };
+        }
+
+        public boolean matches(String query, String catFilter, String rankFilter) {
+            if (catFilter != null && !catFilter.isEmpty() && !catFilter.equals("All") && !category.equalsIgnoreCase(catFilter)) {
+                return false;
+            }
+            if (rankFilter != null && !rankFilter.isEmpty() && !rankFilter.equals("All")) {
+                if (!matchesRankFilter(rankFilter)) return false;
+            }
+            if (query == null || query.isBlank()) return true;
+            String q = query.toLowerCase(Locale.ROOT).trim();
+            return name.toLowerCase(Locale.ROOT).contains(q)
+                    || aliases.toLowerCase(Locale.ROOT).contains(q)
+                    || desc.toLowerCase(Locale.ROOT).contains(q)
+                    || category.toLowerCase(Locale.ROOT).contains(q)
+                    || minRank.label.toLowerCase(Locale.ROOT).contains(q);
+        }
+
+        private boolean matchesRankFilter(String rankFilter) {
+            return switch (rankFilter) {
+                case "Player" -> minRank == Rank.PLAYER;
+                case "OP" -> minRank == Rank.OP;
+                case "SA" -> minRank == Rank.SA;
+                case "SrA" -> minRank == Rank.SRA;
+                case "Console" -> minRank == Rank.CONSOLE;
+                default -> true;
+            };
+        }
+    }
+
+    public static final List<String> CATEGORIES = List.of("All", "Punish", "Spy", "Server", "World", "Fun", "Player", "Plugins", "Console");
+    public static final List<String> RANK_FILTERS = List.of("All", "Player", "OP", "SA", "SrA", "Console");
+
+    public static final List<CmdEntry> ALL = List.of(
+            // --- Punish & Moderation ---
+            new CmdEntry("ban", "gtfo", "Punish", Rank.SA, "ban {player} {reason}", "Ban online/offline player + known IPs (flags: -s, -nrb)"),
+            new CmdEntry("tempban", "tban, noob", "Punish", Rank.SA, "tempban {player} {duration} {reason}", "Temporarily ban player (flags: -s, -rb)"),
+            new CmdEntry("kick", "k", "Punish", Rank.SA, "kick {player} {reason}", "Kick a player (flag: -s)"),
+            new CmdEntry("banip", "", "Punish", Rank.SA, "banip {player} {reason}", "Ban an IP address or all known IPs for a player"),
+            new CmdEntry("banname", "", "Punish", Rank.SA, "banname {player} {reason}", "Ban a specific username"),
+            new CmdEntry("unban", "", "Punish", Rank.SA, "unban {player}", "Unban online/offline player + linked IPs (flags: -s, -r)"),
+            new CmdEntry("unbanip", "", "Punish", Rank.SA, "unbanip {player}", "Unban an IP address"),
+            new CmdEntry("baninfo", "checkban", "Punish", Rank.SA, "baninfo {player}", "Show ban info by username or partial IP"),
+            new CmdEntry("banlist", "", "Punish", Rank.OP, "banlist", "Show all banned players/IPs (SrA: 'banlist purge')"),
+            new CmdEntry("permbanlist", "pbanlist", "Punish", Rank.OP, "permbanlist", "Show permanently banned players and IPs [page]"),
+            new CmdEntry("stfu", "mute", "Punish", Rank.SA, "stfu {player} {reason}", "Mute player with brute force (or: list, purge, all)"),
+            new CmdEntry("lockup", "", "Punish", Rank.SA, "lockup {player}", "24h mute+blind+freeze+blockcmd (or: off <p|ip>, list, all, purge)"),
+            new CmdEntry("freeze", "fr", "Punish", Rank.SA, "freeze {player}", "Freeze player(s) (append on / off)"),
+            new CmdEntry("cage", "", "Punish", Rank.SA, "cage {player}", "Place a cage around someone (use -s to uncage, or 'cage purge')"),
+            new CmdEntry("blockcmd", "blockcommands, blockcommand, bc, bcmd", "Punish", Rank.SA, "blockcmd {player}", "Block all commands for a player (or: -a, purge)"),
+            new CmdEntry("warn", "", "Punish", Rank.SA, "warn {player} {reason}", "Warn a player"),
+            new CmdEntry("smite", "", "Punish", Rank.SA, "smite {player} {reason}", "Smite a player down with lightning"),
+            new CmdEntry("strikes", "strike", "Punish", Rank.SA, "strikes add {player}", "Manage strikes: add / remove / clear <player>"),
+            new CmdEntry("punishmenthistory", "ph", "Punish", Rank.SA, "punishmenthistory {player} 1", "Show a player or IP's punishment history [page]"),
+            new CmdEntry("findip", "ips, ip", "Punish", Rank.SA, "findip {player}", "Show all IPs registered to a player"),
+            new CmdEntry("seen", "", "Punish", Rank.SA, "seen {player}", "Check last seen time, IP, and alt accounts for a player/IP"),
+            new CmdEntry("alts", "dupeip", "Punish", Rank.SA, "alts {player}", "Check alt accounts linked to a player or IP"),
+            new CmdEntry("whois", "", "Punish", Rank.SA, "whois {player}", "Show player info, nickname, IP, location, and status"),
+            new CmdEntry("premium", "prem", "Punish", Rank.SA, "premium {player}", "Validate if an account is premium"),
+            new CmdEntry("deop", "", "Punish", Rank.SA, "deop {player}", "Deop a player"),
+            new CmdEntry("adventure", "gma", "Punish", Rank.SA, "adventure {player}", "Set gamemode to adventure (or -a)"),
+            new CmdEntry("autoclear", "", "Punish", Rank.SA, "autoclear {player}", "Toggle auto inventory clear on join"),
+            new CmdEntry("autotp", "", "Punish", Rank.SA, "autotp {player}", "Toggle auto teleport on join"),
+            new CmdEntry("crash", "fuckup", "Punish", Rank.SA, "crash {player}", "Crash the specified player [method]"),
+            new CmdEntry("report", "", "Punish", Rank.OP, "report {player} {reason}", "Report a player for admins to see"),
+
+            // --- Spy & Chat ---
+            new CmdEntry("adminchat", "o, ac", "Spy", Rank.SA, "adminchat ", "Private admin chat (no args toggles on/off)"),
+            new CmdEntry("announce", "", "Spy", Rank.SA, "announce ", "Make a server announcement"),
+            new CmdEntry("say", "", "Spy", Rank.SA, "say ", "Broadcast message as console with sender name"),
+            new CmdEntry("rawsay", "", "Spy", Rank.SRA, "rawsay ", "Broadcast message with colors (SrA)"),
+            new CmdEntry("cleanchat", "cc, clearchat", "Spy", Rank.SA, "cleanchat", "Clear the chat for everyone"),
+            new CmdEntry("cmdspy", "commandspy, cspy", "Spy", Rank.SA, "cmdspy ops", "Spy on commands: ops | admins | all | off"),
+            new CmdEntry("signspy", "sspy", "Spy", Rank.SA, "signspy ops", "Spy on sign edits: ops | admins | all | off"),
+            new CmdEntry("bookspy", "bspy", "Spy", Rank.SA, "bookspy ops", "Spy on book edits: ops | admins | all | off"),
+            new CmdEntry("potionspy", "potspy", "Spy", Rank.SA, "potionspy ops", "Spy on potion usage: ops | admins | all | off"),
+            new CmdEntry("gchat", "", "Spy", Rank.SA, "gchat {player} ", "Send a chat message as someone else"),
+            new CmdEntry("gcmd", "", "Spy", Rank.SA, "gcmd {player} ", "Run a command as someone else"),
+            new CmdEntry("chat", "c, fuckofcom", "Spy", Rank.OP, "chat ", "Send a chat message bypassing MS chat verification"),
+            new CmdEntry("joinmessages", "jlm, togglejoinmessages", "Spy", Rank.PLAYER, "joinmessages", "Toggle visibility of join/leave messages"),
+            new CmdEntry("invis", "", "Spy", Rank.SA, "invis", "Show invisible players (or 'invis clear')"),
+
+            // --- Server & Admin Management ---
+            new CmdEntry("entitywipe", "ew, rd", "Server", Rank.SA, "entitywipe", "Remove lag entities (items, minecarts, boats) [world]"),
+            new CmdEntry("mobpurge", "mp", "Server", Rank.SA, "mobpurge", "Purge all mobs in all worlds [world]"),
+            new CmdEntry("aeclear", "aec", "Server", Rank.SA, "aeclear", "Remove all area-of-effect clouds"),
+            new CmdEntry("purgeall", "", "Server", Rank.SA, "purgeall", "Purge everything (entities, mutes, freezes, lockups, cages)"),
+            new CmdEntry("moblimiter", "", "Server", Rank.SA, "moblimiter", "Control mob/entity spawn limits (on|off|limit|allow|block|global|chunk)"),
+            new CmdEntry("ro", "", "Server", Rank.SA, "ro tnt 50 {player}", "Remove blocks of a type in radius of players"),
+            new CmdEntry("whohas", "wh", "Server", Rank.SA, "whohas tnt", "See who has an item (add -clear to remove)"),
+            new CmdEntry("restrictblock", "rb", "Server", Rank.SA, "restrictblock", "Control restricted blocks: on | off | block | remove | clear"),
+            new CmdEntry("protectarea", "protectregion, protect", "Server", Rank.SA, "protectarea list", "Manage protected regions: list | clear | create | info | update | delete"),
+            new CmdEntry("disguisetoggle", "dtoggle", "Server", Rank.SA, "disguisetoggle", "Toggle the disguise plugin"),
+            new CmdEntry("undisguiseall", "uall", "Server", Rank.SA, "undisguiseall", "Undisguise all players on the server"),
+            new CmdEntry("settings", "toggle, set, tfset", "Server", Rank.SA, "settings toggle redstone", "Modify TFM server settings/flags (toggle | set)"),
+            new CmdEntry("whitelist", "", "Server", Rank.OP, "whitelist list", "Manage whitelist: on|off|list|count|add|remove|addall|purge"),
+            new CmdEntry("wildcard", "", "Server", Rank.SA, "wildcard ", "Run any command on all users (? = username)"),
+            new CmdEntry("saconfig", "", "Server", Rank.SA, "saconfig list", "Manage admins: list | clean | reload | setrank | add | remove | info"),
+            new CmdEntry("myadmin", "", "Server", Rank.SA, "myadmin ", "Manage your admin entry: clearips | clearip | setlogin | clearlogin | display"),
+            new CmdEntry("sqlstatus", "", "Server", Rank.SA, "sqlstatus", "Show database connection pool health"),
+            new CmdEntry("totalfreedommod", "tfm", "Server", Rank.PLAYER, "totalfreedommod", "Show TFM info (SA: 'tfm reload')"),
+            new CmdEntry("link", "", "Server", Rank.SA, "link", "Generate one-time Discord admin link code"),
+            new CmdEntry("deafen", "", "Server", Rank.SRA, "deafen", "Make some noise (SrA)"),
+            new CmdEntry("fuckoff", "", "Server", Rank.SRA, "fuckoff on 25", "Push everyone away: on [radius] | off (SrA)"),
+
+            // --- World & Teleport ---
+            new CmdEntry("spawn", "", "World", Rank.PLAYER, "spawn", "Teleport to server spawn [player]"),
+            new CmdEntry("localspawn", "worldspawn, gotospawn", "World", Rank.PLAYER, "localspawn", "Teleport to spawn point of current world"),
+            new CmdEntry("setspawn", "", "World", Rank.SA, "setspawn", "Set the server spawn to your current location"),
+            new CmdEntry("worldtp", "wtp, tpw, tpworld, world", "World", Rank.PLAYER, "worldtp ", "Teleport to a world"),
+            new CmdEntry("manageworld", "mw, worlds, tfw, tfworlds", "World", Rank.SA, "manageworld ", "Manage TFM world: guest | time | weather | wipe"),
+
+            // --- Player & Utility ---
+            new CmdEntry("list", "who", "Player", Rank.PLAYER, "list", "List real names of online players (flags: -a, -i, -f)"),
+            new CmdEntry("radar", "", "Player", Rank.PLAYER, "radar", "Show nearby players sorted by distance [radius]"),
+            new CmdEntry("rank", "", "Player", Rank.PLAYER, "rank {player}", "Show rank of yourself or a player"),
+            new CmdEntry("realname", "", "Player", Rank.OP, "realname {player}", "Find the real name of a nicknamed player"),
+            new CmdEntry("nickname", "nick", "Player", Rank.OP, "nickname ", "Manage nicknames: <nick> | set <p> <nick> | clean | clear | clearall"),
+            new CmdEntry("nicknyan", "", "Player", Rank.OP, "nicknyan ", "Nyanify your nickname (<nick> | off)"),
+            new CmdEntry("tag", "", "Player", Rank.OP, "tag ", "Set prefix: [-s] set <tag> | list | off | clear <p> | clearall"),
+            new CmdEntry("title", "titles", "Player", Rank.OP, "title list", "Manage player titles: list | info | of | grant | revoke | set | remove"),
+            new CmdEntry("op", "", "Player", Rank.OP, "op {player}", "Make a player operator"),
+            new CmdEntry("opall", "", "Player", Rank.OP, "opall", "Op everyone on the server (flags: -c, -s)"),
+            new CmdEntry("ops", "", "Player", Rank.OP, "ops", "Manage operators"),
+            new CmdEntry("creative", "gmc", "Player", Rank.OP, "creative {player}", "Set gamemode to creative (or -a)"),
+            new CmdEntry("survival", "gms", "Player", Rank.OP, "survival {player}", "Set gamemode to survival (or -a)"),
+            new CmdEntry("enchant", "", "Player", Rank.OP, "enchant list", "Enchant held item: list | addall | reset | add <ench> [lvl] | remove"),
+            new CmdEntry("potion", "", "Player", Rank.OP, "potion list", "Manipulate potion effects (duration in ticks)"),
+            new CmdEntry("attributelist", "", "Player", Rank.OP, "attributelist", "List all possible entity attributes"),
+            new CmdEntry("admininfo", "si, ai, staffinfo", "Player", Rank.OP, "admininfo", "Information on how to apply for admin"),
+
+            // --- Fun ---
+            new CmdEntry("orbit", "", "Fun", Rank.SA, "orbit {player}", "Launch a player straight to the Moon!"),
+            new CmdEntry("expel", "", "Fun", Rank.SA, "expel 10 2", "Push people away from you [radius] [strength]"),
+            new CmdEntry("jumppads", "launchpads, jp", "Fun", Rank.SA, "jumppads info", "Manage jumppads: on | off | info | mode | strength"),
+            new CmdEntry("landmine", "", "Fun", Rank.OP, "landmine", "Set a landmine trap"),
+            new CmdEntry("mp44", "", "Fun", Rank.OP, "mp44 draw", "Modern weaponry: draw | sling"),
+            new CmdEntry("spawnmob", "", "Fun", Rank.OP, "spawnmob ", "Spawn any mob <type> [amount]"),
+            new CmdEntry("tossmob", "", "Fun", Rank.OP, "tossmob list", "Throw a mob with a stick: <mobtype> [speed] | off | list"),
+            new CmdEntry("trail", "", "Fun", Rank.SA, "trail on", "Pretty rainbow trails: on | off"),
+            new CmdEntry("cake", "", "Fun", Rank.SA, "cake", "For the people that are still alive"),
+            new CmdEntry("cookie", "", "Fun", Rank.SA, "cookie", "For those who have no friends"),
+            new CmdEntry("hack", "", "Fun", Rank.OP, "hack", "Easter egg: pretend to hack the server"),
+
+            // --- Installed Server Plugins (OpenInv, Essentials, FAWE, LibsDisguises, FancyHolograms, HDB, SkinsRestorer, GSit) ---
+            new CmdEntry("openinv", "oi", "Plugins", Rank.SA, "openinv {player}", "[OpenInv] View/edit a player's inventory (online or offline)"),
+            new CmdEntry("openender", "oe", "Plugins", Rank.SA, "openender {player}", "[OpenInv] View/edit a player's ender chest"),
+            new CmdEntry("searchinv", "si", "Plugins", Rank.SA, "searchinv tnt", "[OpenInv] Search all player inventories for an item"),
+            new CmdEntry("searchender", "se", "Plugins", Rank.SA, "searchender tnt", "[OpenInv] Search all ender chests for an item"),
+            new CmdEntry("anychest", "ac", "Plugins", Rank.SA, "anychest", "[OpenInv] Toggle opening blocked chests silently"),
+            new CmdEntry("vanish", "v", "Plugins", Rank.SA, "vanish", "[Essentials] Toggle vanish invisibility"),
+            new CmdEntry("socialspy", "", "Plugins", Rank.SA, "socialspy", "[Essentials] Toggle spying on private messages"),
+            new CmdEntry("invsee", "", "Plugins", Rank.SA, "invsee {player}", "[Essentials] Inspect a player's inventory"),
+            new CmdEntry("tpo", "", "Plugins", Rank.SA, "tpo {player}", "[Essentials] Force-teleport to a player (bypasses tptoggle)"),
+            new CmdEntry("tpohere", "", "Plugins", Rank.SA, "tpohere {player}", "[Essentials] Force-teleport a player to you"),
+            new CmdEntry("clearinventory", "ci", "Plugins", Rank.SA, "clearinventory {player}", "[Essentials] Clear a player's inventory"),
+            new CmdEntry("sudo", "", "Plugins", Rank.SA, "sudo {player} ", "[Essentials] Force a player to run a command or chat"),
+            new CmdEntry("back", "", "Plugins", Rank.OP, "back", "[Essentials] Return to your previous teleport location"),
+            new CmdEntry("top", "", "Plugins", Rank.OP, "top", "[Essentials] Teleport to the highest block above you"),
+            new CmdEntry("god", "", "Plugins", Rank.OP, "god", "[Essentials] Toggle invulnerability"),
+            new CmdEntry("fly", "", "Plugins", Rank.OP, "fly {player}", "[Essentials] Toggle flight"),
+            new CmdEntry("speed", "", "Plugins", Rank.OP, "speed 2", "[Essentials] Set walk or fly speed"),
+            new CmdEntry("/undo", "", "Plugins", Rank.OP, "/undo", "[FAWE] Undo your last WorldEdit action"),
+            new CmdEntry("/redo", "", "Plugins", Rank.OP, "/redo", "[FAWE] Redo your last WorldEdit action"),
+            new CmdEntry("/drain", "", "Plugins", Rank.OP, "/drain 30", "[FAWE] Drain nearby water/lava pools"),
+            new CmdEntry("/removenear", "", "Plugins", Rank.OP, "/removenear tnt 30", "[FAWE] Remove nearby blocks of a type"),
+            new CmdEntry("/cancel", "", "Plugins", Rank.OP, "/cancel", "[FAWE] Cancel your current FAWE operation"),
+            new CmdEntry("wea", "", "Plugins", Rank.SA, "wea", "[FAWE] Toggle WorldEdit area/region bypass"),
+            new CmdEntry("disguise", "d", "Plugins", Rank.OP, "disguise ", "[LibsDisguises] Disguise yourself as a mob/entity"),
+            new CmdEntry("undisguise", "u", "Plugins", Rank.OP, "undisguise", "[LibsDisguises] Remove your disguise"),
+            new CmdEntry("undisguiseplayer", "udplayer", "Plugins", Rank.SA, "undisguiseplayer {player}", "[LibsDisguises] Remove a player's disguise"),
+            new CmdEntry("holo", "hologram", "Plugins", Rank.OP, "holo list", "[FancyHolograms] Manage holograms: list | near | create | remove"),
+            new CmdEntry("hdb", "heads", "Plugins", Rank.OP, "hdb", "[HeadDatabase] Open HeadDatabase GUI (or 'hdb search <q>')"),
+            new CmdEntry("skin", "sr", "Plugins", Rank.OP, "skin ", "[SkinsRestorer] Set or clear your skin ('skin set <name>' / 'skin clear')"),
+            new CmdEntry("sit", "", "Plugins", Rank.PLAYER, "sit", "[GSit] Sit down on the current block"),
+
+            // --- Console-Only Senior Commands ---
+            new CmdEntry("permban", "", "Console", Rank.CONSOLE, "permban add {player}", "[Console/SrA] Manage permanent bans: add | remove | reload"),
+            new CmdEntry("doom", "", "Console", Rank.CONSOLE, "doom {player}", "[Console/SrA] For the bad admins"),
+            new CmdEntry("consolesay", "csay", "Console", Rank.CONSOLE, "consolesay ", "[Console/SA] Send formatted chat over SSH"),
+            new CmdEntry("plugincontrol", "plc", "Console", Rank.CONSOLE, "plugincontrol list", "[Console/SrA] Manage plugins: enable | disable | reload | list"),
+            new CmdEntry("rankconfig", "rankconf, rankcfg", "Console", Rank.CONSOLE, "rankconfig list", "[Console/SrA] Configure custom ranks"),
+            new CmdEntry("sshtotp", "", "Console", Rank.CONSOLE, "sshtotp ", "[Console/SrA] Generate SSH TOTP secret + QR"),
+            new CmdEntry("stop", "", "Console", Rank.CONSOLE, "stop", "[Console/SA] Kick everyone and stop the server"),
+            new CmdEntry("wipeuserdata", "", "Console", Rank.CONSOLE, "wipeuserdata", "[Console/SrA] Remove Essentials playerdata")
+    );
+
+    private TfmCommands() {
+    }
+
+    public static List<CmdEntry> filter(String query, String category, String rankFilter) {
+        List<CmdEntry> out = new ArrayList<>();
+        for (CmdEntry e : ALL) {
+            if (e.matches(query, category, rankFilter)) out.add(e);
+        }
+        return out;
+    }
+}

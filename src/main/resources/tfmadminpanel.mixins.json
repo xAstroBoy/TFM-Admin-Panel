@@ -1,0 +1,16 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "tfmadminpanel.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "tfmadminpanel.mixin.TfmMixinPlugin",
+  "client": [
+    "ChatPatchesContextMenuMixin",
+    "SkyRendererNullGuardMixin",
+    "BotAvatarRendererMixin",
+    "BotPlayerListEntryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

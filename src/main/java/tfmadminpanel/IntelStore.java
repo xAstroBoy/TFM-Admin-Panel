@@ -1,0 +1,397 @@
+package tfmadminpanel;
+
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Automatically extracts and remembers usernames (including offline players) and IPv4 addresses
+ * from TFM/Essentials command output (/findip, /seen, /whois, /alts, /baninfo, /ph, bans, joins, chat).
+ */
+public final class IntelStore {
+    private static final Pattern IPV4 = Pattern.compile("(?<![\\d.])((?:\\d{1,3}\\.){3}\\d{1,3}|(?:\\d{1,3}\\.){2,3}\\*(?:\\.\\*)?)(?![\\d.])");
+    private static final Pattern UUID_PAT = Pattern.compile("\\b([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\b");
+    private static final Pattern URL_PAT = Pattern.compile("(https?://[^\\s<>\"']+)");
+    private static final Pattern COORDS_XYZ = Pattern.compile("x\\s*[:=]?\\s*(-?\\d+)[/,\\s]+y\\s*[:=]?\\s*(-?\\d+)[/,\\s]+z\\s*[:=]?\\s*(-?\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COORDS_PLAIN = Pattern.compile("(?:^|[\\s(\\[:])(-?\\d{1,7})\\s*,\\s*(-?\\d{1,4})\\s*,\\s*(-?\\d{1,7})(?:$|[\\s)\\]])");
+    private static final Pattern CMD_PAT = Pattern.compile("(?:^|:\\s+|command:\\s+|issued server command:\\s+)(/[A-Za-z][A-Za-z0-9_:-]*(?:\\s+[^\\r\\n]*)?)$");
+    private static final Pattern FINDIP = Pattern.compile("^([A-Za-z0-9_]{3,16})'s IP\\(s\\):\\s*(.+)$");
+    private static final Pattern HISTORY = Pattern.compile("^History for ([A-Za-z0-9_.*:]{3,32}) \\(");
+    private static final Pattern SEEN = Pattern.compile("^Player\\s+[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:is|has been)\\s+(?:online|offline)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern JOIN_LEAVE = Pattern.compile("^(?:\\[[+-]\\]\\s*)?[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:has\\s+)?(?:joined|left) the game");
+    private static final Pattern COREPROTECT_ROW = Pattern.compile("^[\\d.]+/[smhd]\\s+ago\\s+[+-]\\s+([A-Za-z0-9_]{3,16})\\s+");
+    private static final Pattern EDIT_ACTION = Pattern.compile("^([A-Za-z0-9_]{3,16})\\s+(?:edited sign|edited book|signed book|threw a)\\b");
+    private static final Pattern MSG_FROM = Pattern.compile("^\\[([A-Za-z0-9_]{3,16})\\s*->\\s*me\\]");
+    private static final Pattern ACTION_PLAYER = Pattern.compile(
+            "(?:Banning|Temporarily banning|Unbanning|Kicking|Muting|Unmuting|Smiting|Warning|Freezing|Unfreezing|Caging|Uncaging|Locking up|Deopping|Opping)\\s+([A-Za-z0-9_]{3,16})\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern ANGLE_CHAT = Pattern.compile("<~?([A-Za-z0-9_]{3,16})\\*?>\\s");
+    private static final Pattern COLON_CHAT = Pattern.compile("(?:^|\\s)([A-Za-z0-9_]{3,16}):\\s");
+
+    private static final Map<String, String> PLAYER_TO_IP = new LinkedHashMap<>();
+    private static final Map<String, LinkedHashSet<String>> PLAYER_TO_ALL_IPS = new LinkedHashMap<>();
+    private static final Map<String, String> IP_TO_PLAYER = new LinkedHashMap<>();
+    private static final Map<String, String> PLAYER_TO_UUID = new LinkedHashMap<>();
+    private static final Map<String, String> UUID_TO_PLAYER = new LinkedHashMap<>();
+    private static final LinkedHashSet<String> RECENT_PLAYERS = new LinkedHashSet<>();
+    private static final LinkedHashSet<String> RECENT_IPS = new LinkedHashSet<>();
+    private static final LinkedHashSet<String> RECENT_UUIDS = new LinkedHashSet<>();
+    private static final LinkedHashSet<String> RECENT_COMMANDS = new LinkedHashSet<>();
+    private static final LinkedHashSet<String> RECENT_COORDS = new LinkedHashSet<>();
+
+    private static String lastSubjectPlayer = "";
+    private static long lastSubjectTime = 0L;
+
+    private IntelStore() {
+    }
+
+    public static void register() {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (overlay || message == null) return;
+            ingest(message.getString());
+        });
+    }
+
+    public static synchronized void ingest(String raw) {
+        if (raw == null || raw.isBlank()) return;
+        String line = stripNoise(raw).trim();
+        if (line.isEmpty()) return;
+        long now = System.currentTimeMillis();
+
+        String linePlayer = null;
+
+        Matcher m = FINDIP.matcher(line);
+        if (m.find()) {
+            linePlayer = m.group(1);
+            setSubject(linePlayer, now);
+        }
+        if (linePlayer == null) {
+            m = SEEN.matcher(line);
+            if (m.find()) {
+                linePlayer = m.group(1);
+                setSubject(linePlayer, now);
+            }
+        }
+        if (linePlayer == null) {
+            m = HISTORY.matcher(line);
+            if (m.find()) {
+                String t = m.group(1);
+                if (!t.contains(".")) {
+                    linePlayer = t;
+                    setSubject(linePlayer, now);
+                }
+            }
+        }
+        if (linePlayer == null) {
+            m = JOIN_LEAVE.matcher(line);
+            if (m.find()) linePlayer = m.group(1);
+        }
+        if (linePlayer == null) {
+            m = ACTION_PLAYER.matcher(line);
+            if (m.find()) {
+                linePlayer = m.group(1);
+                setSubject(linePlayer, now);
+            }
+        }
+        if (linePlayer == null) {
+            m = ANGLE_CHAT.matcher(line);
+            if (m.find()) linePlayer = m.group(1);
+        }
+
+        if (linePlayer != null) {
+            rememberPlayer(linePlayer);
+        }
+
+        // Extract any IPv4 / wildcard IPs on this line
+        Matcher ipm = IPV4.matcher(line);
+        while (ipm.find()) {
+            String ip = ipm.group(1);
+            if (isValidIpOrWildcard(ip)) {
+                rememberIp(ip);
+                String owner = linePlayer;
+                if (owner == null && (now - lastSubjectTime) < 3500L && !lastSubjectPlayer.isEmpty()) {
+                    owner = lastSubjectPlayer;
+                }
+                if (owner != null) {
+                    String key = owner.toLowerCase(Locale.ROOT);
+                    PLAYER_TO_IP.put(key, ip);
+                    PLAYER_TO_ALL_IPS.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(ip);
+                    IP_TO_PLAYER.put(ip, owner);
+                }
+            }
+        }
+
+        // Extract UUID
+        String uuid = extractUuidFromLine(line);
+        if (uuid != null) {
+            rememberLimited(RECENT_UUIDS, uuid, 40);
+            String owner = linePlayer;
+            if (owner == null && (now - lastSubjectTime) < 3500L && !lastSubjectPlayer.isEmpty()) {
+                owner = lastSubjectPlayer;
+            }
+            if (owner != null) {
+                PLAYER_TO_UUID.put(owner.toLowerCase(Locale.ROOT), uuid);
+                UUID_TO_PLAYER.put(uuid.toLowerCase(Locale.ROOT), owner);
+            }
+        }
+
+        // Extract CommandSpy / command lines
+        String cmd = extractCommandFromLine(line);
+        if (cmd != null) {
+            rememberLimited(RECENT_COMMANDS, cmd, 30);
+        }
+
+        // Extract coordinates
+        String coords = extractCoordsFromLine(line);
+        if (coords != null) {
+            rememberLimited(RECENT_COORDS, coords, 30);
+        }
+    }
+
+    private static void rememberLimited(LinkedHashSet<String> set, String val, int max) {
+        set.remove(val);
+        set.add(val);
+        while (set.size() > max) {
+            set.remove(set.iterator().next());
+        }
+    }
+
+    private static void setSubject(String player, long now) {
+        lastSubjectPlayer = player;
+        lastSubjectTime = now;
+    }
+
+    private static void rememberPlayer(String name) {
+        if (name == null || name.length() < 3 || name.length() > 16) return;
+        RECENT_PLAYERS.remove(name);
+        RECENT_PLAYERS.add(name);
+        while (RECENT_PLAYERS.size() > 60) {
+            RECENT_PLAYERS.remove(RECENT_PLAYERS.iterator().next());
+        }
+    }
+
+    private static void rememberIp(String ip) {
+        RECENT_IPS.remove(ip);
+        RECENT_IPS.add(ip);
+        while (RECENT_IPS.size() > 40) {
+            RECENT_IPS.remove(RECENT_IPS.iterator().next());
+        }
+    }
+
+    /** Returns the input if it's already an IP, or the latest captured IP for that player (or "" if none). */
+    public static synchronized String ipFor(String playerOrIp) {
+        if (playerOrIp == null || playerOrIp.isBlank()) return "";
+        String s = playerOrIp.trim();
+        if (isValidIpOrWildcard(s)) return s;
+        return PLAYER_TO_IP.getOrDefault(s.toLowerCase(Locale.ROOT), "");
+    }
+
+    /** Returns all captured IPs for a player (or a singleton list if input is already an IP). */
+    public static synchronized List<String> ipsFor(String playerOrIp) {
+        if (playerOrIp == null || playerOrIp.isBlank()) return List.of();
+        String s = playerOrIp.trim();
+        if (isValidIpOrWildcard(s)) return List.of(s);
+        LinkedHashSet<String> set = PLAYER_TO_ALL_IPS.get(s.toLowerCase(Locale.ROOT));
+        return set == null ? List.of() : new ArrayList<>(set);
+    }
+
+    public static synchronized String uuidFor(String player) {
+        if (player == null || player.isBlank()) return "";
+        return PLAYER_TO_UUID.getOrDefault(player.trim().toLowerCase(Locale.ROOT), "");
+    }
+
+    public static synchronized String playerForIp(String ip) {
+        if (ip == null || ip.isBlank()) return "";
+        return IP_TO_PLAYER.getOrDefault(ip.trim(), "");
+    }
+
+    public static synchronized String playerForUuid(String uuid) {
+        if (uuid == null || uuid.isBlank()) return "";
+        return UUID_TO_PLAYER.getOrDefault(uuid.trim().toLowerCase(Locale.ROOT), "");
+    }
+
+    public static synchronized List<String> recentPlayers() {
+        List<String> list = new ArrayList<>(RECENT_PLAYERS);
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    public static synchronized List<String> recentIps() {
+        List<String> list = new ArrayList<>(RECENT_IPS);
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    public static synchronized List<String> recentUuids() {
+        List<String> list = new ArrayList<>(RECENT_UUIDS);
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    public static synchronized List<String> recentCommands() {
+        List<String> list = new ArrayList<>(RECENT_COMMANDS);
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    public static synchronized List<String> recentCoords() {
+        List<String> list = new ArrayList<>(RECENT_COORDS);
+        java.util.Collections.reverse(list);
+        return list;
+    }
+
+    public static synchronized void clearCaptured() {
+        RECENT_IPS.clear();
+        RECENT_UUIDS.clear();
+        RECENT_COMMANDS.clear();
+        RECENT_COORDS.clear();
+    }
+
+    /** Strips Minecraft § formatting codes, PUA icon glyphs (ChatHeads), and ChatPatches duplicate counters like (x2). */
+    public static String stripNoise(String s) {
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\u00A7' && i + 1 < s.length()) {
+                i++;
+                continue;
+            }
+            if ((c >= '\uE000' && c <= '\uF8FF') || c == '\u200B' || c == '\uFEFF') {
+                continue;
+            }
+            sb.append(c);
+        }
+        String cleaned = sb.toString().replaceAll(" {2,}", " ").trim();
+        return cleaned.replaceAll("\\s*\\(x\\d+\\)$", "");
+    }
+
+    public static String extractIpFromLine(String rawLine) {
+        List<String> all = extractAllIpsFromLine(rawLine);
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    public static List<String> extractAllIpsFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isEmpty()) return List.of();
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        Matcher m = IPV4.matcher(stripNoise(rawLine));
+        while (m.find()) {
+            String ip = m.group(1);
+            if (isValidIpOrWildcard(ip)) out.add(ip);
+        }
+        return new ArrayList<>(out);
+    }
+
+    public static String extractUuidFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isEmpty()) return null;
+        Matcher m = UUID_PAT.matcher(stripNoise(rawLine));
+        return m.find() ? m.group(1) : null;
+    }
+
+    public static String extractUrlFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isEmpty()) return null;
+        Matcher m = URL_PAT.matcher(stripNoise(rawLine));
+        return m.find() ? m.group(1) : null;
+    }
+
+    public static String extractCoordsFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isEmpty()) return null;
+        String clean = stripNoise(rawLine);
+        Matcher m = COORDS_XYZ.matcher(clean);
+        if (m.find()) return m.group(1) + " " + m.group(2) + " " + m.group(3);
+        m = COORDS_PLAIN.matcher(clean);
+        if (m.find()) return m.group(1) + " " + m.group(2) + " " + m.group(3);
+        return null;
+    }
+
+    public static String extractCommandFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isEmpty()) return null;
+        String clean = stripNoise(rawLine).trim();
+        Matcher m = CMD_PAT.matcher(clean);
+        if (m.find()) {
+            String cmd = m.group(1).trim();
+            if (cmd.length() >= 2 && !isValidIpOrWildcard(cmd.substring(1))) {
+                return cmd;
+            }
+        }
+        return null;
+    }
+
+    /** Extracts a username from any chat/command/join/ban line (works for both online and offline players). */
+    public static String extractPlayerFromLine(String rawLine) {
+        if (rawLine == null || rawLine.isBlank()) return null;
+        String line = stripNoise(rawLine).trim();
+
+        for (Pattern p : List.of(FINDIP, SEEN, HISTORY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, ACTION_PLAYER, ANGLE_CHAT)) {
+            Matcher m = p.matcher(line);
+            if (m.find()) {
+                String g = m.group(1);
+                if (g != null && !g.contains(".") && !isIgnoredWord(g)) return g;
+            }
+        }
+
+        // Check online players next
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() != null) {
+            for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
+                String name = pi.getProfile().name();
+                if (name != null && name.length() >= 3 && line.contains(name)) {
+                    return name;
+                }
+            }
+        }
+
+        // Check recently seen offline players
+        synchronized (IntelStore.class) {
+            for (String p : RECENT_PLAYERS) {
+                if (line.contains(p)) return p;
+            }
+        }
+
+        // Fallback: "<Rank> Username: message"
+        Matcher cm = COLON_CHAT.matcher(line);
+        if (cm.find()) {
+            String candidate = cm.group(1);
+            if (!isIgnoredWord(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    private static boolean isIgnoredWord(String w) {
+        String l = w.toLowerCase(Locale.ROOT);
+        return l.equals("reason") || l.equals("expires") || l.equals("applied") || l.equals("target")
+                || l.equals("type") || l.equals("source") || l.equals("uuid") || l.equals("ip")
+                || l.equals("ips") || l.equals("warning") || l.equals("notice") || l.equals("server")
+                || l.equals("console") || l.equals("usage") || l.equals("error") || l.equals("sample")
+                || l.equals("observed") || l.equals("flatlands") || l.equals("world") || l.equals("admin")
+                || l.equals("staff") || l.equals("discord") || l.equals("http") || l.equals("https")
+                || l.equals("first") || l.equals("login") || l.equals("address") || l.equals("max")
+                || l.equals("coreprotect") || l.equals("matches") || l.equals("confidence") || l.equals("player");
+    }
+
+    public static boolean isValidIpOrWildcard(String s) {
+        if (s == null || s.isEmpty()) return false;
+        String[] parts = s.split("\\.");
+        if (parts.length != 4) return false;
+        for (String p : parts) {
+            if ("*".equals(p)) continue;
+            try {
+                int v = Integer.parseInt(p);
+                if (v < 0 || v > 255) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

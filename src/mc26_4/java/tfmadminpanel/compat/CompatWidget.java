@@ -1,0 +1,23 @@
+package tfmadminpanel.compat;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.network.chat.Component;
+
+public abstract class CompatWidget extends AbstractWidget {
+    protected CompatWidget(int x, int y, int width, int height, Component message) {
+        super(x, y, width, height, message);
+    }
+
+    @Override
+    protected final void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        extractOverlay(g, g.mouseX(), g.mouseY(), g.partialTicks());
+    }
+
+    protected abstract void extractOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick);
+
+    @Override
+    protected void updateWidgetNarration(NarrationElementOutput output) {
+    }
+}
