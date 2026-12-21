@@ -212,21 +212,21 @@ public abstract class ChatPatchesContextMenuMixin {
                 () -> Component.literal("Set TFM dock target to " + target),
                 b -> AdminPresets.targetPlayer = target);
 
-        // 3) Tempban time-choice dropdown (ALWAYS prefill chat — NEVER autosend!)
+        // 3) /noob time-choice dropdown (compact, ALWAYS prefill chat — NEVER autosend!)
         if (!IntelStore.isValidIpOrWildcard(target)) {
-            Component tbanLabel = Component.literal("Tempban: " + target).withStyle(ChatFormatting.GOLD);
-            Component tbanDefault = Component.literal("Select time ->").withStyle(ChatFormatting.GRAY);
-            registerProxyButton(tbanLabel, tbanDefault, Items.CLOCK);
+            Component noobLabel = Component.literal("Noob: " + target).withStyle(ChatFormatting.GOLD);
+            Component noobDefault = Component.literal("Select time ->").withStyle(ChatFormatting.GRAY);
+            registerProxyButton(noobLabel, noobDefault, Items.CLOCK);
 
-            registerButton(tbanDefault, 1, Items.SHIELD,
-                    () -> Component.literal("Pick a duration to prefill /tban -rb " + target + " <time> (never autosends)"),
+            registerButton(noobDefault, 1, Items.SHIELD,
+                    () -> Component.literal("Pick a duration to prefill /noob -rb " + target + " <time> (never autosends)"),
                     b -> AdminPresets.targetPlayer = target);
 
-            for (String dur : List.of("5m", "10m", "30m", "1h", "6h", "12h", "24h", "3d", "7d")) {
+            for (String dur : List.of("5m", "30m", "1h", "6h", "24h")) {
                 final String fDur = dur;
-                registerButton(Component.literal("Fill /tban -rb " + fDur).withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
-                        () -> Component.literal("Prefill chat: /tban -rb " + target + " " + fDur + " <reason>"),
-                        b -> tfm$prefill(target, "tban -rb " + target + " " + fDur + " "));
+                registerButton(Component.literal("/noob -rb " + fDur).withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
+                        () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " "),
+                        b -> tfm$prefill(target, "noob -rb " + target + " " + fDur + " "));
             }
 
             // 4) Punish presets (ALWAYS prefill chat — NEVER autosend!)
@@ -239,19 +239,19 @@ public abstract class ChatPatchesContextMenuMixin {
                     b -> AdminPresets.targetPlayer = target);
 
             registerButton(Component.literal("Fill /gtfo -s").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
-                    () -> Component.literal("Prefill chat: /gtfo -s " + target + " <reason>"),
+                    () -> Component.literal("Prefill chat: /gtfo -s " + target + " "),
                     b -> tfm$prefill(target, "gtfo -s " + target + " "));
 
-            registerButton(Component.literal("Fill /noob").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
-                    () -> Component.literal("Prefill chat: /noob " + target + " <reason>"),
-                    b -> tfm$prefill(target, "noob " + target + " "));
+            registerButton(Component.literal("Fill /noob -rb").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -rb " + target + " "),
+                    b -> tfm$prefill(target, "noob -rb " + target + " "));
 
             registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
-                    () -> Component.literal("Prefill chat: /smite " + target + " <reason>"),
+                    () -> Component.literal("Prefill chat: /smite " + target + " "),
                     b -> tfm$prefill(target, "smite " + target + " "));
 
             registerButton(Component.literal("Fill /banname").withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
-                    () -> Component.literal("Prefill chat: /banname " + target + " <reason>"),
+                    () -> Component.literal("Prefill chat: /banname " + target + " "),
                     b -> tfm$prefill(target, "banname " + target + " "));
 
             registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
@@ -265,7 +265,7 @@ public abstract class ChatPatchesContextMenuMixin {
             if (cachedIp != null) {
                 String r24 = AdminPresets.toRange24(cachedIp);
                 registerButton(Component.literal("Fill /banip " + r24).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("Prefill chat: /banip " + r24 + " <reason>"),
+                        () -> Component.literal("Prefill chat: /banip " + r24 + " "),
                         b -> tfm$prefill(r24, "banip " + r24 + " "));
             }
         }

@@ -173,7 +173,7 @@ public final class CreativeKillCheck {
                 msg.append(Component.literal(" (GM: " + activeGm + ", God: " + activeGod + ")").withStyle(ChatFormatting.GRAY));
                 msg.append(fillButton(" [Fill /smite]", "/smite " + player + " ", ChatFormatting.YELLOW));
                 msg.append(fillButton(" [Fill /noob]", "/noob " + player + " ", ChatFormatting.GOLD));
-                msg.append(fillButton(" [Fill /tban]", "/tban -rb " + player + " ", ChatFormatting.RED));
+                msg.append(fillButton(" [Fill /noob -rb]", "/noob -rb " + player + " ", ChatFormatting.RED));
             } else {
                 msg.append(Component.literal("✓ CLEAN PvP: ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
                 msg.append(Component.literal(player).withStyle(ChatFormatting.WHITE));
