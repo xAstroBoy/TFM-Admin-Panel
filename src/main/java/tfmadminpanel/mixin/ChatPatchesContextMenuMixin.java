@@ -51,6 +51,10 @@ public abstract class ChatPatchesContextMenuMixin {
     }
 
     @Shadow(remap = false)
+    private void registerActionButton(Component name, Object icon, Button.OnPress onPress) {
+    }
+
+    @Shadow(remap = false)
     private void registerButton(Component name, int column, Object icon, Supplier<Component> hover, Button.OnPress onPress) {
     }
 
@@ -74,6 +78,13 @@ public abstract class ChatPatchesContextMenuMixin {
         if (cachedIp != null && cachedIp.isEmpty()) cachedIp = null;
         String uuid = lineUuid != null ? lineUuid : (target != null ? IntelStore.uuidFor(target) : null);
         if (uuid != null && uuid.isEmpty()) uuid = null;
+
+        // 0) Direct 1-click /tpo above Copy / Utils for fast teleporting
+        if (target != null && !target.isBlank() && !IntelStore.isValidIpOrWildcard(target)) {
+            final String fTpTarget = target;
+            registerActionButton(Component.literal("/tpo " + fTpTarget).withStyle(ChatFormatting.GREEN),
+                    Items.ENDER_PEARL, b -> tfm$run("tpo " + fTpTarget));
+        }
 
         // 1) Chat UI Copy / Utils submenu (default click strictly matches what is ON the clicked line!)
         if (!cleanLine.isEmpty()) {
