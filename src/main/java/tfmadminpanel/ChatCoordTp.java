@@ -69,8 +69,8 @@ public final class ChatCoordTp {
                 "Prefill on-screen /title (bypasses /ignore & hidden chat)"));
         out.append(suggestBtn(" [Fill /say]", "/say " + player + " ", ChatFormatting.AQUA,
                 "Prefill /say (bypasses /ignore)"));
-        out.append(suggestBtn(" [Fill /sudo]", "/sudo " + player + " ignore " + target, ChatFormatting.LIGHT_PURPLE,
-                "Prefill /sudo to force-toggle /ignore off (if permitted)"));
+        out.append(suggestBtn(" [Fill /gcmd unignore]", "/gcmd " + player + " ignore " + target, ChatFormatting.LIGHT_PURPLE,
+                "Prefill /gcmd to force-unignore " + target));
         return out;
     }
 

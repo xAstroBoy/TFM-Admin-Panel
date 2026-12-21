@@ -229,6 +229,10 @@ public abstract class ChatPatchesContextMenuMixin {
             registerButton(Component.literal("Force Title (/title)"), 1, Items.NAME_TAG,
                     () -> Component.literal("Prefill on-screen /title to " + target + " (bypasses /ignore)"),
                     b -> tfm$prefill(target, "title " + target + " title {\"text\":\"\",\"color\":\"red\"}"));
+
+            registerButton(Component.literal("Unignore Me (/gcmd)"), 1, Items.COMMAND_BLOCK,
+                    () -> Component.literal("Prefill /gcmd " + target + " ignore {self}"),
+                    b -> tfm$prefill(target, "gcmd " + target + " ignore {self}"));
         }
 
         registerButton(Component.literal("Set Target"), 1, Items.COMPASS,
