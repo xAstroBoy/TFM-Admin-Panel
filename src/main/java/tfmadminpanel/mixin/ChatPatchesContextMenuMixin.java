@@ -245,12 +245,12 @@ public abstract class ChatPatchesContextMenuMixin {
 
     @Unique
     private String tfm$resolveTarget(String rawLine, String ip, String uuid) {
-        if (messageSender != null && messageSender.name() != null && !messageSender.name().isBlank()) {
-            return messageSender.name();
-        }
         if (selectedLine != null && selectedLine.content() != null) {
             String fromComp = IntelStore.extractPlayerFromComponent(selectedLine.content());
             if (fromComp != null && !fromComp.isBlank()) return fromComp;
+        }
+        if (messageSender != null && messageSender.name() != null && !messageSender.name().isBlank()) {
+            return messageSender.name();
         }
         String extracted = IntelStore.extractPlayerFromLine(rawLine);
         if (extracted != null && !extracted.isBlank()) return extracted;

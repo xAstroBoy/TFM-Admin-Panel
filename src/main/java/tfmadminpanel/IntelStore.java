@@ -31,6 +31,7 @@ public final class IntelStore {
     private static final Pattern CMD_PAT = Pattern.compile("(?:^|:\\s+|command:\\s+|issued server command:\\s+)(/[A-Za-z][A-Za-z0-9_:-]*(?:\\s+[^\\r\\n]*)?)$");
     private static final Pattern FINDIP = Pattern.compile("^([A-Za-z0-9_]{3,16})'s IP\\(s\\):\\s*(.+)$");
     private static final Pattern HISTORY = Pattern.compile("^History for ([A-Za-z0-9_.*:]{3,32}) \\(");
+    private static final Pattern PH_ENTRY = Pattern.compile("^\\d+\\.\\s+\\d{2}/\\d{2}/\\d{2}\\s+\\S+\\s+by\\s+([A-Za-z0-9_]{3,16})\\b");
     private static final Pattern SEEN = Pattern.compile("^Player\\s+[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:is|has been)\\s+(?:online|offline)", Pattern.CASE_INSENSITIVE);
     private static final Pattern JOIN_LEAVE = Pattern.compile("^(?:\\[[+-]\\]\\s*)?[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:has\\s+)?(?:joined|left) the game");
     private static final Pattern COREPROTECT_ROW = Pattern.compile("^[\\d.]+/[smhd]\\s+ago\\s+[+-]\\s+([A-Za-z0-9_]{3,16})\\s+");
@@ -335,18 +336,31 @@ public final class IntelStore {
     private static final Pattern NICK_BRACKET = Pattern.compile("<~?([^<>]{2,40})>\\s");
     private static final Pattern EXACT_USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
 
+    private static final List<Pattern> STRUCTURED_LINE_PATTERNS = List.of(
+            FINDIP, SEEN, HISTORY, PH_ENTRY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, ACTION_PLAYER
+    );
+
     /**
      * Resolves the REAL Minecraft username from a chat Component — even when the player has a /nick!
-     * Checks: (1) HoverEvent.ShowText (TotalFreedom puts the real username in the nickname hover),
-     * (2) ClickEvent.SuggestCommand (/msg <realname>), (3) Tab-list display name match, (4) plain-text extraction.
+     * Priority:
+     * 1) Structured system/command lines (/ph rows, /seen, /ips, joins/leaves, CoreProtect, sign edits, etc.)
+     * 2) Single-line HoverEvent.ShowText (TotalFreedom puts the real username in the nickname hover) or ClickEvent /msg
+     * 3) Tab-list display name match for <~Nickname>
+     * 4) Plain-text chat / whole-word online & recent player match.
      */
     public static String extractPlayerFromComponent(Component root) {
         if (root == null) return null;
+        String raw = stripNoise(root.getString()).trim();
+
+        // 1) Structured lines first so multi-line tooltips (e.g. /ph hover details) never hijack the clicked row
+        String structured = matchStructuredLine(raw);
+        if (structured != null) return structured;
+
+        // 2) Single-line /nick hover or /msg click event
         String fromStyle = findRealNameInStyles(root);
         if (fromStyle != null && !fromStyle.isBlank()) return fromStyle;
 
-        String raw = stripNoise(root.getString());
-        // Try matching a <~Nickname> against online players' tab-list display names
+        // 3) Try matching a <~Nickname> against online players' tab-list display names
         Matcher nm = NICK_BRACKET.matcher(raw);
         if (nm.find()) {
             String nick = nm.group(1).replaceAll("\\*+$", "").trim();
@@ -369,6 +383,17 @@ public final class IntelStore {
         return extractPlayerFromLine(raw);
     }
 
+    private static String matchStructuredLine(String cleanLine) {
+        for (Pattern p : STRUCTURED_LINE_PATTERNS) {
+            Matcher m = p.matcher(cleanLine);
+            if (m.find()) {
+                String g = m.group(1);
+                if (g != null && !g.contains(".") && !isIgnoredWord(g)) return g;
+            }
+        }
+        return null;
+    }
+
     private static String findRealNameInStyles(Component comp) {
         Style style = comp.getStyle();
         if (style != null) {
@@ -378,17 +403,15 @@ public final class IntelStore {
                 Matcher m = MSG_CMD_TARGET.matcher(suggest.command().trim());
                 if (m.find() && !isIgnoredWord(m.group(1))) return m.group(1);
             }
-            // 2) HoverEvent.ShowText: TotalFreedom shows the real username on hover over a /nick!
+            // 2) HoverEvent.ShowText: TotalFreedom shows ONLY the real username (single line) on hover over a /nick!
+            // Ignore multi-line tooltips (such as /ph punishment cards or item tooltips).
             HoverEvent hover = style.getHoverEvent();
             if (hover instanceof HoverEvent.ShowText showText) {
-                String hText = stripNoise(showText.value().getString()).trim();
-                if (EXACT_USERNAME.matcher(hText).matches() && !isIgnoredWord(hText)) {
-                    return hText;
-                }
-                for (String part : hText.split("[\\r\\n]+")) {
-                    String t = part.trim();
-                    if (EXACT_USERNAME.matcher(t).matches() && !isIgnoredWord(t)) {
-                        return t;
+                String rawHover = showText.value().getString();
+                if (!rawHover.contains("\n") && !rawHover.contains("\r")) {
+                    String hText = stripNoise(rawHover).trim();
+                    if (EXACT_USERNAME.matcher(hText).matches() && !isIgnoredWord(hText)) {
+                        return hText;
                     }
                 }
             }
@@ -405,29 +428,30 @@ public final class IntelStore {
         if (rawLine == null || rawLine.isBlank()) return null;
         String line = stripNoise(rawLine).trim();
 
-        for (Pattern p : List.of(FINDIP, SEEN, HISTORY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, ACTION_PLAYER, ANGLE_CHAT)) {
-            Matcher m = p.matcher(line);
-            if (m.find()) {
-                String g = m.group(1);
-                if (g != null && !g.contains(".") && !isIgnoredWord(g)) return g;
-            }
+        String structured = matchStructuredLine(line);
+        if (structured != null) return structured;
+
+        Matcher am = ANGLE_CHAT.matcher(line);
+        if (am.find()) {
+            String g = am.group(1);
+            if (g != null && !g.contains(".") && !isIgnoredWord(g)) return g;
         }
 
-        // Check online players next
+        // Check online players next (whole-word match only)
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() != null) {
             for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
                 String name = pi.getProfile().name();
-                if (name != null && name.length() >= 3 && line.contains(name)) {
+                if (name != null && name.length() >= 3 && containsWholeWord(line, name)) {
                     return name;
                 }
             }
         }
 
-        // Check recently seen offline players
+        // Check recently seen offline players (whole-word match only)
         synchronized (IntelStore.class) {
             for (String p : RECENT_PLAYERS) {
-                if (line.contains(p)) return p;
+                if (containsWholeWord(line, p)) return p;
             }
         }
 
@@ -438,6 +462,23 @@ public final class IntelStore {
             if (!isIgnoredWord(candidate)) return candidate;
         }
         return null;
+    }
+
+    private static boolean containsWholeWord(String text, String word) {
+        if (text == null || word == null || word.isEmpty()) return false;
+        int from = 0;
+        while ((from = text.indexOf(word, from)) >= 0) {
+            boolean leftOk = from == 0 || !isIdentChar(text.charAt(from - 1));
+            int end = from + word.length();
+            boolean rightOk = end == text.length() || !isIdentChar(text.charAt(end));
+            if (leftOk && rightOk) return true;
+            from++;
+        }
+        return false;
+    }
+
+    private static boolean isIdentChar(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
     }
 
     private static boolean isIgnoredWord(String w) {
