@@ -261,7 +261,8 @@ public final class SignBookOverlay extends CompatWidget {
         int w = getWidth();
 
         if (!expanded) {
-            if (event.button() == 1) {
+            // In MC 26.3+, MouseButtonEvent.button() is 1-based (1 = left, 2 = right)
+            if (event.button() == 2) {
                 dragging = true;
                 dragMoved = false;
                 dragStartX = (int) mx;
@@ -270,7 +271,7 @@ public final class SignBookOverlay extends CompatWidget {
                 dragOffY = (int) my - y;
                 return true;
             }
-            if (event.button() == 0) {
+            if (event.button() == 1 || event.button() == 0) {
                 expanded = true;
                 SignBookSpyStore.markRead();
                 syncBounds();
@@ -278,7 +279,7 @@ public final class SignBookOverlay extends CompatWidget {
             }
             return true;
         }
-        if (event.button() != 0) return true;
+        if (event.button() != 1 && event.button() != 0) return true;
 
         // Header buttons
         int closeX = x + w - 16;
