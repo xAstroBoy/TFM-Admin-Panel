@@ -212,6 +212,14 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("Prefill chat: /smite " + target + suffix),
                     b -> tfm$prefill(target, "smite " + target + suffix));
 
+            registerButton(Component.literal("Fill /banname").withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
+                    () -> Component.literal("Prefill chat: /banname " + target + suffix),
+                    b -> tfm$prefill(target, "banname " + target + suffix));
+
+            registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
+                    () -> Component.literal("Prefill chat: /unban " + target),
+                    b -> tfm$prefill(target, "unban " + target));
+
             if (cachedIp != null) {
                 String r24 = AdminPresets.toRange24(cachedIp);
                 registerButton(Component.literal("Fill /banip " + r24).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
