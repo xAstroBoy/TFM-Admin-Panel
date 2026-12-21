@@ -37,6 +37,7 @@ public final class TfmAdminPanel {
         AdminPresets.load();
         BanTimeFormatter.register();
         ChatCoordTp.register();
+        ChatReactionSilencer.register();
         CreativeKillCheck.register();
         IpLookupService.register();
         SignBookSpyStore.register();

@@ -38,6 +38,7 @@ public final class TfmAdminPanel implements ClientModInitializer {
         AdminPresets.load();
         BanTimeFormatter.register();
         ChatCoordTp.register();
+        ChatReactionSilencer.register();
         CreativeKillCheck.register();
         IpLookupService.register();
         SignBookSpyStore.register();
