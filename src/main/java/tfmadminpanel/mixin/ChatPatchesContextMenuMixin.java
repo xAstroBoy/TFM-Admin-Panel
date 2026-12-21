@@ -221,6 +221,14 @@ public abstract class ChatPatchesContextMenuMixin {
             registerButton(Component.literal("EnderSee (/openender)"), 1, Items.ENDER_CHEST,
                     () -> Component.literal("Open " + target + "'s ender chest (/openender " + target + ")"),
                     b -> tfm$run("openender " + target));
+
+            registerButton(Component.literal("Force Msg (/warn)"), 1, Items.BELL,
+                    () -> Component.literal("Prefill /warn " + target + " (bypasses /ignore)"),
+                    b -> tfm$prefill(target, "warn " + target + " "));
+
+            registerButton(Component.literal("Force Title (/title)"), 1, Items.NAME_TAG,
+                    () -> Component.literal("Prefill on-screen /title to " + target + " (bypasses /ignore)"),
+                    b -> tfm$prefill(target, "title " + target + " title {\"text\":\"\",\"color\":\"red\"}"));
         }
 
         registerButton(Component.literal("Set Target"), 1, Items.COMPASS,

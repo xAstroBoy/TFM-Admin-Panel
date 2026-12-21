@@ -37,6 +37,11 @@ public final class ChatCoordTp {
             "^\\[ItemValidator\\].*?\\bby\\s+([A-Za-z0-9_]{3,16})\\b",
             Pattern.CASE_INSENSITIVE);
 
+    // e.g. "Pentaax1: /ignore xAstroBoy1"
+    private static final Pattern IGNORE_CMD = Pattern.compile(
+            "^(?:\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16}):\\s*/ignore\\s+([A-Za-z0-9_]{3,16})\\b",
+            Pattern.CASE_INSENSITIVE);
+
     private ChatCoordTp() {
     }
 
@@ -44,8 +49,37 @@ public final class ChatCoordTp {
         LoaderPlatform.onModifyGameMessage((message, overlay) -> {
             if (overlay || message == null) return message;
             Component out = appendTpIfCoords(message);
-            return appendInvSeeIfAlert(out);
+            out = appendInvSeeIfAlert(out);
+            return appendIgnoreCounter(out);
         });
+    }
+
+    private static Component appendIgnoreCounter(Component message) {
+        String raw = IntelStore.stripNoise(message.getString()).trim();
+        if (raw.isEmpty() || !raw.contains("/ignore")) return message;
+        Matcher m = IGNORE_CMD.matcher(raw);
+        if (!m.find()) return message;
+
+        String player = m.group(1);
+        String target = m.group(2);
+        MutableComponent out = message.copy();
+        out.append(suggestBtn(" [Fill /warn]", "/warn " + player + " ", ChatFormatting.GOLD,
+                "Prefill /warn (bypasses /ignore)"));
+        out.append(suggestBtn(" [Fill /title]", "/title " + player + " title {\"text\":\"\",\"color\":\"red\"}", ChatFormatting.RED,
+                "Prefill on-screen /title (bypasses /ignore & hidden chat)"));
+        out.append(suggestBtn(" [Fill /say]", "/say " + player + " ", ChatFormatting.AQUA,
+                "Prefill /say (bypasses /ignore)"));
+        out.append(suggestBtn(" [Fill /sudo]", "/sudo " + player + " ignore " + target, ChatFormatting.LIGHT_PURPLE,
+                "Prefill /sudo to force-toggle /ignore off (if permitted)"));
+        return out;
+    }
+
+    private static MutableComponent suggestBtn(String label, String cmd, ChatFormatting color, String hover) {
+        return Component.literal(label).withStyle(Style.EMPTY
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.SuggestCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover + ": " + cmd).withStyle(color))));
     }
 
     private static Component appendInvSeeIfAlert(Component message) {
