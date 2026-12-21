@@ -188,37 +188,33 @@ public abstract class ChatPatchesContextMenuMixin {
             Component safeDefault = Component.literal("Select preset ->").withStyle(ChatFormatting.GRAY);
             registerProxyButton(dangerLabel, safeDefault, Items.TNT);
 
-            String presetReason = (AdminPresets.reason != null && !AdminPresets.reason.isBlank())
-                    ? AdminPresets.reason.trim() : "";
-            String suffix = presetReason.isEmpty() ? "" : (" " + presetReason);
-
             registerButton(safeDefault, 1, Items.SHIELD,
                     () -> Component.literal("All presets only paste into chat (never autosend)"),
                     b -> AdminPresets.targetPlayer = target);
 
             registerButton(Component.literal("Fill /gtfo -s (24h)").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
-                    () -> Component.literal("Prefill chat: /gtfo -s " + target + suffix),
-                    b -> tfm$prefill(target, "gtfo -s " + target + suffix));
+                    () -> Component.literal("Prefill chat: /gtfo -s " + target + " <reason>"),
+                    b -> tfm$prefill(target, "gtfo -s " + target + " "));
 
             registerButton(Component.literal("Fill /tban -rb 24h").withStyle(ChatFormatting.RED), 1, Items.CLOCK,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h" + (suffix.isEmpty() ? " bot raid" : suffix)),
-                    b -> tfm$prefill(target, "tban -rb " + target + " 24h" + (suffix.isEmpty() ? " bot raid" : suffix)));
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h <reason>"),
+                    b -> tfm$prefill(target, "tban -rb " + target + " 24h "));
 
             registerButton(Component.literal("Fill /tban -rb 5m").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 5m" + (suffix.isEmpty() ? " griefing" : suffix)),
-                    b -> tfm$prefill(target, "tban -rb " + target + " 5m" + (suffix.isEmpty() ? " griefing" : suffix)));
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 5m <reason>"),
+                    b -> tfm$prefill(target, "tban -rb " + target + " 5m "));
 
             registerButton(Component.literal("Fill /noob").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
-                    () -> Component.literal("Prefill chat: /noob " + target + suffix),
-                    b -> tfm$prefill(target, "noob " + target + suffix));
+                    () -> Component.literal("Prefill chat: /noob " + target + " <reason>"),
+                    b -> tfm$prefill(target, "noob " + target + " "));
 
             registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
-                    () -> Component.literal("Prefill chat: /smite " + target + suffix),
-                    b -> tfm$prefill(target, "smite " + target + suffix));
+                    () -> Component.literal("Prefill chat: /smite " + target + " <reason>"),
+                    b -> tfm$prefill(target, "smite " + target + " "));
 
             registerButton(Component.literal("Fill /banname").withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
-                    () -> Component.literal("Prefill chat: /banname " + target + suffix),
-                    b -> tfm$prefill(target, "banname " + target + suffix));
+                    () -> Component.literal("Prefill chat: /banname " + target + " <reason>"),
+                    b -> tfm$prefill(target, "banname " + target + " "));
 
             registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
                     () -> Component.literal("Prefill chat: /unban " + target),
@@ -231,8 +227,8 @@ public abstract class ChatPatchesContextMenuMixin {
             if (cachedIp != null) {
                 String r24 = AdminPresets.toRange24(cachedIp);
                 registerButton(Component.literal("Fill /banip " + r24).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("Prefill chat: /banip " + r24 + (suffix.isEmpty() ? " bot raid" : suffix)),
-                        b -> tfm$prefill(r24, "banip " + r24 + (suffix.isEmpty() ? " bot raid" : suffix)));
+                        () -> Component.literal("Prefill chat: /banip " + r24 + " <reason>"),
+                        b -> tfm$prefill(r24, "banip " + r24 + " "));
             }
         }
     }

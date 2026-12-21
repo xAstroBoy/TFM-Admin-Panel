@@ -111,7 +111,7 @@ public final class AdminPresets {
 
     // Shared live state between ChatMacroOverlay and AdminPanelScreen
     public static String targetPlayer = "";
-    public static String reason = POLICY_REASONS.get(5).reasonText(); // Griefing
+    public static String reason = "";
     public static String duration = "1h";
     public static boolean silentFlag = false;
     public static boolean rollbackFlag = true;

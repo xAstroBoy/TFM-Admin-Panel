@@ -19,6 +19,7 @@ public final class ChatPrefill {
                 AdminPresets.duration, AdminPresets.coTime, AdminPresets.coRadius);
         if (resolved.isEmpty()) return "";
         String line = resolved.startsWith("/") ? resolved : "/" + resolved;
+        if (script != null && script.endsWith(" ")) line = line + " ";
 
         Screen current = mc.gui.screen();
         if (current instanceof ChatScreen chat) {
