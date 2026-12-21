@@ -27,7 +27,7 @@ public final class SignBookSpyStore {
         BOOK
     }
 
-    public record ServerAction(String label, String command, boolean suggestOnly, String hover) {
+    public record ServerAction(String label, ClickEvent clickEvent, String hover) {
     }
 
     public static final class Entry {
@@ -277,17 +277,12 @@ public final class SignBookSpyStore {
                 }
             }
             ClickEvent ce = style.getClickEvent();
-            String label = IntelStore.stripNoise(comp.getString()).replace("[", "").replace("]", "").trim();
-            if (label.isEmpty()) label = "View";
-            if (ce instanceof ClickEvent.RunCommand rc) {
-                String cmd = rc.command().trim();
-                if (!cmd.isEmpty() && actions.stream().noneMatch(a -> a.command().equals(cmd))) {
-                    actions.add(new ServerAction(label, cmd, false, hoverText));
-                }
-            } else if (ce instanceof ClickEvent.SuggestCommand sc) {
-                String cmd = sc.command().trim();
-                if (!cmd.isEmpty() && actions.stream().noneMatch(a -> a.command().equals(cmd))) {
-                    actions.add(new ServerAction(label, cmd, true, hoverText));
+            if (ce != null) {
+                String label = IntelStore.stripNoise(comp.getString()).replace("[", "").replace("]", "").trim();
+                if (label.isEmpty()) label = "View";
+                final ClickEvent fCe = ce;
+                if (actions.stream().noneMatch(a -> a.clickEvent().equals(fCe))) {
+                    actions.add(new ServerAction(label, fCe, hoverText));
                 }
             }
         }

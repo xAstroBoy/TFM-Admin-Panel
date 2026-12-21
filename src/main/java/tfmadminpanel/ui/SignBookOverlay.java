@@ -4,13 +4,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import tfmadminpanel.AdminPresets;
 import tfmadminpanel.AdminPresets.Data;
-import tfmadminpanel.ChatPrefill;
 import tfmadminpanel.IpLookupService;
 import tfmadminpanel.SignBookSpyStore;
 import tfmadminpanel.SignBookSpyStore.Entry;
@@ -23,19 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Compact, scalable, resizable SignSpy & BookSpy extractor dock styled to match CoreProtect GUI & TFM Macros.
- * Collapsed into a sleek 26x26 rounded Oak Sign icon square with unread/flagged badge;
- * left-click to expand, right-drag to move, corner-drag to resize, scale toggle (65%-100%).
+ * Compact, CoreProtect-GUI-styled SignSpy & BookSpy extractor dock.
+ * - Collapsed: 26x26 rounded Oak Sign icon square with unread/flagged badge.
+ * - Expanded: crisp 18px single-line table (Player | Text | When), auto-sized height,
+ *   whole-window scale (65%-100%), corner resize, and bottom action bar (View | TPO | PH | IP | Copy).
  */
 public final class SignBookOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
-    private static final int MIN_W = 240;
+    private static final int MIN_W = 248;
     private static final int MAX_W = 440;
-    private static final int MIN_H = 120;
-    private static final int MAX_H = 360;
     private static final int HEADER_H = 19;
     private static final int TAB_H = 15;
-    private static final int ROW_H = 30;
+    private static final int COL_H = 13;
+    private static final int ROW_H = 18;
+    private static final int FOOTER_H = 22;
+    private static final int MAX_VISIBLE_ROWS = 8;
     private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
 
     private static final ItemStack SIGN_ICON = new ItemStack(Items.OAK_SIGN);
@@ -44,6 +47,7 @@ public final class SignBookOverlay extends CompatWidget {
     private static boolean expanded = false;
     private static int filterMode = 0; // 0=All, 1=Signs, 2=Books, 3=Flagged
     private static int scrollOffset = 0;
+    private static int selectedIndex = 0;
 
     private final int screenW;
     private final int screenH;
@@ -51,7 +55,20 @@ public final class SignBookOverlay extends CompatWidget {
     private boolean dragMoved;
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
-    private int resizeStartX, resizeStartY, resizeStartW, resizeStartH;
+    private int resizeStartX, resizeStartW;
+
+    /** Helper subclass of Screen solely to invoke protected Screen.defaultHandleGameClickEvent. */
+    private static final class ClickRunner extends Screen {
+        private ClickRunner() {
+            super(Component.empty());
+        }
+
+        static void run(ClickEvent ce) {
+            if (ce == null) return;
+            Minecraft mc = Minecraft.getInstance();
+            Screen.defaultHandleGameClickEvent(ce, mc, mc.gui.screen());
+        }
+    }
 
     public SignBookOverlay(int screenW, int screenH) {
         super(0, 0, COMPACT_SIZE, COMPACT_SIZE, Component.literal("Sign/Book Spy"));
@@ -59,11 +76,14 @@ public final class SignBookOverlay extends CompatWidget {
         this.screenH = screenH;
         Data d = AdminPresets.get();
         if (d.signBookW < MIN_W) d.signBookW = 310;
-        if (d.signBookH < MIN_H) d.signBookH = 210;
         int x = d.signBookX < 0 ? (screenW - COMPACT_SIZE - 36) : d.signBookX;
         int y = d.signBookY < 0 ? 6 : d.signBookY;
         setPosition(x, y);
         syncBounds();
+    }
+
+    public boolean isDraggingOrResizing() {
+        return dragging || resizing;
     }
 
     private static float uiScale() {
@@ -96,10 +116,16 @@ public final class SignBookOverlay extends CompatWidget {
         return s == 1.0F ? sy : getY() + (sy - getY()) / s;
     }
 
+    private int desiredExpandedHeight() {
+        int count = filteredEntries().size();
+        int rows = Math.clamp(Math.max(1, count), 1, MAX_VISIBLE_ROWS);
+        return HEADER_H + TAB_H + COL_H + rows * ROW_H + FOOTER_H + 8;
+    }
+
     private void syncBounds() {
         Data d = AdminPresets.get();
         int lw = expanded ? Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = expanded ? Math.clamp(d.signBookH, MIN_H, Math.min(MAX_H, Math.max(MIN_H, screenH - 42))) : COMPACT_SIZE;
+        int lh = expanded ? Math.min(desiredExpandedHeight(), Math.max(90, screenH - 42)) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -108,10 +134,6 @@ public final class SignBookOverlay extends CompatWidget {
         setPosition(x, y);
         setWidth(lw);
         setHeight(lh);
-    }
-
-    public boolean isDraggingOrResizing() {
-        return dragging || resizing;
     }
 
     @Override
@@ -155,7 +177,6 @@ public final class SignBookOverlay extends CompatWidget {
             drawRoundedBorder(g, x, y, COMPACT_SIZE, COMPACT_SIZE, border);
             g.fakeItem(SIGN_ICON, x + 5, y + 5);
 
-            // Crisp corner badge for unread / flagged count
             if (unread > 0 || flagged > 0) {
                 String badge = flagged > 0 ? ("!" + flagged) : String.valueOf(Math.min(unread, 99));
                 int bw = Math.max(10, font.width(badge) + 4);
@@ -168,16 +189,14 @@ public final class SignBookOverlay extends CompatWidget {
 
             if (hov) {
                 List<Component> tip = new ArrayList<>();
-                tip.add(Component.literal("Sign & Book Spy (" + SignBookSpyStore.snapshot().size() + " captured)")
+                tip.add(Component.literal("Sign & Book Spy (" + SignBookSpyStore.snapshot().size() + ")")
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                tip.add(Component.literal("Hide from chat: " + (AdminPresets.get().hideSignBookInChat ? "ON" : "OFF"))
-                        .withStyle(AdminPresets.get().hideSignBookInChat ? ChatFormatting.GREEN : ChatFormatting.GRAY));
                 tip.add(Component.literal("Left-click to open · Right-drag to move").withStyle(ChatFormatting.GRAY));
                 List<Entry> recent = SignBookSpyStore.snapshot();
                 for (int i = 0; i < Math.min(4, recent.size()); i++) {
                     Entry re = recent.get(i);
                     String line = (re.kind == Kind.SIGN ? "[S] " : "[B] ") + re.player + ": " + re.summary;
-                    if (line.length() > 54) line = line.substring(0, 54) + "...";
+                    if (line.length() > 52) line = line.substring(0, 52) + "...";
                     tip.add(Component.literal(line).withStyle(re.flagged ? ChatFormatting.RED : ChatFormatting.WHITE));
                 }
                 g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
@@ -185,12 +204,10 @@ public final class SignBookOverlay extends CompatWidget {
             return;
         }
 
-        // Expanded dock with whole-window scale transform (identical to CoreProtect GUI & TFM Macros)
         SignBookSpyStore.markRead();
         float s = uiScale();
         int mx = (int) Math.round(toLocalX(mouseX));
         int my = (int) Math.round(toLocalY(mouseY));
-
         List<Component> hoverTooltip = null;
 
         g.pose().pushMatrix();
@@ -200,20 +217,18 @@ public final class SignBookOverlay extends CompatWidget {
             g.pose().translate(-x, -y);
         }
 
-        // Smooth dark obsidian surface + hairline border
-        fillRounded(g, x, y, x + w, y + h, 4, 0xEA121418);
-        drawRoundedBorder(g, x, y, w, h, 0xFF2B313C);
+        // CoreProtect-matching dark charcoal panel
+        fillRounded(g, x, y, x + w, y + h, 3, 0xEE14161A);
+        drawRoundedBorder(g, x, y, w, h, 0xFF2B303A);
 
-        // Header bar (19px)
-        g.fill(x + 1, y + 1, x + w - 1, y + HEADER_H, 0xFF181B21);
-        g.fill(x + 1, y + HEADER_H, x + w - 1, y + HEADER_H + 1, 0xFF262C36);
+        // Header bar (draggable)
+        g.fill(x + 1, y + 1, x + w - 1, y + HEADER_H, 0xFF191C22);
+        g.fill(x + 1, y + HEADER_H, x + w - 1, y + HEADER_H + 1, 0xFF262B34);
 
         List<Entry> all = SignBookSpyStore.snapshot();
-        g.text(font, "Sign & Book", x + 6, y + 5, 0xFFF0F4F8, false);
-        String countStr = "· " + all.size();
-        g.text(font, countStr, x + 6 + font.width("Sign & Book") + 4, y + 5, 0xFF8B95A5, false);
+        g.text(font, "Sign/Book", x + 6, y + 5, 0xFFF0F4F8, false);
+        g.text(font, "· " + all.size(), x + 6 + font.width("Sign/Book") + 4, y + 5, 0xFF8B95A5, false);
 
-        // Header pills: Hide:ON | 85% | Clear | -
         boolean hideOn = AdminPresets.get().hideSignBookInChat;
         String scaleStr = Math.round(s * 100) + "%";
         int collapseX = x + w - 16;
@@ -221,96 +236,86 @@ public final class SignBookOverlay extends CompatWidget {
         int scaleX = clearX - 29;
         int hideX = scaleX - 49;
         drawPillBtn(g, font, hideX, y + 3, 46, 13, hideOn ? "Hide:ON" : "Hide:OFF",
-                hideOn ? 0xFF1D4B3B : 0xFF282E38, mx, my);
-        drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, 0xFF252B35, mx, my);
-        drawPillBtn(g, font, clearX, y + 3, 29, 13, "Clear", 0xFF3A2329, mx, my);
-        drawPillBtn(g, font, collapseX, y + 3, 13, 13, "-", 0xFF282E38, mx, my);
+                hideOn ? 0xFF1E523E : 0xFF2B313B, mx, my);
+        drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, 0xFF282E38, mx, my);
+        drawPillBtn(g, font, clearX, y + 3, 29, 13, "Clear", 0xFF3E242A, mx, my);
+        drawPillBtn(g, font, collapseX, y + 3, 13, 13, "-", 0xFF2B313B, mx, my);
 
-        // Filter tab bar (CoreProtect style: subtle fill + colored bottom underline on active)
+        // Filter tabs (CoreProtect style)
         int tabY = y + HEADER_H + 1;
-        String[] filters = {"All", "Signs", "Books", "Flagged"};
-        int tabW = (w - 8) / filters.length;
-        for (int i = 0; i < filters.length; i++) {
+        int flagCount = 0;
+        for (Entry e : all) if (e.flagged) flagCount++;
+        String[] filters = {"All (" + all.size() + ")", "Signs", "Books", flagCount > 0 ? ("Flag (" + flagCount + ")") : "Flagged"};
+        int tabW = (w - 8) / 4;
+        for (int i = 0; i < 4; i++) {
             int tx = x + 4 + i * tabW;
             boolean active = (filterMode == i);
             boolean thov = hit(mx, my, tx, tabY, tabW - 2, TAB_H);
             if (active) {
                 g.fill(tx, tabY, tx + tabW - 2, tabY + TAB_H, 0x26FFFFFF);
-                int accent = (i == 3) ? 0xFFE05260 : 0xFF4BA3E3;
-                g.fill(tx + 2, tabY + TAB_H - 2, tx + tabW - 4, tabY + TAB_H, accent);
+                g.fill(tx + 2, tabY + TAB_H - 2, tx + tabW - 4, tabY + TAB_H, i == 3 ? 0xFFE05260 : 0xFF4BA3E3);
             } else if (thov) {
                 g.fill(tx, tabY, tx + tabW - 2, tabY + TAB_H, 0x16FFFFFF);
             }
-            int col = active ? 0xFFF2F5FA : (thov ? 0xFFD2DBE6 : 0xFF8C97A8);
+            int col = active ? 0xFFF2F5FA : (i == 3 && flagCount > 0 ? 0xFFFF7A85 : (thov ? 0xFFD2DBE6 : 0xFF8C97A8));
             int tw = font.width(filters[i]);
             g.text(font, filters[i], tx + (tabW - 2 - tw) / 2, tabY + 3, col, false);
         }
-        g.fill(x + 1, tabY + TAB_H, x + w - 1, tabY + TAB_H + 1, 0xFF232832);
 
-        // List viewport
-        int listY = tabY + TAB_H + 3;
-        int listBottom = y + h - 10;
-        int listH = Math.max(ROW_H, listBottom - listY);
+        // Column header (Player | Text | When)
+        int colY = tabY + TAB_H + 1;
+        int playerColX = x + 22;
+        int textColX = x + 100;
+        int timeColX = x + w - 44;
+        g.text(font, "Player", playerColX, colY + 2, 0xFF8D98A8, false);
+        g.text(font, "Text", textColX, colY + 2, 0xFF8D98A8, false);
+        g.text(font, "When", timeColX, colY + 2, 0xFF8D98A8, false);
+        g.fill(x + 4, colY + COL_H - 1, x + w - 4, colY + COL_H, 0xFF252A34);
+
+        // Compact 18px single-line rows
+        int listY = colY + COL_H + 1;
         List<Entry> entries = filteredEntries();
-        int maxVisible = Math.max(1, listH / ROW_H);
-        int maxScroll = Math.max(0, entries.size() - maxVisible);
+        if (selectedIndex >= entries.size()) selectedIndex = Math.max(0, entries.size() - 1);
+        int maxScroll = Math.max(0, entries.size() - MAX_VISIBLE_ROWS);
         if (scrollOffset > maxScroll) scrollOffset = maxScroll;
         if (scrollOffset < 0) scrollOffset = 0;
 
+        int footerY = y + h - FOOTER_H - 2;
+
         if (entries.isEmpty()) {
-            g.text(font, "No sign or book edits captured yet.", x + 8, listY + 10, 0xFF7A8596, false);
+            g.text(font, "No sign or book edits yet.", x + 8, listY + 4, 0xFF7A8596, false);
         } else {
             int ry = listY;
-            for (int i = scrollOffset; i < entries.size() && ry + ROW_H <= listBottom + 2; i++) {
+            for (int i = scrollOffset; i < entries.size() && ry + ROW_H <= footerY; i++) {
                 Entry e = entries.get(i);
-                boolean rowHov = hit(mx, my, x + 4, ry, w - 8, ROW_H - 2);
-                int rowBg = e.flagged
-                        ? (rowHov ? 0xFF3A1A22 : 0xFF27141A)
-                        : (rowHov ? 0xFF222730 : ((i % 2 == 0) ? 0xFF171A21 : 0xFF14171D));
-                fillRounded(g, x + 4, ry, x + w - 4, ry + ROW_H - 2, 2, rowBg);
-                if (e.flagged) {
-                    g.fill(x + 4, ry + 1, x + 6, ry + ROW_H - 3, 0xFFE05260);
+                boolean sel = (i == selectedIndex);
+                boolean rowHov = hit(mx, my, x + 4, ry, w - 8, ROW_H);
+                int rowBg = sel ? 0xFF243448
+                        : (e.flagged ? (rowHov ? 0xFF3A1A22 : 0xFF28141A)
+                        : (rowHov ? 0xFF222730 : ((i % 2 == 0) ? 0xFF181B22 : 0xFF14171D)));
+                g.fill(x + 4, ry, x + w - 4, ry + ROW_H - 1, rowBg);
+                if (sel) {
+                    g.fill(x + 4, ry, x + 6, ry + ROW_H - 1, 0xFF4BA3E3);
+                } else if (e.flagged) {
+                    g.fill(x + 4, ry, x + 6, ry + ROW_H - 1, 0xFFE05260);
                 }
 
-                // Item icon (Oak Sign or Writable Book)
-                g.fakeItem(e.kind == Kind.SIGN ? SIGN_ICON : BOOK_ICON, x + 6, ry + 6);
+                // Item icon (Oak Sign / Book)
+                g.fakeItem(e.kind == Kind.SIGN ? SIGN_ICON : BOOK_ICON, x + 6, ry + 1);
 
-                // Top line: player (xN) [FLAG]
-                int tx = x + 24;
-                g.text(font, e.player, tx, ry + 3, 0xFFF0F4F8, false);
-                tx += font.width(e.player) + 4;
-                if (e.editCount > 1) {
-                    String cnt = "x" + e.editCount;
-                    g.text(font, cnt, tx, ry + 3, 0xFF6DB8FF, false);
-                    tx += font.width(cnt) + 4;
-                }
-                if (e.flagged && e.flagReason != null) {
-                    String fl = "[" + e.flagReason + "]";
-                    g.text(font, fl, tx, ry + 3, 0xFFFF6B7A, false);
-                }
+                // Player (with xN)
+                String pLabel = e.editCount > 1 ? (e.player + " x" + e.editCount) : e.player;
+                g.text(font, font.plainSubstrByWidth(pLabel, textColX - playerColX - 4),
+                        playerColX, ry + 5, e.flagged ? 0xFFFF8892 : 0xFFF0F4F8, false);
 
-                // Compact action buttons on right of top line: [View/Read] [TPO] [PH] [IP] [Copy]
-                int bx = x + w - 7;
-                bx -= 24;
-                drawPillBtn(g, font, bx, ry + 2, 22, 11, "Copy", 0xFF262D38, mx, my);
-                bx -= 17;
-                drawPillBtn(g, font, bx, ry + 2, 15, 11, "IP", 0xFF1D3A47, mx, my);
-                bx -= 19;
-                drawPillBtn(g, font, bx, ry + 2, 17, 11, "PH", 0xFF29324B, mx, my);
-                bx -= 23;
-                drawPillBtn(g, font, bx, ry + 2, 21, 11, "TPO", 0xFF1F4435, mx, my);
-                if (!e.actions.isEmpty()) {
-                    ServerAction sa = e.actions.getLast();
-                    String sLbl = sa.label().length() > 6 ? sa.label().substring(0, 6) : sa.label();
-                    int sw = Math.max(22, font.width(sLbl) + 6);
-                    bx -= (sw + 2);
-                    drawPillBtn(g, font, bx, ry + 2, sw, 11, sLbl, 0xFF47361E, mx, my);
-                }
+                // Text summary (with flag prefix if flagged)
+                String txt = (e.flagged && e.flagReason != null) ? ("[" + e.flagReason + "] " + e.summary) : e.summary;
+                int maxTxtW = Math.max(30, timeColX - textColX - 6);
+                g.text(font, font.plainSubstrByWidth(txt, maxTxtW),
+                        textColX, ry + 5, e.flagged ? 0xFFFFCCD2 : 0xFFE2B96F, false);
 
-                // Bottom line: time + summary
-                String textLine = e.time + "  " + e.summary;
-                String clipped = font.plainSubstrByWidth(textLine, w - 32);
-                g.text(font, clipped, x + 24, ry + 15, e.flagged ? 0xFFFFCFD4 : 0xFFA7B2C2, false);
+                // Time
+                g.text(font, e.time, timeColX, ry + 5, 0xFF8C97A8, false);
 
                 if (rowHov) {
                     hoverTooltip = buildTooltip(e);
@@ -319,9 +324,37 @@ public final class SignBookOverlay extends CompatWidget {
             }
         }
 
-        // Subtle resize grip in bottom-right corner
-        g.fill(x + w - 8, y + h - 3, x + w - 2, y + h - 2, 0xFF4B5566);
-        g.fill(x + w - 5, y + h - 6, x + w - 2, y + h - 5, 0xFF4B5566);
+        // Bottom action bar (CoreProtect style) for selected entry: View | TPO | PH | IP | Copy
+        g.fill(x + 4, footerY - 1, x + w - 4, footerY, 0xFF252A34);
+        Entry sel = (!entries.isEmpty() && selectedIndex >= 0 && selectedIndex < entries.size())
+                ? entries.get(selectedIndex) : null;
+        int btnY = footerY + 3;
+        int btnH = 15;
+        int bx = x + 5;
+        int availW = w - 18;
+        int gap = 3;
+        int viewW = (int) (availW * 0.24);
+        int tpoW = (int) (availW * 0.20);
+        int phW = (int) (availW * 0.18);
+        int ipW = (int) (availW * 0.18);
+        int copyW = availW - viewW - tpoW - phW - ipW - gap * 4;
+
+        boolean hasView = sel != null && !sel.actions.isEmpty();
+        String viewLbl = hasView ? sel.actions.getLast().label() : "View";
+        if (viewLbl.length() > 9) viewLbl = viewLbl.substring(0, 9);
+        drawPillBtn(g, font, bx, btnY, viewW, btnH, viewLbl, hasView ? 0xFF24527A : 0xFF232730, mx, my);
+        bx += viewW + gap;
+        drawPillBtn(g, font, bx, btnY, tpoW, btnH, "TPO", sel != null ? 0xFF1F543D : 0xFF232730, mx, my);
+        bx += tpoW + gap;
+        drawPillBtn(g, font, bx, btnY, phW, btnH, "PH", sel != null ? 0xFF2D3958 : 0xFF232730, mx, my);
+        bx += phW + gap;
+        drawPillBtn(g, font, bx, btnY, ipW, btnH, "IP", sel != null ? 0xFF1E4454 : 0xFF232730, mx, my);
+        bx += ipW + gap;
+        drawPillBtn(g, font, bx, btnY, copyW, btnH, "Copy", sel != null ? 0xFF2D333E : 0xFF232730, mx, my);
+
+        // Resize grip in bottom-right corner
+        g.fill(x + w - 8, y + h - 3, x + w - 2, y + h - 2, 0xFF4F5A6B);
+        g.fill(x + w - 5, y + h - 6, x + w - 2, y + h - 5, 0xFF4F5A6B);
 
         g.pose().popMatrix();
 
@@ -335,20 +368,18 @@ public final class SignBookOverlay extends CompatWidget {
         lines.add(Component.literal((e.kind == Kind.SIGN ? "Sign" : "Book") + " by " + e.player + " (" + e.time + ")")
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         if (e.flagged && e.flagReason != null) {
-            lines.add(Component.literal("Flag: " + e.flagReason).withStyle(ChatFormatting.RED));
+            lines.add(Component.literal("Red Flag: " + e.flagReason).withStyle(ChatFormatting.RED));
         }
-        if (e.hoverPreview != null && !e.hoverPreview.isEmpty()) {
-            for (String p : e.hoverPreview.split("\\r?\\n")) {
-                if (!p.isBlank()) lines.add(Component.literal(p).withStyle(ChatFormatting.WHITE));
-            }
-        } else {
-            lines.add(Component.literal(e.summary).withStyle(ChatFormatting.WHITE));
-        }
+        lines.add(Component.literal(e.summary).withStyle(ChatFormatting.WHITE));
         if (e.history.size() > 1) {
-            lines.add(Component.literal("Recent edits (" + e.editCount + "):").withStyle(ChatFormatting.AQUA));
+            lines.add(Component.literal("Edits (" + e.editCount + "):").withStyle(ChatFormatting.AQUA));
             for (String h : e.history) {
                 lines.add(Component.literal("  " + h).withStyle(ChatFormatting.GRAY));
             }
+        }
+        if (!e.actions.isEmpty()) {
+            lines.add(Component.literal("Click View (or double-click row) to open full sign/book")
+                    .withStyle(ChatFormatting.GREEN));
         }
         return lines;
     }
@@ -391,13 +422,11 @@ public final class SignBookOverlay extends CompatWidget {
         double mx = toLocalX(smx);
         double my = toLocalY(smy);
 
-        // Bottom-right resize grip
+        // Bottom-right resize grip (width)
         if (isLeft && hit(mx, my, x + w - 12, y + h - 12, 12, 12)) {
             resizing = true;
             resizeStartX = (int) smx;
-            resizeStartY = (int) smy;
             resizeStartW = w;
-            resizeStartH = h;
             return true;
         }
 
@@ -414,6 +443,7 @@ public final class SignBookOverlay extends CompatWidget {
             }
             if (isLeft && hit(mx, my, clearX, y + 3, 29, 13)) {
                 SignBookSpyStore.clear();
+                selectedIndex = 0;
                 return true;
             }
             if (hit(mx, my, scaleX, y + 3, 27, 13)) {
@@ -429,6 +459,7 @@ public final class SignBookOverlay extends CompatWidget {
                 AdminPresets.save();
                 return true;
             }
+            // Dragging anywhere else on the header bar moves the window
             dragging = true;
             dragMoved = false;
             dragStartX = (int) smx;
@@ -448,62 +479,72 @@ public final class SignBookOverlay extends CompatWidget {
             if (idx >= 0 && idx < 4) {
                 filterMode = idx;
                 scrollOffset = 0;
+                selectedIndex = 0;
+                syncBounds();
             }
             return true;
         }
 
-        // Rows & action buttons
-        Font font = Minecraft.getInstance().font;
-        Minecraft mc = Minecraft.getInstance();
-        int listY = tabY + TAB_H + 3;
-        int listBottom = y + h - 10;
+        // Row selection (+ double-click triggers View)
+        int listY = tabY + TAB_H + 1 + COL_H + 1;
+        int footerY = y + h - FOOTER_H - 2;
         List<Entry> entries = filteredEntries();
-        int ry = listY;
-        for (int i = scrollOffset; i < entries.size() && ry + ROW_H <= listBottom + 2; i++) {
-            Entry e = entries.get(i);
-            if (my >= ry && my < ry + ROW_H - 2) {
-                int bx = x + w - 7;
-                bx -= 24;
-                if (hit(mx, my, bx, ry + 2, 22, 11)) {
-                    mc.keyboardHandler.setClipboard(e.player + ": " + e.summary);
-                    if (mc.player != null) {
-                        mc.player.sendOverlayMessage(Component.literal("Copied sign/book text").withStyle(ChatFormatting.AQUA));
-                    }
-                    return true;
+        if (my >= listY && my < footerY) {
+            int idx = scrollOffset + (int) ((my - listY) / ROW_H);
+            if (idx >= 0 && idx < entries.size()) {
+                boolean wasSelected = (selectedIndex == idx);
+                selectedIndex = idx;
+                Entry clicked = entries.get(idx);
+                if ((doubleClick || wasSelected) && !clicked.actions.isEmpty()) {
+                    ClickRunner.run(clicked.actions.getLast().clickEvent());
                 }
-                bx -= 17;
-                if (hit(mx, my, bx, ry + 2, 15, 11)) {
-                    IpLookupService.lookupPlayerOrIp(e.player);
-                    return true;
-                }
-                bx -= 19;
-                if (hit(mx, my, bx, ry + 2, 17, 11)) {
-                    SmartPhLookup.run(e.player);
-                    return true;
-                }
-                bx -= 23;
-                if (hit(mx, my, bx, ry + 2, 21, 11)) {
-                    if (mc.getConnection() != null) mc.getConnection().sendCommand("tpo " + e.player);
-                    return true;
-                }
-                if (!e.actions.isEmpty()) {
-                    ServerAction sa = e.actions.getLast();
-                    String sLbl = sa.label().length() > 6 ? sa.label().substring(0, 6) : sa.label();
-                    int sw = Math.max(22, font.width(sLbl) + 6);
-                    bx -= (sw + 2);
-                    if (hit(mx, my, bx, ry + 2, sw, 11)) {
-                        String cmd = sa.command().startsWith("/") ? sa.command().substring(1) : sa.command();
-                        if (sa.suggestOnly()) {
-                            ChatPrefill.prefill(mc, cmd);
-                        } else if (mc.getConnection() != null) {
-                            mc.getConnection().sendCommand(cmd);
-                        }
-                        return true;
-                    }
+            }
+            return true;
+        }
+
+        // Bottom action bar
+        Entry sel = (!entries.isEmpty() && selectedIndex >= 0 && selectedIndex < entries.size())
+                ? entries.get(selectedIndex) : null;
+        if (sel != null && my >= footerY) {
+            int bx = x + 5;
+            int availW = w - 18;
+            int gap = 3;
+            int viewW = (int) (availW * 0.24);
+            int tpoW = (int) (availW * 0.20);
+            int phW = (int) (availW * 0.18);
+            int ipW = (int) (availW * 0.18);
+            int copyW = availW - viewW - tpoW - phW - ipW - gap * 4;
+            Minecraft mc = Minecraft.getInstance();
+
+            if (hit(mx, my, bx, footerY, viewW, FOOTER_H)) {
+                if (!sel.actions.isEmpty()) {
+                    ClickRunner.run(sel.actions.getLast().clickEvent());
                 }
                 return true;
             }
-            ry += ROW_H;
+            bx += viewW + gap;
+            if (hit(mx, my, bx, footerY, tpoW, FOOTER_H)) {
+                if (mc.getConnection() != null) mc.getConnection().sendCommand("tpo " + sel.player);
+                return true;
+            }
+            bx += tpoW + gap;
+            if (hit(mx, my, bx, footerY, phW, FOOTER_H)) {
+                SmartPhLookup.run(sel.player);
+                return true;
+            }
+            bx += phW + gap;
+            if (hit(mx, my, bx, footerY, ipW, FOOTER_H)) {
+                IpLookupService.lookupPlayerOrIp(sel.player);
+                return true;
+            }
+            bx += ipW + gap;
+            if (hit(mx, my, bx, footerY, copyW, FOOTER_H)) {
+                mc.keyboardHandler.setClipboard(sel.player + ": " + sel.summary);
+                if (mc.player != null) {
+                    mc.player.sendOverlayMessage(Component.literal("Copied sign/book text").withStyle(ChatFormatting.AQUA));
+                }
+                return true;
+            }
         }
         return true;
     }
@@ -513,17 +554,15 @@ public final class SignBookOverlay extends CompatWidget {
         if (resizing) {
             float s = uiScale();
             int dw = Math.round((float) (event.x() - resizeStartX) / s);
-            int dh = Math.round((float) (event.y() - resizeStartY) / s);
             Data d = AdminPresets.get();
             d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
-            d.signBookH = Math.clamp(resizeStartH + dh, MIN_H, MAX_H);
             syncBounds();
             return true;
         }
         if (!dragging) return false;
         int mx = (int) event.x();
         int my = (int) event.y();
-        if (Math.abs(mx - dragStartX) > 3 || Math.abs(my - dragStartY) > 3) {
+        if (Math.abs(mx - dragStartX) > 2 || Math.abs(my - dragStartY) > 2) {
             dragMoved = true;
         }
         setPosition(mx - dragOffX, my - dragOffY);
