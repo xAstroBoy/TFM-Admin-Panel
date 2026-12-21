@@ -32,10 +32,11 @@ public final class TfmCommands {
         public String syntax() {
             return switch (name) {
                 case "ban" -> "/ban [-s] [-nrb] <player> [reason]";
-                case "tempban" -> "/tempban [-s] [-rb] <player> [duration] [reason]";
+                case "tempban" -> "/tempban [-s] [-rb] [-b] <player> [duration] [reason]";
                 case "kick" -> "/kick [-s] <player> [reason]";
                 case "unban" -> "/unban [-s] [-r] <player>";
                 case "banip" -> "/banip <player|ip> [reason]";
+                case "permban" -> "/permban <add <name> [ip...] | ip <ip> [reason] | remove <name|ip> | reload>";
                 case "baninfo" -> "/baninfo <name|ip>";
                 case "banlist" -> "/banlist [purge]";
                 case "permbanlist" -> "/permbanlist [page]";
@@ -45,7 +46,7 @@ public final class TfmCommands {
                 case "cage" -> "/cage (-s) <player> [outer inner] | purge";
                 case "blockcmd" -> "/blockcmd <-a | purge | <player>>";
                 case "strikes" -> "/strikes <add | remove | clear> <player>";
-                case "punishmenthistory" -> "/ph <player|ip> [page]";
+                case "punishmenthistory" -> "/ph <player|ip> [page] | /ph revoke <id>";
                 case "ro" -> "/ro <blocks> [radius] [players]";
                 case "whohas" -> "/whohas [-clear] <item>";
                 case "restrictblock" -> "/rb [on | off | block <blk> | remove <blk> | clear]";
@@ -56,7 +57,8 @@ public final class TfmCommands {
                 case "saconfig" -> "/saconfig <list|clean|reload|setrank|add|remove|info>";
                 case "myadmin" -> "/myadmin <clearips|clearip|setlogin|clearlogin|display>";
                 case "manageworld" -> "/mw <guest|time|weather|wipe> <world> [args...]";
-                case "cmdspy", "signspy", "bookspy", "potionspy" -> "/" + name + " [ops | admins | all | off]";
+                case "cmdspy" -> "/cmdspy [ops | admins | all | off | sound <id> | regex <pat|clear>]";
+                case "signspy", "bookspy", "potionspy" -> "/" + name + " [ops | admins | all | off]";
                 case "list" -> "/list [-a | -i | -f]";
                 case "opall" -> "/opall [-c | -s]";
                 case "creative", "survival", "adventure" -> "/" + name + " <-a | [player]>";
@@ -90,6 +92,7 @@ public final class TfmCommands {
                 case "tempban" -> List.of(
                         "-s : Silent (hide public chat broadcast)",
                         "-rb : Rollback builds (off by default on tempban)",
+                        "-b : Server kick-ban instead of shadow-banishing",
                         "<player> : Online or offline player name",
                         "[duration] : e.g. 3s, 5m, 1h, 24h, 7d",
                         "[reason] : Optional ban reason"
@@ -102,11 +105,16 @@ public final class TfmCommands {
                 case "unban" -> List.of(
                         "-s : Silent (hide public chat broadcast)",
                         "-r : Restore CoreProtect rolled-back blocks",
-                        "<player> : Banned player name"
+                        "<player> : Banned or banished player name"
                 );
                 case "banip" -> List.of(
-                        "<player|ip> : Player name, IPv4, or range (1.2.*.*)",
+                        "<player|ip> : Player name, IPv4, or range (1.2.*.*) — expires after 24h",
                         "[reason] : Optional ban reason"
+                );
+                case "permban" -> List.of(
+                        "add <name> [ip...] : Permanently ban player (+ optional IPs)",
+                        "ip <ip> [reason] : Permanently ban an IP/range",
+                        "remove <name|ip> : Remove permanent ban | reload : Reload list"
                 );
                 case "baninfo" -> List.of("<name|ip> : Username or partial IP to look up");
                 case "banlist" -> List.of("purge : (SrA) Clear the entire ban list");
@@ -141,8 +149,9 @@ public final class TfmCommands {
                         "<player> : Target player"
                 );
                 case "punishmenthistory" -> List.of(
-                        "<player|ip> : Username or IP address",
-                        "[page] : Page number (10 entries per page)"
+                        "<player|ip> : Opens book GUI (up to 99 entries) with punishment points",
+                        "[page] : Console page number",
+                        "revoke <id> : (SrA) Revoke punishment on appeal (removes points)"
                 );
                 case "ro" -> List.of(
                         "<blocks> : Block id(s) to remove (e.g. tnt,lava)",
@@ -259,11 +268,11 @@ public final class TfmCommands {
     public static final List<CmdEntry> ALL = List.of(
             // --- Punish & Moderation ---
             new CmdEntry("ban", "gtfo", "Punish", Rank.SA, "ban {player} {reason}", "Ban online/offline player + known IPs (flags: -s, -nrb)"),
-            new CmdEntry("tempban", "tban, noob", "Punish", Rank.SA, "tempban {player} {duration} {reason}", "Temporarily ban player (flags: -s, -rb)"),
+            new CmdEntry("tempban", "tban, noob", "Punish", Rank.SA, "tempban {player} {duration} {reason}", "Temporarily banish/ban player (flags: -s, -rb, -b for kick-ban)"),
             new CmdEntry("kick", "k", "Punish", Rank.SA, "kick {player} {reason}", "Kick a player (flag: -s)"),
-            new CmdEntry("banip", "", "Punish", Rank.SA, "banip {player} {reason}", "Ban an IP address or all known IPs for a player"),
+            new CmdEntry("banip", "", "Punish", Rank.SA, "banip {player} {reason}", "Ban an IP/range for 24h (use /permban ip for permanent)"),
             new CmdEntry("banname", "", "Punish", Rank.SA, "banname {player} {reason}", "Ban a specific username"),
-            new CmdEntry("unban", "", "Punish", Rank.SA, "unban {player}", "Unban online/offline player + linked IPs (flags: -s, -r)"),
+            new CmdEntry("unban", "", "Punish", Rank.SA, "unban {player}", "Unban/release banish for player + linked IPs (flags: -s, -r)"),
             new CmdEntry("unbanip", "", "Punish", Rank.SA, "unbanip {player}", "Unban an IP address"),
             new CmdEntry("baninfo", "checkban", "Punish", Rank.SA, "baninfo {player}", "Show ban info by username or partial IP"),
             new CmdEntry("banlist", "", "Punish", Rank.OP, "banlist", "Show all banned players/IPs (SrA: 'banlist purge')"),
@@ -273,10 +282,10 @@ public final class TfmCommands {
             new CmdEntry("freeze", "fr", "Punish", Rank.SA, "freeze {player}", "Freeze player(s) (append on / off)"),
             new CmdEntry("cage", "", "Punish", Rank.SA, "cage {player}", "Place a cage around someone (use -s to uncage, or 'cage purge')"),
             new CmdEntry("blockcmd", "blockcommands, blockcommand, bc, bcmd", "Punish", Rank.SA, "blockcmd {player}", "Block all commands for a player (or: -a, purge)"),
-            new CmdEntry("warn", "", "Punish", Rank.SA, "warn {player} {reason}", "Warn a player"),
+            new CmdEntry("warn", "", "Punish", Rank.SA, "warn {player} {reason}", "Warn a player (shows on-screen title, bypasses /ignore)"),
             new CmdEntry("smite", "", "Punish", Rank.SA, "smite {player} {reason}", "Smite a player down with lightning"),
             new CmdEntry("strikes", "strike", "Punish", Rank.SA, "strikes add {player}", "Manage strikes: add / remove / clear <player>"),
-            new CmdEntry("punishmenthistory", "ph", "Punish", Rank.SA, "punishmenthistory {player} 1", "Show a player or IP's punishment history [page]"),
+            new CmdEntry("punishmenthistory", "ph", "Punish", Rank.SA, "punishmenthistory {player}", "Open punishment history book GUI (or: /ph revoke <id>)"),
             new CmdEntry("findip", "ips, ip", "Punish", Rank.SA, "findip {player}", "Show all IPs registered to a player"),
             new CmdEntry("seen", "", "Punish", Rank.SA, "seen {player}", "Check last seen time, IP, and alt accounts for a player/IP"),
             new CmdEntry("alts", "dupeip", "Punish", Rank.SA, "alts {player}", "Check alt accounts linked to a player or IP"),
@@ -295,7 +304,7 @@ public final class TfmCommands {
             new CmdEntry("say", "", "Spy", Rank.SA, "say ", "Broadcast message as console with sender name"),
             new CmdEntry("rawsay", "", "Spy", Rank.SRA, "rawsay ", "Broadcast message with colors (SrA)"),
             new CmdEntry("cleanchat", "cc, clearchat", "Spy", Rank.SA, "cleanchat", "Clear the chat for everyone"),
-            new CmdEntry("cmdspy", "commandspy, cspy", "Spy", Rank.SA, "cmdspy ops", "Spy on commands: ops | admins | all | off"),
+            new CmdEntry("cmdspy", "commandspy, cspy", "Spy", Rank.SA, "cmdspy ops", "Spy on commands: ops | admins | all | off | sound | regex"),
             new CmdEntry("signspy", "sspy", "Spy", Rank.SA, "signspy ops", "Spy on sign edits: ops | admins | all | off"),
             new CmdEntry("bookspy", "bspy", "Spy", Rank.SA, "bookspy ops", "Spy on book edits: ops | admins | all | off"),
             new CmdEntry("potionspy", "potspy", "Spy", Rank.SA, "potionspy ops", "Spy on potion usage: ops | admins | all | off"),
@@ -361,7 +370,6 @@ public final class TfmCommands {
             new CmdEntry("landmine", "", "Fun", Rank.OP, "landmine", "Set a landmine trap"),
             new CmdEntry("mp44", "", "Fun", Rank.OP, "mp44 draw", "Modern weaponry: draw | sling"),
             new CmdEntry("spawnmob", "", "Fun", Rank.OP, "spawnmob ", "Spawn any mob <type> [amount]"),
-            new CmdEntry("tossmob", "", "Fun", Rank.OP, "tossmob list", "Throw a mob with a stick: <mobtype> [speed] | off | list"),
             new CmdEntry("trail", "", "Fun", Rank.SA, "trail on", "Pretty rainbow trails: on | off"),
             new CmdEntry("cake", "", "Fun", Rank.SA, "cake", "For the people that are still alive"),
             new CmdEntry("cookie", "", "Fun", Rank.SA, "cookie", "For those who have no friends"),
@@ -400,7 +408,7 @@ public final class TfmCommands {
             new CmdEntry("sit", "", "Plugins", Rank.PLAYER, "sit", "[GSit] Sit down on the current block"),
 
             // --- Console-Only Senior Commands ---
-            new CmdEntry("permban", "", "Console", Rank.CONSOLE, "permban add {player}", "[Console/SrA] Manage permanent bans: add | remove | reload"),
+            new CmdEntry("permban", "", "Console", Rank.CONSOLE, "permban add {player}", "[Console/SrA] Permanent bans: add <name> | ip <ip> | remove | reload"),
             new CmdEntry("doom", "", "Console", Rank.CONSOLE, "doom {player}", "[Console/SrA] For the bad admins"),
             new CmdEntry("consolesay", "csay", "Console", Rank.CONSOLE, "consolesay ", "[Console/SA] Send formatted chat over SSH"),
             new CmdEntry("plugincontrol", "plc", "Console", Rank.CONSOLE, "plugincontrol list", "[Console/SrA] Manage plugins: enable | disable | reload | list"),

@@ -227,8 +227,8 @@ public abstract class ChatPatchesContextMenuMixin {
                     b -> tfm$prefill(target, "warn " + target + " "));
 
             registerButton(Component.literal("Force Title (/title)"), 1, Items.NAME_TAG,
-                    () -> Component.literal("Prefill on-screen /title to " + target + " (bypasses /ignore)"),
-                    b -> tfm$prefill(target, "title " + target + " title {\"text\":\"\",\"color\":\"red\"}"));
+                    () -> Component.literal("Prefill on-screen /minecraft:title to " + target + " (bypasses /ignore)"),
+                    b -> tfm$prefill(target, "minecraft:title " + target + " title {\"text\":\"\",\"color\":\"red\"}"));
 
             registerButton(Component.literal("Unignore Me (/gcmd)"), 1, Items.COMMAND_BLOCK,
                     () -> Component.literal("Prefill /gcmd " + target + " ignore {self}"),
@@ -269,9 +269,13 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("Prefill chat: /gtfo -s " + target + " "),
                     b -> tfm$prefill(target, "gtfo -s " + target + " "));
 
-            registerButton(Component.literal("Fill /noob -rb").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
-                    () -> Component.literal("Prefill chat: /noob -rb " + target + " "),
+            registerButton(Component.literal("Fill /noob -rb (Banish)").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -rb " + target + " (banish + rollback)"),
                     b -> tfm$prefill(target, "noob -rb " + target + " "));
+
+            registerButton(Component.literal("Fill /noob -rb -b (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (server kick-ban + rollback)"),
+                    b -> tfm$prefill(target, "noob -rb -b " + target + " "));
 
             registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
                     () -> Component.literal("Prefill chat: /smite " + target + " "),
