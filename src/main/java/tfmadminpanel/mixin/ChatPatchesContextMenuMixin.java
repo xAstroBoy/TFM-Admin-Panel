@@ -144,12 +144,9 @@ public abstract class ChatPatchesContextMenuMixin {
                 registerButton(Component.literal("Copy Coords (" + fCoords + ")"), 1, Items.COMPASS,
                         () -> Component.literal("Copy coordinates: " + fCoords),
                         b -> tfm$copy(fCoords, "Coords"));
-                registerButton(Component.literal("TP " + fCoords), 1, Items.ENDER_PEARL,
-                        () -> Component.literal("Run /tp " + fCoords),
-                        b -> {
-                            Minecraft mc = Minecraft.getInstance();
-                            if (mc.getConnection() != null) mc.getConnection().sendCommand("tp " + fCoords);
-                        });
+                registerButton(Component.literal("Fill /tp " + fCoords), 1, Items.ENDER_PEARL,
+                        () -> Component.literal("Prefill /tp " + fCoords),
+                        b -> ChatPrefill.prefill(Minecraft.getInstance(), "tp " + fCoords));
             }
             if (lineUrl != null) {
                 final String fUrl = lineUrl;
@@ -185,47 +182,49 @@ public abstract class ChatPatchesContextMenuMixin {
                 () -> Component.literal("Set TFM dock target to " + target),
                 b -> AdminPresets.targetPlayer = target);
 
-        // 3) Dangerous / Bot-Raid instant actions (separate red submenu; default click only sets target so misclicks never ban!)
+        // 3) Punish / Bot-Raid presets (ALWAYS prefill chat — NEVER autosend!)
         if (!IntelStore.isValidIpOrWildcard(target)) {
             Component dangerLabel = Component.literal("Danger: " + target).withStyle(ChatFormatting.RED);
-            Component safeDefault = Component.literal("Select action ->").withStyle(ChatFormatting.GRAY);
+            Component safeDefault = Component.literal("Select preset ->").withStyle(ChatFormatting.GRAY);
             registerProxyButton(dangerLabel, safeDefault, Items.TNT);
 
+            String presetReason = (AdminPresets.reason != null && !AdminPresets.reason.isBlank())
+                    ? AdminPresets.reason.trim() : "";
+            String suffix = presetReason.isEmpty() ? "" : (" " + presetReason);
+
             registerButton(safeDefault, 1, Items.SHIELD,
-                    () -> Component.literal("Pick a red action below (prevents accidental misclick bans)"),
+                    () -> Component.literal("All presets only paste into chat (never autosend)"),
                     b -> AdminPresets.targetPlayer = target);
 
-            registerButton(Component.literal("/gtfo -s (24h Silent)").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
-                    () -> Component.literal("RUN IMMEDIATELY: /gtfo -s " + target + " (24h silent ban + rollback)"),
-                    b -> tfm$runNow("gtfo -s " + target));
+            registerButton(Component.literal("Fill /gtfo -s (24h)").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
+                    () -> Component.literal("Prefill chat: /gtfo -s " + target + suffix),
+                    b -> tfm$prefill(target, "gtfo -s " + target + suffix));
 
-            registerButton(Component.literal("/tban -rb 24h").withStyle(ChatFormatting.RED), 1, Items.CLOCK,
-                    () -> Component.literal("RUN IMMEDIATELY: /tban -rb " + target + " 24h"),
-                    b -> tfm$runNow("tban -rb " + target + " 24h"));
+            registerButton(Component.literal("Fill /tban -rb 24h").withStyle(ChatFormatting.RED), 1, Items.CLOCK,
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h" + suffix),
+                    b -> tfm$prefill(target, "tban -rb " + target + " 24h" + suffix));
 
-            registerButton(Component.literal("/tban -rb 5m (Grief)").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
-                    () -> Component.literal("RUN IMMEDIATELY: /tban -rb " + target + " griefing"),
-                    b -> tfm$runNow("tban -rb " + target + " griefing"));
+            registerButton(Component.literal("Fill /tban -rb 5m").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + (suffix.isEmpty() ? " griefing" : suffix)),
+                    b -> tfm$prefill(target, "tban -rb " + target + (suffix.isEmpty() ? " griefing" : suffix)));
 
-            registerButton(Component.literal("/smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
-                    () -> Component.literal("RUN IMMEDIATELY: /smite " + target),
-                    b -> tfm$runNow("smite " + target));
+            registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
+                    () -> Component.literal("Prefill chat: /smite " + target + suffix),
+                    b -> tfm$prefill(target, "smite " + target + suffix));
 
             if (cachedIp != null) {
                 String r24 = AdminPresets.toRange24(cachedIp);
                 registerButton(Component.literal("Fill /banip " + r24).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("Prefill (safe): /banip " + r24 + " bot raid"),
-                        b -> ChatPrefill.prefill(Minecraft.getInstance(), "banip " + r24 + " bot raid"));
+                        () -> Component.literal("Prefill chat: /banip " + r24 + (suffix.isEmpty() ? " bot raid" : suffix)),
+                        b -> tfm$prefill(r24, "banip " + r24 + (suffix.isEmpty() ? " bot raid" : suffix)));
             }
         }
     }
 
     @Unique
-    private static void tfm$runNow(String cmd) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getConnection() != null) {
-            mc.getConnection().sendCommand(cmd);
-        }
+    private static void tfm$prefill(String target, String cmd) {
+        AdminPresets.targetPlayer = target;
+        ChatPrefill.prefill(Minecraft.getInstance(), cmd);
     }
 
     @Unique
