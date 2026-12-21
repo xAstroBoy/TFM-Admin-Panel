@@ -401,8 +401,8 @@ public final class SignBookOverlay extends CompatWidget {
         int w = getWidth();
         int h = getHeight();
         int btn = event.button();
-        boolean isLeft = (btn == 0);
-        boolean isRight = (btn == 1);
+        boolean isLeft = (btn == 1);
+        boolean isRight = (btn == 3);
         OverlayStack.restoreChatFocus(Minecraft.getInstance().gui.screen());
 
         if (!expanded) {
