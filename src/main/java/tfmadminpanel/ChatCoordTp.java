@@ -28,14 +28,51 @@ public final class ChatCoordTp {
     private static final Pattern PLAIN_COORDS = Pattern.compile(
             "(?:^|[\\s(\\[])(-?\\d{1,7})\\s*,\\s*(-?\\d{1,4})\\s*,\\s*(-?\\d{1,7})(?:$|[\\s)\\]])");
 
+    // e.g. "yamato_1tk has thrown 9 potions (click to teleport)"
+    private static final Pattern POTION_THROW = Pattern.compile(
+            "^(?:\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16})\\s+has thrown\\s+\\d+\\s+potions?\\b",
+            Pattern.CASE_INSENSITIVE);
+    // e.g. "[ItemValidator] Blocked 1 cursed item(s). ... by Xx_Master_sub_xX"
+    private static final Pattern ITEM_VALIDATOR = Pattern.compile(
+            "^\\[ItemValidator\\].*?\\bby\\s+([A-Za-z0-9_]{3,16})\\b",
+            Pattern.CASE_INSENSITIVE);
+
     private ChatCoordTp() {
     }
 
     public static void register() {
         LoaderPlatform.onModifyGameMessage((message, overlay) -> {
             if (overlay || message == null) return message;
-            return appendTpIfCoords(message);
+            Component out = appendTpIfCoords(message);
+            return appendInvSeeIfAlert(out);
         });
+    }
+
+    private static Component appendInvSeeIfAlert(Component message) {
+        String raw = IntelStore.stripNoise(message.getString()).trim();
+        if (raw.isEmpty()) return message;
+
+        String player = null;
+        Matcher pm = POTION_THROW.matcher(raw);
+        if (pm.find()) {
+            player = pm.group(1);
+        } else {
+            Matcher im = ITEM_VALIDATOR.matcher(raw);
+            if (im.find()) {
+                player = im.group(1);
+            }
+        }
+        if (player == null) return message;
+
+        String cmd = "/openinv " + player;
+        MutableComponent out = message.copy();
+        out.append(Component.literal(" [InvSee]").withStyle(Style.EMPTY
+                .withColor(ChatFormatting.GOLD)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(
+                        Component.literal("Open " + player + "'s inventory (" + cmd + ")").withStyle(ChatFormatting.GOLD)))));
+        return out;
     }
 
     private static Component appendTpIfCoords(Component message) {
