@@ -118,10 +118,73 @@ public final class SignBookOverlay extends CompatWidget {
         return s == 1.0F ? sy : getY() + (sy - getY()) / s;
     }
 
+    private int textColWidth(int w) {
+        return Math.max(30, (w - 44) - 100 - 6);
+    }
+
+    private static List<String> wrapText(Font font, String text, int firstLineW, int contLineW, int maxLines) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            out.add("");
+            return out;
+        }
+        String rem = text;
+        for (int line = 0; line < maxLines && !rem.isEmpty(); line++) {
+            int maxW = (line == 0) ? firstLineW : contLineW;
+            if (font.width(rem) <= maxW) {
+                out.add(rem);
+                rem = "";
+                break;
+            }
+            String fit = font.plainSubstrByWidth(rem, maxW);
+            if (fit.isEmpty()) {
+                fit = rem.substring(0, 1);
+            }
+            // Prefer breaking on a space if not on the last allowed line
+            if (line < maxLines - 1 && fit.length() < rem.length()) {
+                int sp = fit.lastIndexOf(' ');
+                if (sp > fit.length() / 3) {
+                    fit = fit.substring(0, sp);
+                }
+            }
+            if (line == maxLines - 1 && fit.length() < rem.length()) {
+                String ell = font.plainSubstrByWidth(fit, Math.max(8, maxW - font.width("...")));
+                out.add(ell + "...");
+                break;
+            }
+            out.add(fit.trim());
+            rem = rem.substring(Math.min(rem.length(), fit.length())).trim();
+        }
+        return out;
+    }
+
+    private List<String> entryLines(Font font, Entry e, int w) {
+        String txt = (e.flagged && e.flagReason != null) ? ("[" + e.flagReason + "] " + e.summary) : e.summary;
+        int firstW = textColWidth(w);
+        int contW = Math.max(60, w - 30);
+        return wrapText(font, txt, firstW, contW, 3);
+    }
+
+    private int rowHeight(Font font, Entry e, int w) {
+        int lines = entryLines(font, e, w).size();
+        return ROW_H + Math.max(0, lines - 1) * 10;
+    }
+
     private int desiredExpandedHeight() {
-        int count = filteredEntries().size();
-        int rows = Math.clamp(Math.max(1, count), 1, MAX_VISIBLE_ROWS);
-        return HEADER_H + TAB_H + COL_H + rows * ROW_H + FOOTER_H + 8;
+        List<Entry> entries = filteredEntries();
+        if (entries.isEmpty()) {
+            return HEADER_H + TAB_H + COL_H + ROW_H + FOOTER_H + 8;
+        }
+        Font font = Minecraft.getInstance().font;
+        Data d = AdminPresets.get();
+        int lw = Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8)));
+        int totalH = 0;
+        int shown = 0;
+        for (int i = scrollOffset; i < entries.size() && shown < MAX_VISIBLE_ROWS; i++, shown++) {
+            totalH += rowHeight(font, entries.get(i), lw);
+        }
+        if (totalH < ROW_H) totalH = ROW_H;
+        return HEADER_H + TAB_H + COL_H + totalH + FOOTER_H + 8;
     }
 
     private void syncBounds() {
@@ -308,18 +371,21 @@ public final class SignBookOverlay extends CompatWidget {
             g.text(font, "No sign or book edits yet.", x + 8, listY + 4, 0xFF7A8596, false);
         } else {
             int ry = listY;
-            for (int i = scrollOffset; i < entries.size() && ry + ROW_H <= footerY; i++) {
+            for (int i = scrollOffset; i < entries.size(); i++) {
                 Entry e = entries.get(i);
+                List<String> lines = entryLines(font, e, w);
+                int rh = ROW_H + Math.max(0, lines.size() - 1) * 10;
+                if (ry + rh > footerY && ry > listY) break;
                 boolean sel = (i == selectedIndex);
-                boolean rowHov = hit(mx, my, x + 4, ry, w - 8, ROW_H);
+                boolean rowHov = hit(mx, my, x + 4, ry, w - 8, rh);
                 int rowBg = sel ? 0xFF243448
                         : (e.flagged ? (rowHov ? 0xFF3A1A22 : 0xFF28141A)
                         : (rowHov ? 0xFF222730 : ((i % 2 == 0) ? 0xFF181B22 : 0xFF14171D)));
-                g.fill(x + 4, ry, x + w - 4, ry + ROW_H - 1, rowBg);
+                g.fill(x + 4, ry, x + w - 4, ry + rh - 1, rowBg);
                 if (sel) {
-                    g.fill(x + 4, ry, x + 6, ry + ROW_H - 1, 0xFF4BA3E3);
+                    g.fill(x + 4, ry, x + 6, ry + rh - 1, 0xFF4BA3E3);
                 } else if (e.flagged) {
-                    g.fill(x + 4, ry, x + 6, ry + ROW_H - 1, 0xFFE05260);
+                    g.fill(x + 4, ry, x + 6, ry + rh - 1, 0xFFE05260);
                 }
 
                 // Item icon (Oak Sign / Book)
@@ -330,11 +396,14 @@ public final class SignBookOverlay extends CompatWidget {
                 g.text(font, font.plainSubstrByWidth(pLabel, textColX - playerColX - 4),
                         playerColX, ry + 5, e.flagged ? 0xFFFF8892 : 0xFFF0F4F8, false);
 
-                // Text summary (with flag prefix if flagged)
-                String txt = (e.flagged && e.flagReason != null) ? ("[" + e.flagReason + "] " + e.summary) : e.summary;
-                int maxTxtW = Math.max(30, timeColX - textColX - 6);
-                g.text(font, font.plainSubstrByWidth(txt, maxTxtW),
-                        textColX, ry + 5, e.flagged ? 0xFFFFCCD2 : 0xFFE2B96F, false);
+                // Text summary (wraps to next lines cleanly when window is narrow)
+                int txtCol = e.flagged ? 0xFFFFCCD2 : 0xFFE2B96F;
+                if (!lines.isEmpty()) {
+                    g.text(font, lines.get(0), textColX, ry + 5, txtCol, false);
+                }
+                for (int li = 1; li < lines.size(); li++) {
+                    g.text(font, lines.get(li), playerColX, ry + 5 + li * 10, txtCol, false);
+                }
 
                 // Time
                 g.text(font, e.time, timeColX, ry + 5, 0xFF8C97A8, false);
@@ -342,7 +411,7 @@ public final class SignBookOverlay extends CompatWidget {
                 if (rowHov) {
                     hoverTooltip = buildTooltip(e);
                 }
-                ry += ROW_H;
+                ry += rh;
             }
         }
 
@@ -516,14 +585,21 @@ public final class SignBookOverlay extends CompatWidget {
         int footerY = y + h - FOOTER_H - 2;
         List<Entry> entries = filteredEntries();
         if (my >= listY && my < footerY) {
-            int idx = scrollOffset + (int) ((my - listY) / ROW_H);
-            if (idx >= 0 && idx < entries.size()) {
-                boolean wasSelected = (selectedIndex == idx);
-                selectedIndex = idx;
-                Entry clicked = entries.get(idx);
-                if ((doubleClick || wasSelected) && !clicked.actions.isEmpty()) {
-                    ClickRunner.run(clicked.actions.getLast().clickEvent());
+            Font font = Minecraft.getInstance().font;
+            int ry = listY;
+            for (int i = scrollOffset; i < entries.size(); i++) {
+                Entry e = entries.get(i);
+                int rh = rowHeight(font, e, w);
+                if (ry + rh > footerY && ry > listY) break;
+                if (my >= ry && my < ry + rh) {
+                    boolean wasSelected = (selectedIndex == i);
+                    selectedIndex = i;
+                    if ((doubleClick || wasSelected) && !e.actions.isEmpty()) {
+                        ClickRunner.run(e.actions.getLast().clickEvent());
+                    }
+                    break;
                 }
+                ry += rh;
             }
             return true;
         }
