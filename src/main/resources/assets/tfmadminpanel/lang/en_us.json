@@ -1,6 +1,7 @@
 {
   "key.category.tfmadminpanel.main": "TFM Admin Panel",
   "key.tfmadminpanel.open": "Open TFM Admin Panel",
+  "key.tfmadminpanel.vanish": "Toggle Vanish (/v)",
   "gui.tfmadminpanel.title": "TFM Admin Panel",
   "gui.tfmadminpanel.escape": "TFM Admin"
 }

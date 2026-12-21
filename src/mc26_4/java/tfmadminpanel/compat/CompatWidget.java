@@ -17,6 +17,10 @@ public abstract class CompatWidget extends AbstractWidget {
 
     protected abstract void extractOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick);
 
+    public boolean isOverlayVisible() {
+        return this.visible;
+    }
+
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
     }

@@ -2,7 +2,6 @@ package tfmadminpanel;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
@@ -12,6 +11,7 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tfmadminpanel.compat.CompatWidget;
 import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
@@ -29,6 +29,7 @@ public final class TfmAdminPanel {
     public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
 
     private static KeyMapping openKey;
+    private static KeyMapping vanishKey;
 
     public TfmAdminPanel() {
         if (FMLEnvironment.dist != Dist.CLIENT) return;
@@ -51,6 +52,7 @@ public final class TfmAdminPanel {
         ServerFeed.register();
         BotDetector.register();
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, category));
+        vanishKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.vanish", InputConstants.UNKNOWN.getValue(), category));
 
         LoaderPlatform.onScreenInit((mc, screen, w, h, addWidget) -> {
             if (screen instanceof PauseScreen) {
@@ -58,7 +60,7 @@ public final class TfmAdminPanel {
                         Component.translatable("gui.tfmadminpanel.escape"),
                         () -> mc.gui.setScreen(new AdminPanelScreen(screen))));
             } else if (screen instanceof ChatScreen) {
-                List<AbstractWidget> overlays = new ArrayList<>();
+                List<CompatWidget> overlays = new ArrayList<>();
                 if (AdminPresets.get().overlayEnabled) {
                     ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
                     addWidget.accept(overlay);
@@ -83,12 +85,18 @@ public final class TfmAdminPanel {
         LoaderPlatform.onClientTick(mc -> {
             if (mc.player == null) {
                 while (openKey.consumeClick()) ;
+                while (vanishKey.consumeClick()) ;
                 return;
             }
             AdminPresets.tick(mc);
             while (openKey.consumeClick()) {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new AdminPanelScreen(null));
+                }
+            }
+            while (vanishKey.consumeClick()) {
+                if (mc.getConnection() != null) {
+                    mc.getConnection().sendCommand("vanish");
                 }
             }
         });

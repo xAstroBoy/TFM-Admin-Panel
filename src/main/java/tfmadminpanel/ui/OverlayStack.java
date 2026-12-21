@@ -1,10 +1,10 @@
 package tfmadminpanel.ui;
 
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import tfmadminpanel.compat.CompatWidget;
 import tfmadminpanel.compat.LoaderPlatform;
 
 import java.util.ArrayList;
@@ -15,12 +15,12 @@ import java.util.List;
  * across all floating TFM overlays attached to ChatScreen (ChatMacroOverlay, SignBookOverlay, PunishmentHudOverlay).
  */
 public final class OverlayStack {
-    private static final List<AbstractWidget> STACK = new ArrayList<>();
+    private static final List<CompatWidget> STACK = new ArrayList<>();
     private static Screen activeScreen;
 
     private OverlayStack() {}
 
-    public static void attach(Screen screen, List<AbstractWidget> bottomToTop) {
+    public static void attach(Screen screen, List<CompatWidget> bottomToTop) {
         activeScreen = screen;
         STACK.clear();
         STACK.addAll(bottomToTop);
@@ -31,12 +31,12 @@ public final class OverlayStack {
     }
 
     /** Returns true if any TFM overlay drawn ABOVE {@code self} covers (mx, my). */
-    public static boolean isCovered(AbstractWidget self, double mx, double my) {
+    public static boolean isCovered(CompatWidget self, double mx, double my) {
         int idx = STACK.indexOf(self);
         if (idx < 0) return false;
         for (int i = idx + 1; i < STACK.size(); i++) {
-            AbstractWidget above = STACK.get(i);
-            if (above.visible && above.isMouseOver(mx, my)) {
+            CompatWidget above = STACK.get(i);
+            if (above.isOverlayVisible() && above.isMouseOver(mx, my)) {
                 return true;
             }
         }
@@ -58,8 +58,8 @@ public final class OverlayStack {
         if (screen != activeScreen) return false;
         // Iterate TOP-to-BOTTOM so the topmost visible overlay wins and blocks everything underneath.
         for (int i = STACK.size() - 1; i >= 0; i--) {
-            AbstractWidget w = STACK.get(i);
-            if (!w.visible) continue;
+            CompatWidget w = STACK.get(i);
+            if (!w.isOverlayVisible()) continue;
             if (w.mouseClicked(ev, false)) {
                 return true;
             }
@@ -71,7 +71,7 @@ public final class OverlayStack {
         if (screen != activeScreen) return false;
         boolean handled = false;
         for (int i = STACK.size() - 1; i >= 0; i--) {
-            AbstractWidget w = STACK.get(i);
+            CompatWidget w = STACK.get(i);
             if (w.mouseReleased(ev)) {
                 handled = true;
             }
@@ -82,8 +82,8 @@ public final class OverlayStack {
     private static boolean dispatchScroll(Screen screen, double mx, double my, double dx, double dy) {
         if (screen != activeScreen) return false;
         for (int i = STACK.size() - 1; i >= 0; i--) {
-            AbstractWidget w = STACK.get(i);
-            if (!w.visible) continue;
+            CompatWidget w = STACK.get(i);
+            if (!w.isOverlayVisible()) continue;
             if (w.mouseScrolled(mx, my, dx, dy)) {
                 return true;
             }
