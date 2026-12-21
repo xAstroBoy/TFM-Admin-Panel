@@ -30,6 +30,7 @@ public final class TfmAdminPanel {
         AdminPresets.load();
         BanTimeFormatter.register();
         ChatCoordTp.register();
+        CreativeKillCheck.register();
         PunishmentHistoryStore.register();
         SmartPhLookup.register();
         IntelStore.register();

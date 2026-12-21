@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import tfmadminpanel.AdminPresets;
 import tfmadminpanel.ChatPrefill;
+import tfmadminpanel.CreativeKillCheck;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.SmartPhLookup;
 
@@ -162,11 +163,18 @@ public abstract class ChatPatchesContextMenuMixin {
         if (target == null || target.isBlank()) return;
 
         // 2) TFM Smart Lookups (no ban prefill clutter!)
+        boolean isKillLine = CreativeKillCheck.extractKill(rawLine) != null;
         Component proxyLabel = Component.literal("TFM: " + target).withStyle(ChatFormatting.GOLD);
-        Component defaultChild = Component.literal("Smart PH (User+IPs)");
+        Component smartPhLabel = Component.literal("Smart PH (User+IPs)");
+        Component ckLabel = Component.literal("Check Creative Kill (/whois)");
+        Component defaultChild = isKillLine ? ckLabel : smartPhLabel;
         registerProxyButton(proxyLabel, defaultChild, Items.NETHER_STAR);
 
-        registerButton(defaultChild, 1, Items.ENCHANTED_BOOK,
+        registerButton(ckLabel, 1, Items.GOLDEN_SWORD,
+                () -> Component.literal("Run /whois " + target + " and flag Creative/God-mode killing"),
+                b -> CreativeKillCheck.check(target));
+
+        registerButton(smartPhLabel, 1, Items.ENCHANTED_BOOK,
                 () -> Component.literal("Auto-run /ph on " + target + " + ALL IPs via /ips (online) or /seen (offline)"),
                 b -> SmartPhLookup.run(target));
 
@@ -177,6 +185,16 @@ public abstract class ChatPatchesContextMenuMixin {
         registerButton(Component.literal("Smart /seen <IPs>"), 1, Items.SPYGLASS,
                 () -> Component.literal("Resolve ALL IPs of " + target + " (/ips or /seen) and run /seen <ip> on each"),
                 b -> SmartPhLookup.runSeenIp(target));
+
+        if (!IntelStore.isValidIpOrWildcard(target)) {
+            registerButton(Component.literal("InvSee (/openinv)"), 1, Items.CHEST,
+                    () -> Component.literal("Open " + target + "'s inventory (/openinv " + target + ")"),
+                    b -> tfm$run("openinv " + target));
+
+            registerButton(Component.literal("EnderSee (/openender)"), 1, Items.ENDER_CHEST,
+                    () -> Component.literal("Open " + target + "'s ender chest (/openender " + target + ")"),
+                    b -> tfm$run("openender " + target));
+        }
 
         registerButton(Component.literal("Set Target"), 1, Items.COMPASS,
                 () -> Component.literal("Set TFM dock target to " + target),
@@ -248,7 +266,19 @@ public abstract class ChatPatchesContextMenuMixin {
     }
 
     @Unique
+    private static void tfm$run(String cmd) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() != null) {
+            mc.getConnection().sendCommand(cmd);
+        }
+    }
+
+    @Unique
     private String tfm$resolveTarget(String rawLine, String ip, String uuid) {
+        CreativeKillCheck.KillInfo kill = CreativeKillCheck.extractKill(rawLine);
+        if (kill != null) {
+            return kill.killer();
+        }
         if (selectedLine != null && selectedLine.content() != null) {
             String fromComp = IntelStore.extractPlayerFromComponent(selectedLine.content());
             if (fromComp != null && !fromComp.isBlank()) return fromComp;
