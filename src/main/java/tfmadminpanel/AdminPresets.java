@@ -45,7 +45,7 @@ public final class AdminPresets {
         public List<Macro> macros = new ArrayList<>();
         public List<String> reasons = new ArrayList<>();
         public List<String> durations = new ArrayList<>();
-        public boolean overlayEnabled = true;
+        public boolean overlayEnabled = false;
         public boolean overlayCollapsed = false;
         public Boolean overlayPrefillMode = true;
         public String rankFilter = "All";
