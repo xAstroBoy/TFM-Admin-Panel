@@ -1,35 +1,56 @@
 # TFM Admin Panel
 
-Client-side Fabric administration overlay, macro dock, smart lookup pipeline, and chat utilities for **TotalFreedom** on **Minecraft 26.3**.
+Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pipeline, and chat utilities for **TotalFreedom** on **Minecraft 26.3 & 26.4**.
+
+> **ChatPatches is optional** — `TFM Admin Panel` works standalone and does not replace ChatPatches. When ChatPatches is installed, right-click submenus are automatically added to its context menu.
 
 ## Features
 
-- **Draggable Chat Dock (`T` to open chat):**
-  - Whole-window UI scaling (`65%`, `75%`, `85%`, `100%`) + bottom-right corner resize + 26×26 draggable Mace compact square.
-  - 7 tabs: **Macros**, **Punish**, **Spy**, **All Commands** (rank-filtered & searchable), **PH** (Punishment History viewer), **Rules** (TotalFreedom Conduct Policy reasons), and **Intel** (captured IPs, UUIDs, CommandSpy commands, and coordinates).
-  - Toggleable **Fill** (prefill chat without auto-send) vs **AutoSend** mode.
-  - Live resolved command tooltips on every button.
-- **ChatPatches Right-Click Integration:**
-  - **`Copy / Utils`** (Aqua): 1-click Copy IP (supports multi-IP `/ips` outputs), Copy `/24` & `/16` ranges, Copy UUID, Copy User, Copy Command / Fill Command, Copy Coords / TP, Copy URL, and Copy Clean Line (strips `§` codes, ChatHeads glyphs, and `(xN)` counters).
+- **ChatPatches Right-Click Integration (optional):**
+  - **`Copy / Utils`** (Aqua): 1-click Copy IP (supports multi-IP `/ips` outputs), **`IP Lookup (ISP/Org/VPN)`**, **`Open IPLocation.net`**, Copy `/24` & `/16` ranges, Copy UUID, Copy User (resolves real username behind `/nick`), Copy/Fill Command, Copy/TP Coords, Copy URL, and Copy Clean Line.
   - **`TFM: <target>`** (Gold):
-    - **`Smart PH (User+IPs)`**: runs `/ph <user> 1`, resolves **all** IPs via `/ips` (if online) or `/seen` (if offline, with auto-fallback), and runs `/ph <ip> 1` on each IP.
-    - **`Smart Alts (User+IPs)`**: runs `/alts <user>` + `/alts <ip>` on every resolved IP.
-    - **`Smart /seen <IPs>`**: resolves all IPs and runs `/seen <ip>` on each.
-  - **`Danger: <target>`** (Red, safe default click): instant `/gtfo -s` (24h silent ban + rollback), `/tban -rb 24h`, `/tban -rb` (5m grief), `/smite`, and safe-prefill `/banip <r24>` for bot raids.
+    - **`Check Creative Kill (/whois)`**: runs `/whois <player>` and flags Creative/God-mode killing with prefill-only punish buttons (automatically targets the killer on PvP kill messages).
+    - **`Smart PH (User+IPs)`**: runs `/ph <user> 1`, resolves all IPs via `/ips` (online) or `/seen` (offline), and runs `/ph <ip> 1` on each IP.
+    - **`Smart Alts (User+IPs)`** & **`Smart /seen <IPs>`**.
+    - **`IP Lookup (ISP/Org/VPN)`**: async factual lookup via `ip-api.com` + `proxycheck.io` (Location, ISP, Org, ASN, VPN/Proxy/Hosting/Mobile flags, Risk score, plus `[IPLocation]`, `[IPInfo]`, `[Scamalytics]`, `[AbuseIPDB]` links).
+    - **`TP (/tpo)`**, **`InvSee (/openinv)`**, **`EnderSee (/openender)`**.
+  - **`Noob: <target>`** (Gold, prefill-only): compact duration dropdown (`5m`, `30m`, `1h`, `6h`, `24h`) that pastes `/noob -rb <player> <time> ` into chat without auto-sending or auto-filling a reason.
+  - **`Danger: <target>`** (Red, prefill-only): `/gtfo -s`, `/noob -rb`, `/smite`, `/banname`, `/unban`, `/unban -r`, and `/banip <r24>` — always pastes into chat, never auto-sends.
+- **Sign & Book Spy Extractor Drawer:**
+  - Hides SignSpy & BookSpy from main chat by default (`Hide:ON/OFF` toggle) into a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews.
+  - Collapses rapid consecutive edits, filters by `All` / `Signs` / `Books` / `Flagged`, and flags potential red-flag patterns (`AGE/GROOM`, `E-DATE`, `PII/LOC`, `OFF-SITE`, `NSFW`, `LINK`, `IP`, and behavioral `Sign-Chat`).
+- **Creative Kill Check (`[Check CK]`):**
+  - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**
-  - Automatically appends clickable green **`[TP]`** (and aqua **`[TP:<world>]`**) to server messages with coordinates (e.g. `[EntitySizeGuard] ... CAT@flatlands:-73706,64,-455963`, CoreProtect headers).
+  - Appends clickable `[TP]` (and `[TP:<world>]`) to server coordinate alerts (e.g. `[EntitySizeGuard]`, CoreProtect headers).
 - **Integrated Eagler Bot Detector:**
-  - Prepends red **`[BOT] `** to Tab list entries and above-head nametags + sends clickable `[ CLICK TO BAN ]` alerts.
-  - Toggleable in the **Spy** tab or via `/eaglerbot toggle` and `/eaglerbot autoban`.
+  - Prepends red **`[BOT] `** to Tab list entries and above-head nametags + sends clickable alerts.
+  - Toggleable in the **Spy** tab or via `/eaglerbot toggle` and `/eaglerbot autoban` (`autoban` is OFF by default).
+- **Draggable Chat Macro Dock & Full Admin Panel (`P`):**
+  - Floating chat dock is **OFF by default** (can be enabled anytime from the `P` panel).
+  - Whole-window UI scaling (`65%–100%`), corner resize, and 7 tabs (**Macros**, **Punish**, **Spy**, **All Commands**, **PH**, **Rules**, **Intel**).
 - **Readable Ban Timestamps:**
-  - Rewrites TotalFreedom's raw UTC ban/history timestamps into human-readable durations (`for 1d 2h`, `3h 12m ago`) with the exact timestamp preserved on hover.
+  - Rewrites raw UTC ban/history timestamps into human-readable durations (`for 1d 2h`, `3h 12m ago`) with the exact UTC timestamp preserved on hover.
+
+## Credits
+
+- **Eagler Bot Detector** — original **Eagler Bots** (`eagler-bot-tags`) detection logic & mixin design by **Sceptor**.
+- **ChatPatches** — optional right-click context menu integration targets [ChatPatches](https://github.com/mrbuilder1961/ChatPatches) by **obro1961**.
 
 ## Building
 
 Requires **Java 25**.
 
 ```bash
+# Fabric 26.3 / 26.4
 ./gradlew build
-```
+./gradlew build -Pminecraft_version=26.4 -Pminecraft_dep=~26.4 -Pfabric_api_version=0.169.4+26.4 -Pversion=1.0.0+26.4
 
-Output jar: `build/libs/tfmadminpanel-1.0.0+26.3.jar`
+# NeoForge 26.3 / 26.4
+./gradlew -p neoforge jar -Pmc_version=26.3 -Pneoforge_version=26.3.0.119
+./gradlew -p neoforge jar -Pmc_version=26.4 -Pneoforge_version=26.4.0.34-beta
+
+# Forge 26.3 / 26.4
+./gradlew -p forge jar -Pmc_version=26.3 -Pforge_version=26.3-66.1.13
+./gradlew -p forge jar -Pmc_version=26.4 -Pforge_version=26.4-67.0.8
+```
