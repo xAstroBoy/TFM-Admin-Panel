@@ -62,6 +62,9 @@ public final class AdminPresets {
         public boolean passthroughFlaggedSignBook = true;
         public int signBookX = -1;
         public int signBookY = 6;
+        public int signBookW = 310;
+        public int signBookH = 210;
+        public float signBookScale = 0.85F;
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;

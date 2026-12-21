@@ -37,6 +37,11 @@ public final class LoaderPlatform {
         boolean onScroll(Screen screen, double mx, double my, double dx, double dy);
     }
 
+    @FunctionalInterface
+    public interface ClickHandler {
+        boolean onClick(Screen screen, net.minecraft.client.input.MouseButtonEvent event);
+    }
+
     private LoaderPlatform() {}
 
     public static Path configDir() {
@@ -81,6 +86,10 @@ public final class LoaderPlatform {
 
     public static void onScreenScroll(Screen screen, ScrollHandler handler) {
         ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, dx, dy) -> !handler.onScroll(s, mx, my, dx, dy));
+    }
+
+    public static void onScreenClick(Screen screen, ClickHandler handler) {
+        ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !handler.onClick(s, event));
     }
 
     public static void registerEaglerBotCommand(Supplier<Component> toggleAutoBan, Supplier<Component> toggleDetector) {

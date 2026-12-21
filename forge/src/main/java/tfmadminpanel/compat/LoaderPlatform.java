@@ -40,9 +40,16 @@ public final class LoaderPlatform {
         boolean onScroll(Screen screen, double mx, double my, double dx, double dy);
     }
 
+    @FunctionalInterface
+    public interface ClickHandler {
+        boolean onClick(Screen screen, net.minecraft.client.input.MouseButtonEvent event);
+    }
+
     private static final List<KeyMapping> KEYS = new ArrayList<>();
     private static final Map<Screen, List<ScrollHandler>> SCROLLERS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Screen, List<ClickHandler>> CLICKERS = Collections.synchronizedMap(new WeakHashMap<>());
     private static boolean scrollWired = false;
+    private static boolean clickWired = false;
 
     private LoaderPlatform() {}
 
@@ -122,6 +129,24 @@ public final class LoaderPlatform {
             });
         }
         SCROLLERS.computeIfAbsent(screen, s -> new ArrayList<>()).add(handler);
+    }
+
+    public static void onScreenClick(Screen screen, ClickHandler handler) {
+        if (!clickWired) {
+            clickWired = true;
+            ScreenEvent.MouseButtonPressed.Pre.BUS.addListener(e -> {
+                List<ClickHandler> list = CLICKERS.get(e.getScreen());
+                if (list != null) {
+                    for (ClickHandler h : list) {
+                        if (h.onClick(e.getScreen(), e.getInfo())) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            });
+        }
+        CLICKERS.computeIfAbsent(screen, s -> new ArrayList<>()).add(handler);
     }
 
     public static void registerEaglerBotCommand(Supplier<Component> toggleAutoBan, Supplier<Component> toggleDetector) {
