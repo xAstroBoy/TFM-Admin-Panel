@@ -10,82 +10,95 @@ import tfmadminpanel.compat.LoaderPlatform;
 import java.util.Locale;
 
 /**
- * Silences server-sent notification sounds tied to Chat Reactions (start, win, timeout).
- * Handles both orderings:
- * - Chat message arrives first -> blocks server notification sounds for the next 1000ms.
- * - Sound packet arrives a few ms before the chat message -> immediately stops that sound on message receipt.
+ * Silences server-sent sounds tied to Chat Reactions (start, win, timeout).
+ * Blocks any non-movement server sound played at the player within 1000ms of a Chat Reaction message,
+ * and also retroactively stops sounds that arrived up to 250ms before the chat message.
  */
 public final class ChatReactionSilencer {
     private static final long MUTE_WINDOW_MS = 1000L;
-    private static final long RETRO_STOP_MS = 200L;
+    private static final long RETRO_STOP_MS = 250L;
+
+    private record RecentSound(Identifier id, SoundSource source, long timeMs) {}
 
     private static volatile long muteUntilMs = 0L;
-    private static volatile Identifier lastSoundId;
-    private static volatile SoundSource lastSoundSource;
-    private static volatile long lastSoundMs = 0L;
+    private static final RecentSound[] RECENT = new RecentSound[6];
+    private static int recentIdx = 0;
 
     private ChatReactionSilencer() {}
 
     public static void register() {
         LoaderPlatform.onGameMessage((message, overlay) -> {
             if (overlay || message == null || !AdminPresets.get().muteChatReactionSounds) return;
-            String plain = IntelStore.stripNoise(message.getString()).trim().toLowerCase(Locale.ROOT);
+            String plain = IntelStore.stripNoise(message.getString()).replace('\n', ' ').trim().toLowerCase(Locale.ROOT);
             if (isChatReactionMessage(plain)) {
                 long now = System.currentTimeMillis();
                 muteUntilMs = now + MUTE_WINDOW_MS;
-                // If the server sent the sound packet just before the chat broadcast, stop it immediately.
-                Identifier prevId = lastSoundId;
-                SoundSource prevSrc = lastSoundSource;
-                if (prevId != null && (now - lastSoundMs) <= RETRO_STOP_MS) {
-                    Minecraft mc = Minecraft.getInstance();
-                    mc.execute(() -> mc.getSoundManager().stop(prevId, prevSrc));
-                }
+                stopRecentSounds(now);
             }
         });
     }
 
-    public static boolean isChatReactionMessage(String lower) {
-        if (lower.isEmpty()) return false;
-        if (lower.contains("chat reaction!")) return true;
-        if (lower.contains("won the chat reaction")) return true;
-        if (lower.contains("nobody won the chat reaction") || lower.contains("no one won the chat reaction")) return true;
-        return lower.contains("chat reaction")
-                && (lower.contains("to win") || lower.contains("coins") || lower.contains("unscramble")
-                || lower.contains("expired") || lower.contains("ended") || lower.contains("time's up"));
+    private static void stopRecentSounds(long now) {
+        Minecraft mc = Minecraft.getInstance();
+        synchronized (RECENT) {
+            for (int i = 0; i < RECENT.length; i++) {
+                RecentSound rs = RECENT[i];
+                if (rs != null && (now - rs.timeMs) <= RETRO_STOP_MS) {
+                    RECENT[i] = null;
+                    mc.execute(() -> mc.getSoundManager().stop(rs.id, rs.source));
+                    TfmAdminPanel.LOGGER.info("[ChatReactionSilencer] Stopped recent sound: {} ({})", rs.id, rs.source);
+                }
+            }
+        }
     }
 
-    public static boolean shouldBlockSound(Holder<SoundEvent> holder, SoundSource source) {
+    public static boolean isChatReactionMessage(String lower) {
+        if (lower.isEmpty()) return false;
+        if (lower.contains("chat reaction")) return true;
+        return lower.contains("to win!") && (lower.contains("type ") || lower.contains("unscramble ") || lower.contains("hover "));
+    }
+
+    public static boolean shouldBlockSound(Holder<SoundEvent> holder, SoundSource source, double x, double y, double z, boolean hasPos) {
         if (!AdminPresets.get().muteChatReactionSounds || holder == null) return false;
         Identifier id = holder.unwrapKey().map(k -> k.identifier()).orElseGet(() -> holder.value().location());
         if (id == null) return false;
         String path = id.getPath().toLowerCase(Locale.ROOT);
-        if (!isLikelyNotificationSound(path)) return false;
+        if (isIgnoredAmbientOrMovement(path)) return false;
+
+        // Only consider sounds directed at the player (plugin playSound uses player location or MASTER/UI/PLAYERS)
+        if (hasPos && source != SoundSource.MASTER && source != SoundSource.UI) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                double dx = x - mc.player.getX();
+                double dy = y - mc.player.getY();
+                double dz = z - mc.player.getZ();
+                if (dx * dx + dy * dy + dz * dz > 16.0) {
+                    return false;
+                }
+            }
+        }
 
         long now = System.currentTimeMillis();
         if (now <= muteUntilMs) {
+            TfmAdminPanel.LOGGER.info("[ChatReactionSilencer] Blocked sound: {} ({})", id, source);
             return true;
         }
-        lastSoundId = id;
-        lastSoundSource = source;
-        lastSoundMs = now;
+        synchronized (RECENT) {
+            RECENT[recentIdx] = new RecentSound(id, source, now);
+            recentIdx = (recentIdx + 1) % RECENT.length;
+        }
         return false;
     }
 
-    private static boolean isLikelyNotificationSound(String path) {
-        return path.contains("note_block")
-                || path.contains("experience_orb")
-                || path.contains("levelup")
-                || path.contains("ui.toast")
-                || path.contains("ui.button")
-                || path.contains("block.bell")
-                || path.contains("amethyst")
-                || path.contains("firework")
-                || path.contains("totem")
-                || path.contains("villager.yes")
-                || path.contains("villager.no")
-                || path.contains("villager.celebrate")
-                || path.contains("anvil.land")
-                || path.contains("ender_dragon")
-                || path.contains("wither.spawn");
+    private static boolean isIgnoredAmbientOrMovement(String path) {
+        return path.contains(".step")
+                || path.contains(".swim")
+                || path.contains(".splash")
+                || path.contains(".fall")
+                || path.contains(".break")
+                || path.contains(".place")
+                || path.contains(".hit")
+                || path.contains("ambient.")
+                || path.contains("weather.");
     }
 }
