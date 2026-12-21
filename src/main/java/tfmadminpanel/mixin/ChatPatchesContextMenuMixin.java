@@ -21,6 +21,7 @@ import tfmadminpanel.AdminPresets;
 import tfmadminpanel.ChatPrefill;
 import tfmadminpanel.CreativeKillCheck;
 import tfmadminpanel.IntelStore;
+import tfmadminpanel.IpLookupService;
 import tfmadminpanel.SmartPhLookup;
 
 import java.util.List;
@@ -110,8 +111,15 @@ public abstract class ChatPatchesContextMenuMixin {
                         b -> tfm$copy(fIp, "IP"));
             }
             if (cachedIp != null) {
+                final String fLookupIp = cachedIp;
                 String r24 = AdminPresets.toRange24(cachedIp);
                 String r16 = AdminPresets.toRange16(cachedIp);
+                registerButton(Component.literal("IP Lookup (ISP/Org/VPN)").withStyle(ChatFormatting.AQUA), 1, Items.ENDER_EYE,
+                        () -> Component.literal("Lookup " + fLookupIp + " via ip-api + proxycheck (Location, ISP, Org, ASN, VPN/Hosting/Risk)"),
+                        b -> IpLookupService.lookupIp(fLookupIp));
+                registerButton(Component.literal("Open IPLocation.net").withStyle(ChatFormatting.AQUA), 1, Items.MAP,
+                        () -> Component.literal("Open https://www.iplocation.net/ip-lookup?query=" + fLookupIp),
+                        b -> IpLookupService.openIpLocation(fLookupIp));
                 registerButton(Component.literal("Copy /24 (" + r24 + ")"), 1, Items.IRON_BARS,
                         () -> Component.literal("Copy /24 range: " + r24),
                         b -> tfm$copy(r24, "/24 range"));
@@ -185,6 +193,10 @@ public abstract class ChatPatchesContextMenuMixin {
         registerButton(Component.literal("Smart /seen <IPs>"), 1, Items.SPYGLASS,
                 () -> Component.literal("Resolve ALL IPs of " + target + " (/ips or /seen) and run /seen <ip> on each"),
                 b -> SmartPhLookup.runSeenIp(target));
+
+        registerButton(Component.literal("IP Lookup (ISP/Org/VPN)").withStyle(ChatFormatting.AQUA), 1, Items.ENDER_EYE,
+                () -> Component.literal("Resolve IP(s) for " + target + " and show Location, ISP, Org, ASN, VPN/Hosting/Risk"),
+                b -> IpLookupService.lookupPlayerOrIp(target));
 
         if (!IntelStore.isValidIpOrWildcard(target)) {
             registerButton(Component.literal("InvSee (/openinv)"), 1, Items.CHEST,
