@@ -1010,7 +1010,7 @@ public class ChatMacroOverlay extends CompatWidget {
         double smx = event.x(), smy = event.y();
         double mx = toLocalX(smx), my = toLocalY(smy);
         int btn = event.button();
-        boolean rightClick = (btn == 1);
+        boolean rightClick = (btn == 3);
         syncBounds();
         Data data = AdminPresets.get();
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -1113,15 +1113,15 @@ public class ChatMacroOverlay extends CompatWidget {
         if (hit(mx, my, ix, cy, targetW, 15)) {
             if (rightClick) {
                 AdminPresets.targetPlayer = "";
-                focusedField = 0;
+                focusField(0);
                 setStatus("Target cleared", PanelButton.TEXT_MUTED);
             } else {
-                focusedField = 1;
+                focusField(1);
             }
             return true;
         }
         if (hit(mx, my, ix + targetW + 1, cy, dropW, 15)) {
-            focusedField = 0;
+            focusField(0);
             if (rightClick) {
                 AdminPresets.targetPlayer = "";
                 setStatus("Target cleared", PanelButton.TEXT_MUTED);
@@ -1132,7 +1132,7 @@ public class ChatMacroOverlay extends CompatWidget {
             return true;
         }
         if (hit(mx, my, ix + targetW + dropW + 4, cy, durW, 15)) {
-            focusedField = 0;
+            focusField(0);
             List<String> durs = AdminPresets.get().durations;
             int next = (durs.indexOf(AdminPresets.duration) + 1) % durs.size();
             AdminPresets.duration = durs.get(next);
@@ -1143,13 +1143,13 @@ public class ChatMacroOverlay extends CompatWidget {
         if (hit(mx, my, ix, cy, iw, 16)) {
             if (rightClick) {
                 AdminPresets.reason = "";
-                focusedField = 0;
+                focusField(0);
             } else {
-                focusedField = 2;
+                focusField(2);
             }
             return true;
         } else {
-            focusedField = 0;
+            focusField(0);
         }
         cy += 19;
 
@@ -1267,9 +1267,9 @@ public class ChatMacroOverlay extends CompatWidget {
             if (rightClick) {
                 overlaySearch = "";
                 listScroll = 0;
-                focusedField = 0;
+                focusField(0);
             } else {
-                focusedField = 3;
+                focusField(3);
             }
             return true;
         }
@@ -1557,12 +1557,23 @@ public class ChatMacroOverlay extends CompatWidget {
         return true;
     }
 
+    private void focusField(int field) {
+        focusedField = field;
+        if (parentScreen != null) {
+            if (field != 0) {
+                parentScreen.setFocused(this);
+            } else {
+                restoreChatFocus();
+            }
+        }
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (focusedField == 0) return false;
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            focusedField = 0;
+            focusField(0);
             return true;
         }
         if (key == InputConstants.KEY_BACKSPACE) {
