@@ -311,8 +311,14 @@ public class ChatMacroOverlay extends CompatWidget {
 
     @Override
     protected void extractOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        updateActiveDrag(mouseX, mouseY);
         pendingTip = null;
         syncBounds();
+        boolean covered = OverlayStack.isCovered(this, mouseX, mouseY);
+        if (covered) {
+            mouseX = -99999;
+            mouseY = -99999;
+        }
         Data data = AdminPresets.get();
         Font font = Minecraft.getInstance().font;
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -1491,22 +1497,30 @@ public class ChatMacroOverlay extends CompatWidget {
         setStatus("Copied " + label + ": " + text, 0xFF7CC8FF);
     }
 
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    private void updateActiveDrag(int mx, int my) {
         if (resizing) {
             Data data = AdminPresets.get();
             float s = uiScale();
-            data.overlayW = Math.clamp(resizeStartW + Math.round((float) (event.x() - resizeStartX) / s), MIN_W, Math.min(MAX_W, Math.round((screenW - 6) / s)));
-            data.overlayH = Math.clamp(resizeStartH + Math.round((float) (event.y() - resizeStartY) / s), MIN_H, Math.min(MAX_H, Math.round((screenH - 26) / s)));
+            data.overlayW = Math.clamp(resizeStartW + Math.round((float) (mx - resizeStartX) / s), MIN_W, Math.min(MAX_W, Math.round((screenW - 6) / s)));
+            data.overlayH = Math.clamp(resizeStartH + Math.round((float) (my - resizeStartY) / s), MIN_H, Math.min(MAX_H, Math.round((screenH - 26) / s)));
             syncBounds();
-            return true;
+            return;
         }
-        if (!dragging) return false;
-        if (Math.hypot(event.x() - dragStartX, event.y() - dragStartY) > 3.0) {
-            dragMoved = true;
+        if (dragging) {
+            if (Math.hypot(mx - dragStartX, my - dragStartY) > 3.0) {
+                dragMoved = true;
+            }
+            if (dragMoved) {
+                setPosition(mx - dragOffX, my - dragOffY);
+                syncBounds();
+            }
         }
-        setPosition((int) event.x() - dragOffX, (int) event.y() - dragOffY);
-        syncBounds();
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!dragging && !resizing) return false;
+        updateActiveDrag((int) event.x(), (int) event.y());
         return true;
     }
 

@@ -2,6 +2,7 @@ package tfmadminpanel;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
@@ -14,9 +15,13 @@ import org.slf4j.LoggerFactory;
 import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
+import tfmadminpanel.ui.OverlayStack;
 import tfmadminpanel.ui.PanelButton;
 import tfmadminpanel.ui.PunishmentHudOverlay;
 import tfmadminpanel.ui.SignBookOverlay;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Mod(TfmAdminPanel.MODID)
 public final class TfmAdminPanel {
@@ -52,24 +57,24 @@ public final class TfmAdminPanel {
                         Component.translatable("gui.tfmadminpanel.escape"),
                         () -> mc.gui.setScreen(new AdminPanelScreen(screen))));
             } else if (screen instanceof ChatScreen) {
+                List<AbstractWidget> overlays = new ArrayList<>();
                 if (AdminPresets.get().overlayEnabled) {
                     ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
                     addWidget.accept(overlay);
-                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> overlay.mouseScrolled(mx, my, dx, dy));
+                    overlays.add(overlay);
                 }
                 if (AdminPresets.get().signBookOverlayEnabled) {
                     SignBookOverlay sb = new SignBookOverlay(w, h);
                     addWidget.accept(sb);
-                    LoaderPlatform.onScreenClick(screen, (s, ev) -> sb.mouseClicked(ev, false));
-                    LoaderPlatform.onScreenRelease(screen, (s, ev) -> sb.mouseReleased(ev));
-                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> sb.mouseScrolled(mx, my, dx, dy));
+                    overlays.add(sb);
                 }
                 if (AdminPresets.get().phHudEnabled) {
                     PunishmentHudOverlay ph = new PunishmentHudOverlay(w, h);
                     addWidget.accept(ph);
-                    LoaderPlatform.onScreenClick(screen, (s, ev) -> ph.mouseClicked(ev, false));
-                    LoaderPlatform.onScreenRelease(screen, (s, ev) -> ph.mouseReleased(ev));
-                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> ph.mouseScrolled(mx, my, dx, dy));
+                    overlays.add(ph);
+                }
+                if (!overlays.isEmpty()) {
+                    OverlayStack.attach(screen, overlays);
                 }
             }
         });

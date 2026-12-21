@@ -160,6 +160,9 @@ public final class SignBookOverlay extends CompatWidget {
     protected void extractOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         updateActiveDrag(mouseX, mouseY);
         syncBounds();
+        boolean covered = OverlayStack.isCovered(this, mouseX, mouseY);
+        int effMouseX = covered ? -99999 : mouseX;
+        int effMouseY = covered ? -99999 : mouseY;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         int x = getX();
@@ -170,7 +173,7 @@ public final class SignBookOverlay extends CompatWidget {
         if (!expanded) {
             int unread = SignBookSpyStore.unreadCount();
             int flagged = SignBookSpyStore.unreadFlaggedCount();
-            boolean hov = mouseX >= x && mouseX < x + COMPACT_SIZE && mouseY >= y && mouseY < y + COMPACT_SIZE;
+            boolean hov = effMouseX >= x && effMouseX < x + COMPACT_SIZE && effMouseY >= y && effMouseY < y + COMPACT_SIZE;
 
             int bg = flagged > 0 ? 0xEB2D1418 : (hov ? 0xEB22262E : 0xDE16191F);
             int border = flagged > 0 ? 0xFFE05260 : (unread > 0 ? 0xFFE6A23C : (hov ? 0xFF4A5568 : 0xFF2D333D));
@@ -207,8 +210,8 @@ public final class SignBookOverlay extends CompatWidget {
 
         SignBookSpyStore.markRead();
         float s = uiScale();
-        int mx = (int) Math.round(toLocalX(mouseX));
-        int my = (int) Math.round(toLocalY(mouseY));
+        int mx = covered ? -99999 : (int) Math.round(toLocalX(mouseX));
+        int my = covered ? -99999 : (int) Math.round(toLocalY(mouseY));
         List<Component> hoverTooltip = null;
 
         g.pose().pushMatrix();
@@ -398,8 +401,9 @@ public final class SignBookOverlay extends CompatWidget {
         int w = getWidth();
         int h = getHeight();
         int btn = event.button();
-        boolean isRight = (btn == 3 || btn == 2);
-        boolean isLeft = (btn == 1 || btn == 0);
+        boolean isLeft = (btn == 0);
+        boolean isRight = (btn == 1);
+        OverlayStack.restoreChatFocus(Minecraft.getInstance().gui.screen());
 
         if (!expanded) {
             if (isLeft || isRight) {
@@ -433,6 +437,9 @@ public final class SignBookOverlay extends CompatWidget {
         if (my >= y && my < y + HEADER_H) {
             if (isLeft && hit(mx, my, collapseX, y + 3, 13, 13)) {
                 expanded = false;
+                dragging = false;
+                resizing = false;
+                dragMoved = false;
                 syncBounds();
                 return true;
             }
