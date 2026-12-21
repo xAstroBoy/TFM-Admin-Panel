@@ -65,6 +65,12 @@ public final class AdminPresets {
         public int signBookW = 310;
         public int signBookH = 210;
         public float signBookScale = 0.85F;
+        public boolean phHudEnabled = true;
+        public boolean phBookTakeover = true;
+        public int phHudX = -1;
+        public int phHudY = 38;
+        public int phHudW = 360;
+        public float phHudScale = 0.85F;
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;

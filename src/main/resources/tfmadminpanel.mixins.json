@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "tfmadminpanel.mixin.TfmMixinPlugin",
   "client": [
+    "BookViewScreenMixin",
     "ChatPatchesContextMenuMixin",
     "SkyRendererNullGuardMixin",
     "BotAvatarRendererMixin",

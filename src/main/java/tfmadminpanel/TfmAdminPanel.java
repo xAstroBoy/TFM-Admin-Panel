@@ -13,6 +13,7 @@ import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
 import tfmadminpanel.ui.PanelButton;
+import tfmadminpanel.ui.PunishmentHudOverlay;
 import tfmadminpanel.ui.SignBookOverlay;
 
 public final class TfmAdminPanel implements ClientModInitializer {
@@ -59,6 +60,13 @@ public final class TfmAdminPanel implements ClientModInitializer {
                     LoaderPlatform.onScreenClick(screen, (s, ev) -> sb.mouseClicked(ev, false));
                     LoaderPlatform.onScreenRelease(screen, (s, ev) -> sb.mouseReleased(ev));
                     LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> sb.mouseScrolled(mx, my, dx, dy));
+                }
+                if (AdminPresets.get().phHudEnabled) {
+                    PunishmentHudOverlay ph = new PunishmentHudOverlay(w, h);
+                    addWidget.accept(ph);
+                    LoaderPlatform.onScreenClick(screen, (s, ev) -> ph.mouseClicked(ev, false));
+                    LoaderPlatform.onScreenRelease(screen, (s, ev) -> ph.mouseReleased(ev));
+                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> ph.mouseScrolled(mx, my, dx, dy));
                 }
             }
         });
