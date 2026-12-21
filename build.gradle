@@ -16,6 +16,7 @@ if (!file("${compatDir}/java").isDirectory()) {
     throw new GradleException("No compat sources for Minecraft ${project.minecraft_version}: expected ${compatDir}/java")
 }
 sourceSets.main.java.srcDir "${compatDir}/java"
+sourceSets.main.java.srcDir "src/fabric${mcParts[0]}_${mcParts[1]}/java"
 
 loom {
     mods {

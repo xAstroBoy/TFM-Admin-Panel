@@ -41,6 +41,7 @@ sourceSets {
         java {
             srcDir 'src/main/java'
             srcDir sharedJavaDir
+            srcDir "src/mc${mcVersion.replace('.', '_')}/java"
         }
         resources {
             srcDir 'src/main/resources'

@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
@@ -103,6 +104,10 @@ public final class LoaderPlatform {
                 e.setMessage(next);
             }
         });
+    }
+
+    public static void onHudRender(Consumer<GuiGraphicsExtractor> cb) {
+        HudCompat.register(cb);
     }
 
     public static void onScreenInit(ScreenInitCallback cb) {

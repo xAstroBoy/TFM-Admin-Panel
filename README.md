@@ -18,6 +18,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - **`Danger: <target>`** (Red, prefill-only): `/gtfo -s`, `/noob -rb`, `/smite`, `/banname`, `/unban`, `/unban -r`, and `/banip <r24>` — always pastes into chat, never auto-sends.
 - **Sign & Book Spy Extractor Drawer:**
   - Hides SignSpy & BookSpy from main chat by default (`Hide:ON/OFF` toggle) into a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews.
+  - Thumbtack button in the `Sign/Book` header pins it to the HUD so it stays on screen after chat is closed (display only; open chat to interact).
   - Collapses rapid consecutive edits, filters by `All` / `Signs` / `Books` / `Flagged`, and flags potential red-flag patterns (`AGE/GROOM`, `E-DATE`, `PII/LOC`, `OFF-SITE`, `NSFW`, `LINK`, `IP`, and behavioral `Sign-Chat`).
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
