@@ -157,8 +157,10 @@ public final class LoaderPlatform {
             ScreenEvent.MouseButtonReleased.Pre.BUS.addListener(e -> {
                 List<ClickHandler> list = RELEASERS.get(e.getScreen());
                 if (list != null) {
+                    net.minecraft.client.input.MouseButtonEvent ev = new net.minecraft.client.input.MouseButtonEvent(
+                            e.getMouseX(), e.getMouseY(), new net.minecraft.client.input.MouseButtonInfo(e.getButton(), 0));
                     for (ClickHandler h : list) {
-                        if (h.onClick(e.getScreen(), e.getInfo())) {
+                        if (h.onClick(e.getScreen(), ev)) {
                             return true;
                         }
                     }
