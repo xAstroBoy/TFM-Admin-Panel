@@ -15,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
@@ -77,6 +78,10 @@ public final class LoaderPlatform {
 
     public static void onModifyGameMessage(BiFunction<Component, Boolean, Component> cb) {
         ClientReceiveMessageEvents.MODIFY_GAME.register(cb::apply);
+    }
+
+    public static void onHudRender(Consumer<GuiGraphicsExtractor> cb) {
+        HudCompat.register(cb);
     }
 
     public static void onScreenInit(ScreenInitCallback cb) {

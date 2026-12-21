@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.ClickEvent;
@@ -28,6 +29,7 @@ import java.util.List;
  * - Collapsed: 26x26 rounded Oak Sign icon square with unread/flagged badge.
  * - Expanded: crisp 18px single-line table (Player | Text | When), auto-sized height,
  *   whole-window scale (65%-100%), corner resize, and bottom action bar (View | TPO | PH | IP | Copy).
+ * - Thumbtack pin: keeps the dock drawn (display only) on the HUD after chat is closed.
  */
 public final class SignBookOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
@@ -144,6 +146,15 @@ public final class SignBookOverlay extends CompatWidget {
         return active && visible && mx >= getX() && mx < getX() + visW && my >= getY() && my < getY() + visH;
     }
 
+    /** Draws the pinned dock on the HUD. The open ChatScreen draws its own interactive copy. */
+    public static void renderPinned(GuiGraphicsExtractor g) {
+        Data d = AdminPresets.get();
+        if (!d.signBookPinned || !d.signBookOverlayEnabled) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.gui.screen() instanceof ChatScreen) return;
+        new SignBookOverlay(g.guiWidth(), g.guiHeight()).extractOverlay(g, -99999, -99999, 0.0F);
+    }
+
     private List<Entry> filteredEntries() {
         List<Entry> all = SignBookSpyStore.snapshot();
         if (filterMode == 0) return all;
@@ -239,6 +250,13 @@ public final class SignBookOverlay extends CompatWidget {
         int clearX = collapseX - 31;
         int scaleX = clearX - 29;
         int hideX = scaleX - 49;
+        int pinX = hideX - 16;
+        boolean pinned = AdminPresets.get().signBookPinned;
+        drawPillBtn(g, font, pinX, y + 3, 13, 13, "", pinned ? 0xFF6B4A16 : 0xFF2B313B, mx, my);
+        drawThumbtack(g, pinX, y + 3, pinned);
+        if (hit(mx, my, pinX, y + 3, 13, 13)) {
+            hoverTooltip = List.of(Component.literal(pinned ? "Unpin" : "Pin: stays on screen when chat is closed"));
+        }
         drawPillBtn(g, font, hideX, y + 3, 46, 13, hideOn ? "Hide:ON" : "Hide:OFF",
                 hideOn ? 0xFF1E523E : 0xFF2B313B, mx, my);
         drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, 0xFF282E38, mx, my);
@@ -435,6 +453,12 @@ public final class SignBookOverlay extends CompatWidget {
         int scaleX = clearX - 29;
         int hideX = scaleX - 49;
         if (my >= y && my < y + HEADER_H) {
+            if (isLeft && hit(mx, my, hideX - 16, y + 3, 13, 13)) {
+                Data d = AdminPresets.get();
+                d.signBookPinned = !d.signBookPinned;
+                AdminPresets.save();
+                return true;
+            }
             if (isLeft && hit(mx, my, collapseX, y + 3, 13, 13)) {
                 expanded = false;
                 dragging = false;
@@ -606,6 +630,15 @@ public final class SignBookOverlay extends CompatWidget {
         scrollOffset += (dy < 0 ? 1 : -1);
         if (scrollOffset < 0) scrollOffset = 0;
         return true;
+    }
+
+    /** 13x13 pixel-art thumbtack: flat cap, neck, collar and needle. */
+    private static void drawThumbtack(GuiGraphicsExtractor g, int x, int y, boolean pinned) {
+        int c = pinned ? 0xFFFFC857 : 0xFFAAB4C4;
+        g.fill(x + 3, y + 2, x + 10, y + 4, c);
+        g.fill(x + 4, y + 4, x + 9, y + 6, c);
+        g.fill(x + 2, y + 6, x + 11, y + 8, c);
+        g.fill(x + 6, y + 8, x + 7, y + 11, c);
     }
 
     private static boolean hit(double mx, double my, int x, int y, int w, int h) {

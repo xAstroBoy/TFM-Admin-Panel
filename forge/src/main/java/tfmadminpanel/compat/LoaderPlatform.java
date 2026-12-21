@@ -7,6 +7,9 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -107,6 +110,12 @@ public final class LoaderPlatform {
                 e.setMessage(next);
             }
             return false;
+        });
+    }
+
+    public static void onHudRender(Consumer<GuiGraphicsExtractor> cb) {
+        AddGuiOverlayLayersEvent.BUS.addListener(e -> {
+            e.getLayeredDraw().add(Identifier.fromNamespaceAndPath("tfmadminpanel", "pinned_hud"), (g, dt) -> cb.accept(g));
         });
     }
 

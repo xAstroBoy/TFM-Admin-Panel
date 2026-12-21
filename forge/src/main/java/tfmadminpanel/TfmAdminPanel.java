@@ -54,6 +54,8 @@ public final class TfmAdminPanel {
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, category));
         vanishKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.vanish", InputConstants.UNKNOWN.getValue(), category));
 
+        LoaderPlatform.onHudRender(SignBookOverlay::renderPinned);
+
         LoaderPlatform.onScreenInit((mc, screen, w, h, addWidget) -> {
             if (screen instanceof PauseScreen) {
                 addWidget.accept(PanelButton.of(4, 28, 90, 20,
