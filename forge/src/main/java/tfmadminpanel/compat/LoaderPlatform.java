@@ -48,8 +48,10 @@ public final class LoaderPlatform {
     private static final List<KeyMapping> KEYS = new ArrayList<>();
     private static final Map<Screen, List<ScrollHandler>> SCROLLERS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Screen, List<ClickHandler>> CLICKERS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Screen, List<ClickHandler>> RELEASERS = Collections.synchronizedMap(new WeakHashMap<>());
     private static boolean scrollWired = false;
     private static boolean clickWired = false;
+    private static boolean releaseWired = false;
 
     private LoaderPlatform() {}
 
@@ -147,6 +149,24 @@ public final class LoaderPlatform {
             });
         }
         CLICKERS.computeIfAbsent(screen, s -> new ArrayList<>()).add(handler);
+    }
+
+    public static void onScreenRelease(Screen screen, ClickHandler handler) {
+        if (!releaseWired) {
+            releaseWired = true;
+            ScreenEvent.MouseButtonReleased.Pre.BUS.addListener(e -> {
+                List<ClickHandler> list = RELEASERS.get(e.getScreen());
+                if (list != null) {
+                    for (ClickHandler h : list) {
+                        if (h.onClick(e.getScreen(), e.getInfo())) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            });
+        }
+        RELEASERS.computeIfAbsent(screen, s -> new ArrayList<>()).add(handler);
     }
 
     public static void registerEaglerBotCommand(Supplier<Component> toggleAutoBan, Supplier<Component> toggleDetector) {

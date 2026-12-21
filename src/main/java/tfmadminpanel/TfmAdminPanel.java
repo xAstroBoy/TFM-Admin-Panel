@@ -56,14 +56,8 @@ public final class TfmAdminPanel implements ClientModInitializer {
                 if (AdminPresets.get().signBookOverlayEnabled) {
                     SignBookOverlay sb = new SignBookOverlay(w, h);
                     addWidget.accept(sb);
-                    LoaderPlatform.onScreenClick(screen, (s, ev) -> {
-                        boolean handled = sb.mouseClicked(ev, false);
-                        if (handled && sb.isDraggingOrResizing()) {
-                            s.setFocused(sb);
-                            s.setDragging(true);
-                        }
-                        return handled;
-                    });
+                    LoaderPlatform.onScreenClick(screen, (s, ev) -> sb.mouseClicked(ev, false));
+                    LoaderPlatform.onScreenRelease(screen, (s, ev) -> sb.mouseReleased(ev));
                     LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> sb.mouseScrolled(mx, my, dx, dy));
                 }
             }

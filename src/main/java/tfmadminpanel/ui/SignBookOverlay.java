@@ -398,7 +398,7 @@ public final class SignBookOverlay extends CompatWidget {
         int w = getWidth();
         int h = getHeight();
         int btn = event.button();
-        boolean isRight = (btn == 2);
+        boolean isRight = (btn == 3 || btn == 2);
         boolean isLeft = (btn == 1 || btn == 0);
 
         if (!expanded) {
@@ -545,57 +545,51 @@ public final class SignBookOverlay extends CompatWidget {
     }
 
     private void updateActiveDrag(int mouseX, int mouseY) {
-        if (!dragging && !resizing) return;
-        Minecraft mc = Minecraft.getInstance();
-        boolean down = mc.mouseHandler.isLeftPressed() || mc.mouseHandler.isRightPressed();
         if (resizing) {
-            if (down) {
-                float s = uiScale();
-                int dw = Math.round((float) (mouseX - resizeStartX) / s);
-                Data d = AdminPresets.get();
-                d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
-                syncBounds();
-            } else {
-                resizing = false;
-                AdminPresets.save();
-            }
+            float s = uiScale();
+            int dw = Math.round((float) (mouseX - resizeStartX) / s);
+            Data d = AdminPresets.get();
+            d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
+            syncBounds();
             return;
         }
         if (dragging) {
-            if (down) {
-                if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) {
-                    dragMoved = true;
-                }
-                if (dragMoved) {
-                    setPosition(mouseX - dragOffX, mouseY - dragOffY);
-                    syncBounds();
-                }
-            } else {
-                dragging = false;
-                if (dragMoved) {
-                    Data d = AdminPresets.get();
-                    d.signBookX = getX();
-                    d.signBookY = getY();
-                    AdminPresets.save();
-                } else if (!expanded) {
-                    expanded = true;
-                    SignBookSpyStore.markRead();
-                    syncBounds();
-                }
+            if (Math.abs(mouseX - dragStartX) > 3 || Math.abs(mouseY - dragStartY) > 3) {
+                dragMoved = true;
+            }
+            if (dragMoved) {
+                setPosition(mouseX - dragOffX, mouseY - dragOffY);
+                syncBounds();
             }
         }
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!dragging && !resizing) return false;
         updateActiveDrag((int) event.x(), (int) event.y());
-        return dragging || resizing;
+        return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (!dragging && !resizing) return false;
-        updateActiveDrag((int) event.x(), (int) event.y());
+        if (resizing) {
+            resizing = false;
+            AdminPresets.save();
+            return true;
+        }
+        if (!dragging) return false;
+        dragging = false;
+        if (dragMoved) {
+            Data d = AdminPresets.get();
+            d.signBookX = getX();
+            d.signBookY = getY();
+            AdminPresets.save();
+        } else if (!expanded) {
+            expanded = true;
+            SignBookSpyStore.markRead();
+            syncBounds();
+        }
         return true;
     }
 

@@ -92,6 +92,10 @@ public final class LoaderPlatform {
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !handler.onClick(s, event));
     }
 
+    public static void onScreenRelease(Screen screen, ClickHandler handler) {
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !handler.onClick(s, event));
+    }
+
     public static void registerEaglerBotCommand(Supplier<Component> toggleAutoBan, Supplier<Component> toggleDetector) {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("eaglerbot")
