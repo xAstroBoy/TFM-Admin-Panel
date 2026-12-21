@@ -4,7 +4,11 @@ import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -127,6 +131,7 @@ public final class SmartPhLookup {
         boolean online = isOnline(mc, clean);
         List<String> cachedIps = IntelStore.ipsFor(clean);
         if (!online && !cachedIps.isEmpty()) {
+            pendingPlayer = clean;
             waitingForIp = false;
             finishWithIps(mc, new LinkedHashSet<>(cachedIps));
             return;
@@ -209,6 +214,31 @@ public final class SmartPhLookup {
     private static void finishWithIps(Minecraft mc, Set<String> ips) {
         waitingForIp = false;
         sawSeenHeader = false;
+        String user = pendingPlayer;
+        pendingPlayer = "";
+
+        // For Smart PH (7.0.0-Volt opens a Book GUI), don't auto-overwrite the open user book;
+        // instead print clickable [PH <user>] and [PH <ip>] buttons in chat so you can open each book one by one.
+        if (activeMode == Mode.PH) {
+            MutableComponent msg = Component.literal("[Smart PH] ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                    .append(Component.literal(user + ": ").withStyle(ChatFormatting.WHITE));
+            if (!user.isBlank()) {
+                msg.append(phBtn("[PH " + user + "]", "/ph " + user + " 1", ChatFormatting.AQUA));
+            }
+            int count = 0;
+            for (String ip : ips) {
+                if (count >= MAX_IPS_PER_RUN) break;
+                msg.append(Component.literal(" "));
+                msg.append(phBtn("[PH " + ip + "]", "/ph " + ip + " 1", ChatFormatting.YELLOW));
+                count++;
+            }
+            if (mc.player != null) {
+                mc.player.sendSystemMessage(msg);
+            }
+            toast(mc, "Smart PH: " + count + " IP" + (count == 1 ? "" : "s") + " ready in chat");
+            return;
+        }
+
         int count = 0;
         StringBuilder sb = new StringBuilder();
         for (String ip : ips) {
@@ -219,7 +249,15 @@ public final class SmartPhLookup {
             count++;
         }
         toast(mc, activeMode.label + " (" + count + " IP" + (count == 1 ? "" : "s") + "): " + sb);
-        pendingPlayer = "";
+    }
+
+    private static MutableComponent phBtn(String label, String cmd, ChatFormatting color) {
+        return Component.literal(label).withStyle(Style.EMPTY
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(
+                        Component.literal("Open PH book: " + cmd).withStyle(color))));
     }
 
     private static Set<String> extractAllIps(String text) {
