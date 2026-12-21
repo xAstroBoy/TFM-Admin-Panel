@@ -213,19 +213,16 @@ public final class SignBookSpyStore {
         boolean flagged = flagReason != null;
         String time = LocalTime.now().format(TIME_FMT);
 
-        // Smart grouping: collapse rapid consecutive edits by the same player + same kind within 45s
+        // Only collapse exact duplicate spam (same player + same text within 10s); append all distinct edits like a chatlog
         if (!ENTRIES.isEmpty()) {
             Entry latest = ENTRIES.getFirst();
-            if (latest.kind == kind && latest.player.equalsIgnoreCase(player) && (now - latest.updatedMs) <= GROUP_WINDOW_MS) {
+            if (latest.kind == kind
+                    && latest.player.equalsIgnoreCase(player)
+                    && latest.summary.equals(summary)
+                    && (now - latest.updatedMs) <= 10_000L) {
                 latest.time = time;
                 latest.updatedMs = now;
-                latest.summary = summary;
-                latest.rawText = clean;
                 latest.editCount++;
-                if (latest.history.isEmpty() || !latest.history.getLast().equals(summary)) {
-                    latest.history.add(summary);
-                    while (latest.history.size() > 8) latest.history.removeFirst();
-                }
                 if (!actions.isEmpty()) {
                     latest.actions.clear();
                     latest.actions.addAll(actions);
