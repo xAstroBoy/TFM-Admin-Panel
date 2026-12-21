@@ -182,8 +182,24 @@ public abstract class ChatPatchesContextMenuMixin {
                 () -> Component.literal("Set TFM dock target to " + target),
                 b -> AdminPresets.targetPlayer = target);
 
-        // 3) Punish / Bot-Raid presets (ALWAYS prefill chat — NEVER autosend!)
+        // 3) Tempban time-choice dropdown (ALWAYS prefill chat — NEVER autosend!)
         if (!IntelStore.isValidIpOrWildcard(target)) {
+            Component tbanLabel = Component.literal("Tempban: " + target).withStyle(ChatFormatting.GOLD);
+            Component tbanDefault = Component.literal("Select time ->").withStyle(ChatFormatting.GRAY);
+            registerProxyButton(tbanLabel, tbanDefault, Items.CLOCK);
+
+            registerButton(tbanDefault, 1, Items.SHIELD,
+                    () -> Component.literal("Pick a duration to prefill /tban -rb " + target + " <time> (never autosends)"),
+                    b -> AdminPresets.targetPlayer = target);
+
+            for (String dur : List.of("5m", "10m", "30m", "1h", "6h", "12h", "24h", "3d", "7d")) {
+                final String fDur = dur;
+                registerButton(Component.literal("Fill /tban -rb " + fDur).withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
+                        () -> Component.literal("Prefill chat: /tban -rb " + target + " " + fDur + " <reason>"),
+                        b -> tfm$prefill(target, "tban -rb " + target + " " + fDur + " "));
+            }
+
+            // 4) Punish presets (ALWAYS prefill chat — NEVER autosend!)
             Component dangerLabel = Component.literal("Danger: " + target).withStyle(ChatFormatting.RED);
             Component safeDefault = Component.literal("Select preset ->").withStyle(ChatFormatting.GRAY);
             registerProxyButton(dangerLabel, safeDefault, Items.TNT);
@@ -192,17 +208,9 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("All presets only paste into chat (never autosend)"),
                     b -> AdminPresets.targetPlayer = target);
 
-            registerButton(Component.literal("Fill /gtfo -s (24h)").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
+            registerButton(Component.literal("Fill /gtfo -s").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
                     () -> Component.literal("Prefill chat: /gtfo -s " + target + " <reason>"),
                     b -> tfm$prefill(target, "gtfo -s " + target + " "));
-
-            registerButton(Component.literal("Fill /tban -rb 24h").withStyle(ChatFormatting.RED), 1, Items.CLOCK,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h <reason>"),
-                    b -> tfm$prefill(target, "tban -rb " + target + " 24h "));
-
-            registerButton(Component.literal("Fill /tban -rb 5m").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 5m <reason>"),
-                    b -> tfm$prefill(target, "tban -rb " + target + " 5m "));
 
             registerButton(Component.literal("Fill /noob").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
                     () -> Component.literal("Prefill chat: /noob " + target + " <reason>"),
