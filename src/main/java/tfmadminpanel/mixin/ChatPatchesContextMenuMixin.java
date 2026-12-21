@@ -205,8 +205,12 @@ public abstract class ChatPatchesContextMenuMixin {
                     b -> tfm$prefill(target, "tban -rb " + target + " 24h" + (suffix.isEmpty() ? " bot raid" : suffix)));
 
             registerButton(Component.literal("Fill /tban -rb 5m").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + (suffix.isEmpty() ? " griefing" : suffix)),
-                    b -> tfm$prefill(target, "tban -rb " + target + (suffix.isEmpty() ? " griefing" : suffix)));
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 5m" + (suffix.isEmpty() ? " griefing" : suffix)),
+                    b -> tfm$prefill(target, "tban -rb " + target + " 5m" + (suffix.isEmpty() ? " griefing" : suffix)));
+
+            registerButton(Component.literal("Fill /noob").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                    () -> Component.literal("Prefill chat: /noob " + target + suffix),
+                    b -> tfm$prefill(target, "noob " + target + suffix));
 
             registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
                     () -> Component.literal("Prefill chat: /smite " + target + suffix),
@@ -219,6 +223,10 @@ public abstract class ChatPatchesContextMenuMixin {
             registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
                     () -> Component.literal("Prefill chat: /unban " + target),
                     b -> tfm$prefill(target, "unban " + target));
+
+            registerButton(Component.literal("Fill /unban -r").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD_BLOCK,
+                    () -> Component.literal("Prefill chat: /unban -r " + target + " (unban + restore builds)"),
+                    b -> tfm$prefill(target, "unban -r " + target));
 
             if (cachedIp != null) {
                 String r24 = AdminPresets.toRange24(cachedIp);
