@@ -201,8 +201,8 @@ public abstract class ChatPatchesContextMenuMixin {
                     b -> tfm$prefill(target, "gtfo -s " + target + suffix));
 
             registerButton(Component.literal("Fill /tban -rb 24h").withStyle(ChatFormatting.RED), 1, Items.CLOCK,
-                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h" + suffix),
-                    b -> tfm$prefill(target, "tban -rb " + target + " 24h" + suffix));
+                    () -> Component.literal("Prefill chat: /tban -rb " + target + " 24h" + (suffix.isEmpty() ? " bot raid" : suffix)),
+                    b -> tfm$prefill(target, "tban -rb " + target + " 24h" + (suffix.isEmpty() ? " bot raid" : suffix)));
 
             registerButton(Component.literal("Fill /tban -rb 5m").withStyle(ChatFormatting.GOLD), 1, Items.IRON_AXE,
                     () -> Component.literal("Prefill chat: /tban -rb " + target + (suffix.isEmpty() ? " griefing" : suffix)),
