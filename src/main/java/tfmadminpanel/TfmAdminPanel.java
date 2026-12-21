@@ -2,11 +2,6 @@ package tfmadminpanel;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -14,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
 import tfmadminpanel.ui.PanelButton;
@@ -28,6 +24,10 @@ public final class TfmAdminPanel implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        initClient();
+    }
+
+    public static void initClient() {
         AdminPresets.load();
         BanTimeFormatter.register();
         ChatCoordTp.register();
@@ -36,21 +36,21 @@ public final class TfmAdminPanel implements ClientModInitializer {
         IntelStore.register();
         ServerFeed.register();
         BotDetector.register();
-        openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));
+        openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));
 
-        ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+        LoaderPlatform.onScreenInit((mc, screen, w, h, addWidget) -> {
             if (screen instanceof PauseScreen) {
-                Screens.getWidgets(screen).add(PanelButton.of(4, 28, 90, 20,
+                addWidget.accept(PanelButton.of(4, 28, 90, 20,
                         Component.translatable("gui.tfmadminpanel.escape"),
                         () -> mc.gui.setScreen(new AdminPanelScreen(screen))));
             } else if (screen instanceof ChatScreen && AdminPresets.get().overlayEnabled) {
                 ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
-                Screens.getWidgets(screen).add(overlay);
-                ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, dx, dy) -> !overlay.mouseScrolled(mx, my, dx, dy));
+                addWidget.accept(overlay);
+                LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> overlay.mouseScrolled(mx, my, dx, dy));
             }
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+        LoaderPlatform.onClientTick(mc -> {
             if (mc.player == null) {
                 while (openKey.consumeClick()) ;
                 return;

@@ -33,7 +33,22 @@ jobs:
       - name: Build Fabric 26.3
         run: ./gradlew build --no-daemon --console=plain
 
-      - name: Collect Jar
+      - name: Build Fabric 26.4
+        run: ./gradlew build -Pminecraft_version=26.4 -Pminecraft_dep=~26.4 -Pfabric_api_version=0.169.4+26.4 -Pversion=1.0.0+26.4 --no-daemon --console=plain
+
+      - name: Build NeoForge 26.3
+        run: ./gradlew -p neoforge jar -Pmc_version=26.3 -Pneoforge_version=26.3.0.119 --no-daemon --console=plain
+
+      - name: Build NeoForge 26.4
+        run: ./gradlew -p neoforge jar -Pmc_version=26.4 -Pneoforge_version=26.4.0.34-beta --no-daemon --console=plain
+
+      - name: Build Forge 26.3
+        run: ./gradlew -p forge jar -Pmc_version=26.3 -Pforge_version=26.3-66.1.13 --no-daemon --console=plain
+
+      - name: Build Forge 26.4
+        run: ./gradlew -p forge jar -Pmc_version=26.4 -Pforge_version=26.4-67.0.8 --no-daemon --console=plain
+
+      - name: Collect Jars
         run: |
           mkdir -p dist
           for f in build/libs/*.jar; do
@@ -43,6 +58,9 @@ jobs:
               *) cp "$f" "dist/$(basename "$f" .jar)-fabric.jar" ;;
             esac
           done
+          cp neoforge/build/libs/*.jar dist/
+          cp forge/build/libs/*.jar dist/
+          rm -f dist/*-sources.jar
           ls -lh dist/
 
       - name: Upload Artifacts
@@ -59,7 +77,7 @@ jobs:
           name: Latest Build
           make_latest: true
           files: dist/*.jar
-          body: "Automated build from `main` (`${{ github.sha }}`)."
+          body: "Automated build from `main` (`${{ github.sha }}`) — Fabric, NeoForge & Forge for Minecraft 26.3 & 26.4."
 
       - name: Publish Tagged Release
         if: startsWith(github.ref, 'refs/tags/v')

@@ -1,9 +1,6 @@
 package tfmadminpanel;
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -40,28 +37,22 @@ public final class BotDetector {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(BotDetector::onClientTick);
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("eaglerbot")
-                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("autoban")
-                                .executes(ctx -> {
-                                    AdminPresets.Data data = AdminPresets.get();
-                                    data.botAutoBan = !data.botAutoBan;
-                                    AdminPresets.save();
-                                    ctx.getSource().sendFeedback(Component.literal("Automatic bot banning " + (data.botAutoBan ? "enabled" : "disabled") + ".")
-                                            .withStyle(data.botAutoBan ? ChatFormatting.RED : ChatFormatting.GRAY));
-                                    return 1;
-                                }))
-                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toggle")
-                                .executes(ctx -> {
-                                    AdminPresets.Data data = AdminPresets.get();
-                                    data.botDetectorEnabled = !data.botDetectorEnabled;
-                                    AdminPresets.save();
-                                    ctx.getSource().sendFeedback(Component.literal("Eagler bot detector " + (data.botDetectorEnabled ? "enabled" : "disabled") + ".")
-                                            .withStyle(data.botDetectorEnabled ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-                                    return 1;
-                                }))
-                )
+        LoaderPlatform.onClientTick(BotDetector::onClientTick);
+        LoaderPlatform.registerEaglerBotCommand(
+                () -> {
+                    AdminPresets.Data data = AdminPresets.get();
+                    data.botAutoBan = !data.botAutoBan;
+                    AdminPresets.save();
+                    return Component.literal("Automatic bot banning " + (data.botAutoBan ? "enabled" : "disabled") + ".")
+                            .withStyle(data.botAutoBan ? ChatFormatting.RED : ChatFormatting.GRAY);
+                },
+                () -> {
+                    AdminPresets.Data data = AdminPresets.get();
+                    data.botDetectorEnabled = !data.botDetectorEnabled;
+                    AdminPresets.save();
+                    return Component.literal("Eagler bot detector " + (data.botDetectorEnabled ? "enabled" : "disabled") + ".")
+                            .withStyle(data.botDetectorEnabled ? ChatFormatting.GREEN : ChatFormatting.GRAY);
+                }
         );
     }
 

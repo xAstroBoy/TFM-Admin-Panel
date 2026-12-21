@@ -1,6 +1,6 @@
 package tfmadminpanel;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -41,7 +41,7 @@ public final class BanTimeFormatter {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> {
+        LoaderPlatform.onModifyGameMessage((message, overlay) -> {
             if (overlay || message == null) return message;
             return rewrite(message);
         });

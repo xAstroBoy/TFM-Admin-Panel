@@ -1,7 +1,6 @@
 package tfmadminpanel;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -55,12 +54,12 @@ public final class SmartPhLookup {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        LoaderPlatform.onGameMessage((message, overlay) -> {
             if (overlay || message == null || !waitingForIp) return;
             onGameMessage(IntelStore.stripNoise(message.getString()).trim());
         });
 
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+        LoaderPlatform.onClientTick(mc -> {
             long now = System.currentTimeMillis();
             if (waitingForIp && now > expiresAt) {
                 waitingForIp = false;

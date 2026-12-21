@@ -1,0 +1,65 @@
+package tfmadminpanel;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tfmadminpanel.compat.LoaderPlatform;
+import tfmadminpanel.ui.AdminPanelScreen;
+import tfmadminpanel.ui.ChatMacroOverlay;
+import tfmadminpanel.ui.PanelButton;
+
+@Mod(value = TfmAdminPanel.MODID, dist = Dist.CLIENT)
+public final class TfmAdminPanel {
+    public static final String MODID = "tfmadminpanel";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MODID);
+
+    private static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MODID, "main"));
+    private static KeyMapping openKey;
+
+    public TfmAdminPanel(IEventBus modBus) {
+        LoaderPlatform.init(modBus);
+        AdminPresets.load();
+        BanTimeFormatter.register();
+        ChatCoordTp.register();
+        PunishmentHistoryStore.register();
+        SmartPhLookup.register();
+        IntelStore.register();
+        ServerFeed.register();
+        BotDetector.register();
+        openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));
+
+        LoaderPlatform.onScreenInit((mc, screen, w, h, addWidget) -> {
+            if (screen instanceof PauseScreen) {
+                addWidget.accept(PanelButton.of(4, 28, 90, 20,
+                        Component.translatable("gui.tfmadminpanel.escape"),
+                        () -> mc.gui.setScreen(new AdminPanelScreen(screen))));
+            } else if (screen instanceof ChatScreen && AdminPresets.get().overlayEnabled) {
+                ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
+                addWidget.accept(overlay);
+                LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> overlay.mouseScrolled(mx, my, dx, dy));
+            }
+        });
+
+        LoaderPlatform.onClientTick(mc -> {
+            if (mc.player == null) {
+                while (openKey.consumeClick()) ;
+                return;
+            }
+            AdminPresets.tick(mc);
+            while (openKey.consumeClick()) {
+                if (mc.gui.screen() == null) {
+                    mc.gui.setScreen(new AdminPanelScreen(null));
+                }
+            }
+        });
+    }
+}

@@ -2,7 +2,7 @@ package tfmadminpanel;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -169,7 +169,7 @@ public final class AdminPresets {
     }
 
     private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(TfmAdminPanel.MODID).resolve("admin_panel.json");
+        return LoaderPlatform.configDir().resolve(TfmAdminPanel.MODID).resolve("admin_panel.json");
     }
 
     public static Data get() {

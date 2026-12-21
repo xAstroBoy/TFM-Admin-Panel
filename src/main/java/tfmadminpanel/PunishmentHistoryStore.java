@@ -1,6 +1,6 @@
 package tfmadminpanel;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 
@@ -67,7 +67,7 @@ public final class PunishmentHistoryStore {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        LoaderPlatform.onGameMessage((message, overlay) -> {
             if (overlay || message == null) return;
             handle(message);
         });

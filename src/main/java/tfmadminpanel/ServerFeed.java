@@ -1,6 +1,6 @@
 package tfmadminpanel;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.network.chat.Component;
 
 import java.time.LocalTime;
@@ -24,13 +24,11 @@ public final class ServerFeed {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+        LoaderPlatform.onGameMessage((message, overlay) -> {
             if (!overlay && message != null) push(message, false);
-            return true;
         });
-        ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
+        LoaderPlatform.onChatMessage(message -> {
             if (message != null) push(message, true);
-            return true;
         });
     }
 

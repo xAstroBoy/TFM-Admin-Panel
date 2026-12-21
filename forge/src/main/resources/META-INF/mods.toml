@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="${forgeRange}"
+license="MIT"
+
+[[mods]]
+modId="tfmadminpanel"
+version="${version}"
+displayName="TFM Admin Panel"
+authors="xAstroBoy"
+description='''Client-side TotalFreedom admin command panel, chat macro dock, Smart PH/Alts/Seen lookup, coord click-to-TP, and Eagler bot detector.'''
+
+[[dependencies.tfmadminpanel]]
+modId="forge"
+mandatory=true
+versionRange="${forgeRange}"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tfmadminpanel]]
+modId="minecraft"
+mandatory=true
+versionRange="${mcRange}"
+ordering="NONE"
+side="CLIENT"

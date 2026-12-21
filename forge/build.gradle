@@ -1,0 +1,86 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '7.0.42'
+}
+
+def mcVersion = findProperty('mc_version') ?: '26.3'
+def forgeVersion = findProperty('forge_version') ?: '26.3-66.1.13'
+def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
+def mcParts = mcVersion.tokenize('.')
+def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
+def forgeMajor = forgeVersion.tokenize('-')[1].tokenize('.')[0]
+
+version = "1.0.0+${mcVersion}-forge"
+group = 'tfmadminpanel'
+
+base {
+    archivesName = 'tfmadminpanel'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+repositories {
+    maven { url = file('.gradle/mavenizer/repo') }
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${forgeVersion}")
+}
+
+def sharedJavaDir = layout.buildDirectory.dir("generated/sharedJava_${mcVersion}")
+
+def syncSharedSources = tasks.register('syncSharedSources', Sync) {
+    from('../src/main/java') {
+        include '**/*.java'
+        exclude 'tfmadminpanel/TfmAdminPanel.java'
+        exclude 'tfmadminpanel/compat/LoaderPlatform.java'
+    }
+    from("${compatDir}/java") {
+        include '**/*.java'
+    }
+    into sharedJavaDir
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir 'src/main/java'
+            srcDir sharedJavaDir
+        }
+        resources {
+            srcDir 'src/main/resources'
+            srcDir '../src/main/resources'
+            exclude 'fabric.mod.json'
+        }
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn syncSharedSources
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.named('jar', Jar) {
+    manifest {
+        attributes(
+            'MixinConfigs': 'tfmadminpanel.mixins.json'
+        )
+    }
+}
+
+tasks.withType(ProcessResources).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.property('version', project.version)
+    inputs.property('mcVersion', mcVersion)
+    filesMatching('META-INF/mods.toml') {
+        expand(
+            version: project.version,
+            mcRange: "[${mcVersion},${mcNext})",
+            forgeRange: "[${forgeMajor},)"
+        )
+    }
+}

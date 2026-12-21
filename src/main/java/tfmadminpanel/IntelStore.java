@@ -1,6 +1,6 @@
 package tfmadminpanel;
 
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import tfmadminpanel.compat.LoaderPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.ClickEvent;
@@ -60,7 +60,7 @@ public final class IntelStore {
     }
 
     public static void register() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        LoaderPlatform.onGameMessage((message, overlay) -> {
             if (overlay || message == null) return;
             ingest(message.getString());
         });

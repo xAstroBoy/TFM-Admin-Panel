@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="tfmadminpanel"
+version="${version}"
+displayName="TFM Admin Panel"
+authors="xAstroBoy"
+description='''Client-side admin overlay, macro dock, smart PH/Alts/Seen lookups, Eagler bot detector, and chat utilities for TotalFreedom.'''
+
+[[mixins]]
+config="tfmadminpanel.mixins.json"
+
+[[dependencies.tfmadminpanel]]
+modId="neoforge"
+type="required"
+versionRange="${nfRange}"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.tfmadminpanel]]
+modId="minecraft"
+type="required"
+versionRange="${mcRange}"
+ordering="NONE"
+side="CLIENT"
