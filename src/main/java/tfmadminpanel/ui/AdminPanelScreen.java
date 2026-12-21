@@ -353,7 +353,7 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Mute (stfu)", false, () -> runPlayerCmd("stfu {player} {reason}")),
                 new ActionBtn("Seen", false, () -> runPlayerCmd("seen {player}")),
 
-                new ActionBtn("Alts", false, () -> runPlayerCmd("alts {player}")),
+                new ActionBtn("Alts", false, () -> runPlayerCmd("alts player {player}")),
                 new ActionBtn("WhoIs", false, () -> runPlayerCmd("whois {player}")),
                 new ActionBtn("Ban Info", false, () -> runPlayerCmd("baninfo {player}")),
                 new ActionBtn("Find IP", false, () -> runPlayerCmd("findip {player}")),

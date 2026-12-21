@@ -215,7 +215,7 @@ public class ChatMacroOverlay extends CompatWidget {
                 new QuickAction("Ban Info", true, false, "baninfo", "baninfo {player}"),
                 new QuickAction("Unban IP", true, false, "unbanip", "unbanip {player}"),
                 new QuickAction("Seen", true, false, "seen", "seen {player}"),
-                new QuickAction("Alts", true, false, "alts", "alts {player}"),
+                new QuickAction("Alts", true, false, "alts", "alts player {player}"),
                 new QuickAction("WhoIs", true, false, "whois", "whois {player}"),
                 new QuickAction("OpenInv", true, false, "oi", "openinv {player}"),
                 new QuickAction("OpenEnder", true, false, "oe", "openender {player}"),

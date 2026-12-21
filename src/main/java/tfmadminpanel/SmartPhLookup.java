@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 /**
  * Automated multi-IP lookup pipeline for TotalFreedom:
  * - Smart PH:   /ph <user> 1   + resolve ALL IPs via /ips (online) or /seen (offline) -> /ph <ip> 1 for each IP
- * - Smart Alts: /alts <user>   + resolve ALL IPs via /ips (online) or /seen (offline) -> /alts <ip> for each IP
+ * - Smart Alts: /alts player <user> + resolve ALL IPs via /ips (online) or /seen (offline) -> /alts ip <ip> for each IP
  * - Smart Seen: resolve ALL IPs via /ips (online) or /seen (offline) -> /seen <ip> for each IP
  */
 public final class SmartPhLookup {
@@ -156,7 +156,7 @@ public final class SmartPhLookup {
     private static String cmdForUser(Mode mode, String user) {
         return switch (mode) {
             case PH -> "ph " + user + " 1";
-            case ALTS -> "alts " + user;
+            case ALTS -> "alts player " + user;
             case SEEN_IP -> "seen " + user;
         };
     }
@@ -164,7 +164,7 @@ public final class SmartPhLookup {
     private static String cmdForIp(Mode mode, String ip) {
         return switch (mode) {
             case PH -> "ph " + ip + " 1";
-            case ALTS -> "alts " + ip;
+            case ALTS -> "alts ip " + ip;
             case SEEN_IP -> "seen " + ip;
         };
     }
