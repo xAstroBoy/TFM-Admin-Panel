@@ -233,6 +233,10 @@ public abstract class ChatPatchesContextMenuMixin {
         if (messageSender != null && messageSender.name() != null && !messageSender.name().isBlank()) {
             return messageSender.name();
         }
+        if (selectedLine != null && selectedLine.content() != null) {
+            String fromComp = IntelStore.extractPlayerFromComponent(selectedLine.content());
+            if (fromComp != null && !fromComp.isBlank()) return fromComp;
+        }
         String extracted = IntelStore.extractPlayerFromLine(rawLine);
         if (extracted != null && !extracted.isBlank()) return extracted;
         if (ip != null && !ip.isBlank()) {

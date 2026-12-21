@@ -3,6 +3,10 @@ package tfmadminpanel;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -323,6 +327,75 @@ public final class IntelStore {
             if (cmd.length() >= 2 && !isValidIpOrWildcard(cmd.substring(1))) {
                 return cmd;
             }
+        }
+        return null;
+    }
+
+    private static final Pattern MSG_CMD_TARGET = Pattern.compile("^/?(?:msg|tell|w|m|whisper|pm)\\s+([A-Za-z0-9_]{3,16})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NICK_BRACKET = Pattern.compile("<~?([^<>]{2,40})>\\s");
+    private static final Pattern EXACT_USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
+
+    /**
+     * Resolves the REAL Minecraft username from a chat Component — even when the player has a /nick!
+     * Checks: (1) HoverEvent.ShowText (TotalFreedom puts the real username in the nickname hover),
+     * (2) ClickEvent.SuggestCommand (/msg <realname>), (3) Tab-list display name match, (4) plain-text extraction.
+     */
+    public static String extractPlayerFromComponent(Component root) {
+        if (root == null) return null;
+        String fromStyle = findRealNameInStyles(root);
+        if (fromStyle != null && !fromStyle.isBlank()) return fromStyle;
+
+        String raw = stripNoise(root.getString());
+        // Try matching a <~Nickname> against online players' tab-list display names
+        Matcher nm = NICK_BRACKET.matcher(raw);
+        if (nm.find()) {
+            String nick = nm.group(1).replaceAll("\\*+$", "").trim();
+            if (!nick.isEmpty()) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.getConnection() != null) {
+                    for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
+                        Component tab = pi.getTabListDisplayName();
+                        if (tab != null) {
+                            String cleanTab = stripNoise(tab.getString());
+                            if (!cleanTab.isEmpty() && cleanTab.contains(nick)) {
+                                String real = pi.getProfile().name();
+                                if (real != null && !real.isBlank()) return real;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return extractPlayerFromLine(raw);
+    }
+
+    private static String findRealNameInStyles(Component comp) {
+        Style style = comp.getStyle();
+        if (style != null) {
+            // 1) ClickEvent: /msg <realname> or /tell <realname>
+            ClickEvent click = style.getClickEvent();
+            if (click instanceof ClickEvent.SuggestCommand suggest) {
+                Matcher m = MSG_CMD_TARGET.matcher(suggest.command().trim());
+                if (m.find() && !isIgnoredWord(m.group(1))) return m.group(1);
+            }
+            // 2) HoverEvent.ShowText: TotalFreedom shows the real username on hover over a /nick!
+            HoverEvent hover = style.getHoverEvent();
+            if (hover instanceof HoverEvent.ShowText showText) {
+                String hText = stripNoise(showText.value().getString()).trim();
+                if (EXACT_USERNAME.matcher(hText).matches() && !isIgnoredWord(hText)) {
+                    return hText;
+                }
+                for (String part : hText.split("[\\r\\n]+")) {
+                    String t = part.trim();
+                    if (EXACT_USERNAME.matcher(t).matches() && !isIgnoredWord(t)) {
+                        return t;
+                    }
+                }
+            }
+        }
+        for (Component sib : comp.getSiblings()) {
+            String found = findRealNameInStyles(sib);
+            if (found != null) return found;
         }
         return null;
     }
