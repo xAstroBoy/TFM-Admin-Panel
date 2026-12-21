@@ -75,6 +75,14 @@ public final class LoaderPlatform {
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> cb.accept(e.getMessage(), e.isOverlay()));
     }
 
+    public static void onAllowGameMessage(java.util.function.BiPredicate<Component, Boolean> allow) {
+        NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
+            if (!allow.test(e.getMessage(), e.isOverlay())) {
+                e.setCanceled(true);
+            }
+        });
+    }
+
     public static void onChatMessage(Consumer<Component> cb) {
         NeoForge.EVENT_BUS.addListener((ClientChatReceivedEvent.Player e) -> cb.accept(e.getMessage()));
     }

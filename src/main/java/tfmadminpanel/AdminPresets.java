@@ -57,6 +57,11 @@ public final class AdminPresets {
         public int overlayTab = 0;
         public boolean botDetectorEnabled = true;
         public boolean botAutoBan = false;
+        public boolean signBookOverlayEnabled = true;
+        public boolean hideSignBookInChat = true;
+        public boolean passthroughFlaggedSignBook = true;
+        public int signBookX = -1;
+        public int signBookY = 6;
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;

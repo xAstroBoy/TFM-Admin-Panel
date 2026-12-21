@@ -59,6 +59,10 @@ public final class LoaderPlatform {
         ClientReceiveMessageEvents.GAME.register(cb::accept);
     }
 
+    public static void onAllowGameMessage(java.util.function.BiPredicate<Component, Boolean> allow) {
+        ClientReceiveMessageEvents.ALLOW_GAME.register(allow::test);
+    }
+
     public static void onChatMessage(Consumer<Component> cb) {
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) -> {
             if (message != null) cb.accept(message);

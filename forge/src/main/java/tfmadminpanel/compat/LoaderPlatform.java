@@ -80,6 +80,10 @@ public final class LoaderPlatform {
         });
     }
 
+    public static void onAllowGameMessage(java.util.function.BiPredicate<Component, Boolean> allow) {
+        ClientChatReceivedEvent.BUS.addListener(e -> !allow.test(e.getMessage(), false));
+    }
+
     public static void onChatMessage(Consumer<Component> cb) {
         ClientChatReceivedEvent.Player.BUS.addListener(e -> {
             cb.accept(e.getMessage());

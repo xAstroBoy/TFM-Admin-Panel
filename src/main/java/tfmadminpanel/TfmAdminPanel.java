@@ -13,6 +13,7 @@ import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
 import tfmadminpanel.ui.PanelButton;
+import tfmadminpanel.ui.SignBookOverlay;
 
 public final class TfmAdminPanel implements ClientModInitializer {
     public static final String MODID = "tfmadminpanel";
@@ -33,6 +34,7 @@ public final class TfmAdminPanel implements ClientModInitializer {
         ChatCoordTp.register();
         CreativeKillCheck.register();
         IpLookupService.register();
+        SignBookSpyStore.register();
         PunishmentHistoryStore.register();
         SmartPhLookup.register();
         IntelStore.register();
@@ -45,10 +47,17 @@ public final class TfmAdminPanel implements ClientModInitializer {
                 addWidget.accept(PanelButton.of(4, 28, 90, 20,
                         Component.translatable("gui.tfmadminpanel.escape"),
                         () -> mc.gui.setScreen(new AdminPanelScreen(screen))));
-            } else if (screen instanceof ChatScreen && AdminPresets.get().overlayEnabled) {
-                ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
-                addWidget.accept(overlay);
-                LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> overlay.mouseScrolled(mx, my, dx, dy));
+            } else if (screen instanceof ChatScreen) {
+                if (AdminPresets.get().overlayEnabled) {
+                    ChatMacroOverlay overlay = new ChatMacroOverlay(screen, w, h);
+                    addWidget.accept(overlay);
+                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> overlay.mouseScrolled(mx, my, dx, dy));
+                }
+                if (AdminPresets.get().signBookOverlayEnabled) {
+                    SignBookOverlay sb = new SignBookOverlay(w, h);
+                    addWidget.accept(sb);
+                    LoaderPlatform.onScreenScroll(screen, (s, mx, my, dx, dy) -> sb.mouseScrolled(mx, my, dx, dy));
+                }
             }
         });
 

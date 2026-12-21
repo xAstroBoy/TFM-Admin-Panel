@@ -41,6 +41,11 @@ public final class ChatCoordTp {
     private static Component appendTpIfCoords(Component message) {
         String raw = IntelStore.stripNoise(message.getString());
         if (raw.isEmpty() || !hasDigit(raw)) return message;
+        // Never treat BookSpy page lists like "(pages 1, 2, 3, 4, 5)" as coordinates
+        String lower = raw.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("edited book") || lower.contains("signed book") || lower.contains("edited sign")) {
+            return message;
+        }
 
         String world = null;
         String x = null, y = null, z = null;

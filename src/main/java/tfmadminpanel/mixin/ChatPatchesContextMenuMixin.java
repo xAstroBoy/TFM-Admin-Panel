@@ -199,6 +199,10 @@ public abstract class ChatPatchesContextMenuMixin {
                 b -> IpLookupService.lookupPlayerOrIp(target));
 
         if (!IntelStore.isValidIpOrWildcard(target)) {
+            registerButton(Component.literal("TP (/tpo)"), 1, Items.ENDER_PEARL,
+                    () -> Component.literal("Teleport to " + target + " (/tpo " + target + ")"),
+                    b -> tfm$run("tpo " + target));
+
             registerButton(Component.literal("InvSee (/openinv)"), 1, Items.CHEST,
                     () -> Component.literal("Open " + target + "'s inventory (/openinv " + target + ")"),
                     b -> tfm$run("openinv " + target));
