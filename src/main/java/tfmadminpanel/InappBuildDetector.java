@@ -171,20 +171,24 @@ public final class InappBuildDetector {
                     int z = baseZ + lz;
                     pos.set(x, y, z);
                     BlockState state = chunk.getBlockState(pos);
-                    if (!isCandidateBlock(state, level, pos)) continue;
+                    boolean swCandidate = isSwastikaBlock(state);
+                    if (!swCandidate) continue;
 
                     Block block = state.getBlock();
 
                     // 1) Swastika check (centered at x, y, z) across XY, YZ, XZ planes, scale 1 (5x5) and 2 (9x9)
+                    // Supports full blocks AND non-full blocks (fences, walls, iron bars, slabs, carpets, rails, etc.)
                     Detection sw = checkSwastikaAt(mc, level, x, y, z, block);
                     if (sw != null && recordAndAlert(mc, sw)) {
                         found++;
                     }
 
-                    // 2) Phallic build check (base-center at x, y, z) — vertical upright + horizontal ground
-                    Detection ph = checkPhallicAt(mc, level, x, y, z, block);
-                    if (ph != null && recordAndAlert(mc, ph)) {
-                        found++;
+                    // 2) Phallic build check (base-center at x, y, z) — full cubes only to avoid fence-post false positives
+                    if (isCandidateBlock(state, level, pos)) {
+                        Detection ph = checkPhallicAt(mc, level, x, y, z, block);
+                        if (ph != null && recordAndAlert(mc, ph)) {
+                            found++;
+                        }
                     }
                 }
             }
@@ -447,13 +451,17 @@ public final class InappBuildDetector {
 
     // ---------------------------------------------------------------- Helpers
 
-    private static boolean isCandidateBlock(BlockState state, ClientLevel level, BlockPos pos) {
+    /** Any structural/placeable block (including fences, walls, bars, slabs, carpets, rails) for swastika matching. */
+    private static boolean isSwastikaBlock(BlockState state) {
         if (state.isAir()) return false;
         Block b = state.getBlock();
-        if (b == Blocks.GRASS_BLOCK || b == Blocks.BEDROCK || b == Blocks.WATER || b == Blocks.LAVA
-                || b == Blocks.BARRIER || b == Blocks.LIGHT || b instanceof LeavesBlock) {
-            return false;
-        }
+        return b != Blocks.GRASS_BLOCK && b != Blocks.BEDROCK && b != Blocks.WATER && b != Blocks.LAVA
+                && b != Blocks.BARRIER && b != Blocks.LIGHT && !(b instanceof LeavesBlock);
+    }
+
+    /** Full solid cubes only (used for phallic build matching so fence posts/walls don't false-positive). */
+    private static boolean isCandidateBlock(BlockState state, ClientLevel level, BlockPos pos) {
+        if (!isSwastikaBlock(state)) return false;
         return state.isCollisionShapeFullBlock(level, pos);
     }
 
