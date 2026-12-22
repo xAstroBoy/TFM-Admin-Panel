@@ -40,7 +40,8 @@ public final class SignBookOverlay extends CompatWidget {
     private static final int COL_H = 13;
     private static final int ROW_H = 18;
     private static final int FOOTER_H = 22;
-    private static final int MAX_VISIBLE_ROWS = 8;
+    private static final int MIN_H = 100;
+    private static final int MAX_H = 600;
     private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
 
     private static final ItemStack SIGN_ICON = new ItemStack(Items.OAK_SIGN);
@@ -56,7 +57,7 @@ public final class SignBookOverlay extends CompatWidget {
     private boolean dragMoved;
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
-    private int resizeStartX, resizeStartW;
+    private int resizeStartX, resizeStartW, resizeStartY, resizeStartH;
 
     /** Helper subclass of Screen solely to invoke protected Screen.defaultHandleGameClickEvent. */
     private static final class ClickRunner extends Screen {
@@ -189,8 +190,8 @@ public final class SignBookOverlay extends CompatWidget {
         Data d = AdminPresets.get();
         int lw = Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8)));
         int totalH = 0;
-        int shown = 0;
-        for (int i = scrollOffset; i < entries.size() && shown < MAX_VISIBLE_ROWS; i++, shown++) {
+        // Independent of the scroll position, so the panel doesn't change size while scrolling.
+        for (int i = 0; i < entries.size() && totalH < MAX_H; i++) {
             totalH += rowHeight(font, entries.get(i), lw);
         }
         if (totalH < ROW_H) totalH = ROW_H;
@@ -200,7 +201,7 @@ public final class SignBookOverlay extends CompatWidget {
     private void syncBounds() {
         Data d = AdminPresets.get();
         int lw = isExpanded() ? Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(90, screenH - 42)) : COMPACT_SIZE;
+        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.clamp(d.signBookH, MIN_H, Math.max(MIN_H, screenH - 42))) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -372,9 +373,9 @@ public final class SignBookOverlay extends CompatWidget {
         List<Entry> entries = filteredEntries();
         if (selectedIndex >= entries.size()) selectedIndex = Math.max(0, entries.size() - 1);
         // Rows vary in height, so find the first index from which the rest of the list fits.
-        int room = Math.max(90, screenH - 42) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
+        int room = h - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
         int maxScroll = Math.max(0, entries.size() - 1);
-        for (int used = 0, i = entries.size() - 1; i >= 0 && entries.size() - i <= MAX_VISIBLE_ROWS; i--) {
+        for (int used = 0, i = entries.size() - 1; i >= 0; i--) {
             used += rowHeight(font, entries.get(i), w);
             if (used > room) break;
             maxScroll = i;
@@ -527,11 +528,13 @@ public final class SignBookOverlay extends CompatWidget {
         double mx = toLocalX(smx);
         double my = toLocalY(smy);
 
-        // Bottom-right resize grip (width)
+        // Bottom-right resize grip (width and height)
         if (isLeft && hit(mx, my, x + w - 12, y + h - 12, 12, 12)) {
             resizing = true;
             resizeStartX = (int) smx;
             resizeStartW = w;
+            resizeStartY = (int) smy;
+            resizeStartH = h;
             return true;
         }
 
@@ -676,6 +679,9 @@ public final class SignBookOverlay extends CompatWidget {
             int dw = Math.round((float) (mouseX - resizeStartX) / s);
             Data d = AdminPresets.get();
             d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
+            int dh = Math.round((float) (mouseY - resizeStartY) / s);
+            // A click on the grip without moving must not overwrite the saved height.
+            if (dh != 0) d.signBookH = Math.clamp(resizeStartH + dh, MIN_H, MAX_H);
             syncBounds();
             return;
         }

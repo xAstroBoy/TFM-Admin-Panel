@@ -338,7 +338,7 @@ public class AdminPanelScreen extends CompatScreen {
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Ban", true, () -> runPlayerCmd(AdminPresets.buildBanCmd())),
                 new ActionBtn("Tempban", true, () -> runPlayerCmd(AdminPresets.buildTempbanCmd())),
-                new ActionBtn("Noob", true, () -> runPlayerCmd("noob {player} {reason}")),
+                new ActionBtn("Noob", true, () -> runPlayerCmd(AdminPresets.buildNoobCmd())),
                 new ActionBtn("Kick", false, () -> runPlayerCmd("kick " + (AdminPresets.silentFlag ? "-s " : "") + "{player} {reason}")),
 
                 new ActionBtn("Unban", false, () -> runPlayerCmd("unban " + (AdminPresets.silentFlag ? "-s " : "") + "{player}")),
