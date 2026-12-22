@@ -6,7 +6,11 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -145,13 +149,73 @@ public final class BanHammerHandler {
         if (shouldRun) {
             if (mc.getConnection() != null) {
                 mc.getConnection().sendCommand(resolved);
-                notifyOverlay(mc, "[" + label + "] /" + resolved, ChatFormatting.RED);
+                notifyOverlay(mc, "[" + label + "] Whacked " + targetName + " -> /" + resolved, ChatFormatting.RED);
+                sendWhackReceipt(mc, label, targetName, resolved);
             }
         } else {
             ChatPrefill.prefill(mc, resolved + " ");
             notifyOverlay(mc, "[" + label + "] Prefilled /" + resolved, ChatFormatting.YELLOW);
         }
         return true;
+    }
+
+    /** Prints a client-side chat receipt showing who was whacked + clickable Undo button(s) to reverse it. */
+    private static void sendWhackReceipt(Minecraft mc, String label, String targetName, String resolvedCmd) {
+        if (mc.player == null) return;
+        MutableComponent msg = Component.literal("[" + label + "] ")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                .append(Component.literal("Whacked ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(targetName).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
+                .append(Component.literal(" -> ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal("/" + resolvedCmd).withStyle(ChatFormatting.YELLOW));
+
+        String lower = resolvedCmd.toLowerCase(Locale.ROOT);
+        String[] parts = resolvedCmd.split("\\s+");
+        String base = parts.length > 0 ? parts[0].toLowerCase(Locale.ROOT) : "";
+
+        switch (base) {
+            case "gtfo", "ban", "noob", "tempban", "tban" -> {
+                msg.append(undoRunButton(" [Undo /unban -r]", "/unban -r " + targetName, "Unban " + targetName + " and restore rolled-back builds", ChatFormatting.GREEN));
+                msg.append(undoRunButton(" [Unban]", "/unban " + targetName, "Unban " + targetName + " (without restore)", ChatFormatting.AQUA));
+            }
+            case "banip" -> {
+                String arg = parts.length > 1 ? parts[1] : targetName;
+                msg.append(undoRunButton(" [Undo /unbanip]", "/unbanip " + arg, "Unban IP/range: " + arg, ChatFormatting.GREEN));
+            }
+            case "permban" -> {
+                String arg = parts.length > 2 ? parts[2] : (parts.length > 1 ? parts[1] : targetName);
+                msg.append(undoRunButton(" [Undo /permban remove]", "/permban remove " + arg, "Remove permban for " + arg, ChatFormatting.GREEN));
+            }
+            case "banname" -> msg.append(undoRunButton(" [Undo /unban]", "/unban " + targetName, "Unban username " + targetName, ChatFormatting.GREEN));
+            case "freeze" -> msg.append(undoRunButton(" [Undo /freeze off]", "/freeze " + targetName + " off", "Unfreeze " + targetName, ChatFormatting.GREEN));
+            case "cage" -> msg.append(undoRunButton(" [Undo /cage -s]", "/cage -s " + targetName, "Uncage " + targetName, ChatFormatting.GREEN));
+            case "stfu" -> msg.append(undoRunButton(" [Undo /stfu]", "/stfu " + targetName, "Unmute " + targetName, ChatFormatting.GREEN));
+            case "lockup" -> msg.append(undoRunButton(" [Undo /lockup off]", "/lockup off " + targetName, "Release " + targetName + " from lockup", ChatFormatting.GREEN));
+            default -> {
+                if (lower.startsWith("kick") || lower.startsWith("smite")) {
+                    msg.append(undoSuggestButton(" [Warn]", "/warn " + targetName + " ", ChatFormatting.GOLD));
+                }
+            }
+        }
+        mc.player.sendSystemMessage(msg);
+    }
+
+    private static MutableComponent undoRunButton(String label, String cmd, String tooltip, ChatFormatting color) {
+        return Component.literal(label).withStyle(Style.EMPTY
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(
+                        Component.literal(tooltip + " (" + cmd + ")").withStyle(color))));
+    }
+
+    private static MutableComponent undoSuggestButton(String label, String cmd, ChatFormatting color) {
+        return Component.literal(label).withStyle(Style.EMPTY
+                .withColor(color)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.SuggestCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(
+                        Component.literal("Prefill: " + cmd).withStyle(color))));
     }
 
     private static String resolveTemplate(String template, String targetName) {
