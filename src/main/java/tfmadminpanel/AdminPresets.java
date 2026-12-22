@@ -326,7 +326,18 @@ public final class AdminPresets {
         return count;
     }
 
+    private static boolean chatSession;
+
+    /** Called every client tick by all three loaders. */
     public static void tick(Minecraft mc) {
+        // Forget the target once chat closes, so an old name can't be punished by accident.
+        // Opening the admin panel from chat keeps it until you leave the panel too.
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {
+            chatSession = true;
+        } else if (chatSession && !(mc.gui.screen() instanceof tfmadminpanel.ui.AdminPanelScreen)) {
+            chatSession = false;
+            targetPlayer = "";
+        }
         if (mc.player == null || mc.getConnection() == null) {
             QUEUE.clear();
             cooldownTicks = 0;
