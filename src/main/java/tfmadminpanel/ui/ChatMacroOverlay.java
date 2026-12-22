@@ -93,7 +93,6 @@ public class ChatMacroOverlay extends CompatWidget {
     private String statusText = "";
     // Command the Fill / Send buttons act on: the last one clicked. Static so it survives reopening chat.
     private static String pickedKey = "tban";
-    private static String timeBeforeEdit = "1h";
     private int statusColor = 0xFF72D879;
     private long statusUntil;
 
@@ -200,11 +199,8 @@ public class ChatMacroOverlay extends CompatWidget {
 
     private static void setTime(String time) {
         AdminPresets.duration = time;
-        AdminPresets.coTime = time;
-    }
-
-    private static void restoreBlankTime() {
-        if (AdminPresets.duration == null || AdminPresets.duration.isBlank()) setTime(timeBeforeEdit);
+        // Blank means no time on tempban/noob, but CoreProtect can't go without one.
+        AdminPresets.coTime = time.isBlank() ? "1h" : time;
     }
 
     /** Player names starting with what's been typed in the target box. */
@@ -383,7 +379,6 @@ public class ChatMacroOverlay extends CompatWidget {
         updateActiveDrag(mouseX, mouseY);
         pendingTip = null;
         syncBounds();
-        if (focusedField != 4) restoreBlankTime();
         boolean covered = OverlayStack.isCovered(this, mouseX, mouseY);
         if (covered) {
             mouseX = -99999;
@@ -487,9 +482,9 @@ public class ChatMacroOverlay extends CompatWidget {
         int fillX = ix + timeW + rbW + 6;
         int fillW = (ix + iw - fillX - 2) / 2;
         int sendX = fillX + fillW + 2;
-        drawInlineBox(g, font, ix, cy, timeW, 15, AdminPresets.duration, "Time...", focusedField == 4, lmx, lmy);
+        drawInlineBox(g, font, ix, cy, timeW, 15, AdminPresets.duration, "No time", focusedField == 4, lmx, lmy);
         if (hit(lmx, lmy, ix, cy, timeW, 15)) {
-            pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Click and type. Used by Tempban & CoreProtect", "RClick: reset to 1h");
+            pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Tempban & Noob (blank = none), CoreProtect", "Click to type, RClick: 1h. GTFO never uses it");
         }
         drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, rollbackLabel(), rollbackLit(), false, lmx, lmy);
         if (hit(lmx, lmy, ix + timeW + 3, cy, rbW, 15)) {
@@ -1113,7 +1108,6 @@ public class ChatMacroOverlay extends CompatWidget {
         int btn = event.button();
         boolean rightClick = (btn == 3);
         syncBounds();
-        restoreBlankTime();
         Data data = AdminPresets.get();
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
@@ -1266,7 +1260,6 @@ public class ChatMacroOverlay extends CompatWidget {
             if (rightClick) {
                 setTime("1h");
             } else {
-                timeBeforeEdit = AdminPresets.duration;
                 setTime("");
                 focusField(4);
             }
@@ -1717,7 +1710,6 @@ public class ChatMacroOverlay extends CompatWidget {
         if (focusedField == 0) return false;
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            restoreBlankTime();
             focusField(0);
             return true;
         }

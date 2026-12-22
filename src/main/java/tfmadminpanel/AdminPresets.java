@@ -141,7 +141,7 @@ public final class AdminPresets {
     }
 
     public static String buildNoobCmd() {
-        return "noob " + (rollbackFlag ? "-rb " : "") + "{player} {reason}";
+        return "noob " + (rollbackFlag ? "-rb " : "") + "{player} {duration} {reason}";
     }
 
     /** True if the script has a slot that is filled from the target name. */
