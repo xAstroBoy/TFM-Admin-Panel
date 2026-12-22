@@ -76,6 +76,10 @@ public final class AdminPresets {
         public float phHudScale = 0.85F;
         public boolean muteChatReactionSounds = true;
         public boolean buildDetectorEnabled = true;
+        public boolean banHammerEnabled = true;
+        public boolean whackCommandEnabled = false;
+        public String whackCommand = "gtfo {player}";
+        public boolean whackPrefill = true;
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;

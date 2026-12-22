@@ -152,4 +152,58 @@ public final class LoaderPlatform {
                 )
         );
     }
+
+    public static void registerBanHammerCommand(
+            Supplier<Component> status,
+            Supplier<Component> toggle,
+            Function<String, Component> whack,
+            Function<String, Component> setCmd,
+            Function<String, Component> bind,
+            Supplier<Component> unbind) {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("banhammer")
+                        .executes(ctx -> {
+                            ctx.getSource().sendFeedback(status.get());
+                            return 1;
+                        })
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("status")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(status.get());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toggle")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(toggle.get());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("whack")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(whack.apply(""));
+                                    return 1;
+                                })
+                                .then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("mode", StringArgumentType.word())
+                                        .executes(ctx -> {
+                                            ctx.getSource().sendFeedback(whack.apply(StringArgumentType.getString(ctx, "mode")));
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("cmd")
+                                .then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("command", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            ctx.getSource().sendFeedback(setCmd.apply(StringArgumentType.getString(ctx, "command")));
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("bind")
+                                .then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("command", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            ctx.getSource().sendFeedback(bind.apply(StringArgumentType.getString(ctx, "command")));
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("unbind")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(unbind.get());
+                                    return 1;
+                                }))
+                )
+        );
+    }
 }

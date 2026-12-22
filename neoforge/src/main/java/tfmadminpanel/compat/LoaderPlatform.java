@@ -221,4 +221,61 @@ public final class LoaderPlatform {
                 )
         );
     }
+
+    public static void registerBanHammerCommand(
+            Supplier<Component> status,
+            Supplier<Component> toggle,
+            Function<String, Component> whack,
+            Function<String, Component> setCmd,
+            Function<String, Component> bind,
+            Supplier<Component> unbind) {
+        NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent e) ->
+                e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal("banhammer")
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(status, false);
+                            return 1;
+                        })
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("status")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(status, false);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("toggle")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(toggle, false);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("whack")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> whack.apply(""), false);
+                                    return 1;
+                                })
+                                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("mode", StringArgumentType.word())
+                                        .executes(ctx -> {
+                                            String mode = StringArgumentType.getString(ctx, "mode");
+                                            ctx.getSource().sendSuccess(() -> whack.apply(mode), false);
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("cmd")
+                                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("command", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            String command = StringArgumentType.getString(ctx, "command");
+                                            ctx.getSource().sendSuccess(() -> setCmd.apply(command), false);
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("bind")
+                                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("command", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            String command = StringArgumentType.getString(ctx, "command");
+                                            ctx.getSource().sendSuccess(() -> bind.apply(command), false);
+                                            return 1;
+                                        })))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("unbind")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(unbind, false);
+                                    return 1;
+                                }))
+                )
+        );
+    }
 }

@@ -240,7 +240,8 @@ public abstract class ChatPatchesContextMenuMixin {
                 b -> AdminPresets.targetPlayer = target);
 
         // 3) /noob time-choice dropdown (compact, ALWAYS prefill chat — NEVER autosend!)
-        if (!IntelStore.isValidIpOrWildcard(target)) {
+        boolean targetIsIp = IntelStore.isValidIpOrWildcard(target);
+        if (!targetIsIp) {
             Component noobLabel = Component.literal("Noob: " + target).withStyle(ChatFormatting.GOLD);
             Component noobDefault = Component.literal("Select time ->").withStyle(ChatFormatting.GRAY);
             registerProxyButton(noobLabel, noobDefault, Items.CLOCK);
@@ -255,8 +256,10 @@ public abstract class ChatPatchesContextMenuMixin {
                         () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " "),
                         b -> tfm$prefill(target, "noob -rb " + target + " " + fDur + " "));
             }
+        }
 
-            // 4) Punish presets (ALWAYS prefill chat — NEVER autosend!)
+        // 4) Danger (Fill): ALWAYS prefill chat so you can type a reason — NEVER autosend!
+        {
             Component dangerLabel = Component.literal("Danger: " + target).withStyle(ChatFormatting.RED);
             Component safeDefault = Component.literal("Select preset ->").withStyle(ChatFormatting.GRAY);
             registerProxyButton(dangerLabel, safeDefault, Items.TNT);
@@ -265,39 +268,141 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("All presets only paste into chat (never autosend)"),
                     b -> AdminPresets.targetPlayer = target);
 
-            registerButton(Component.literal("Fill /gtfo -s").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
-                    () -> Component.literal("Prefill chat: /gtfo -s " + target + " "),
-                    b -> tfm$prefill(target, "gtfo -s " + target + " "));
+            if (!targetIsIp) {
+                registerButton(Component.literal("Fill /gtfo").withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
+                        () -> Component.literal("Prefill chat: /gtfo " + target + " (public ban + rollback)"),
+                        b -> tfm$prefill(target, "gtfo " + target + " "));
 
-            registerButton(Component.literal("Fill /noob -rb (Banish)").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
-                    () -> Component.literal("Prefill chat: /noob -rb " + target + " (banish + rollback)"),
-                    b -> tfm$prefill(target, "noob -rb " + target + " "));
+                registerButton(Component.literal("Fill /gtfo -nrb").withStyle(ChatFormatting.RED), 1, Items.REDSTONE,
+                        () -> Component.literal("Prefill chat: /gtfo -nrb " + target + " (public ban, no rollback)"),
+                        b -> tfm$prefill(target, "gtfo -nrb " + target + " "));
 
-            registerButton(Component.literal("Fill /noob -rb -b (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
-                    () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (server kick-ban + rollback)"),
-                    b -> tfm$prefill(target, "noob -rb -b " + target + " "));
+                registerButton(Component.literal("Fill /gtfo -s").withStyle(ChatFormatting.DARK_RED), 1, Items.REDSTONE_TORCH,
+                        () -> Component.literal("Prefill chat: /gtfo -s " + target + " (silent/shadow ban)"),
+                        b -> tfm$prefill(target, "gtfo -s " + target + " "));
 
-            registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
-                    () -> Component.literal("Prefill chat: /smite " + target + " "),
-                    b -> tfm$prefill(target, "smite " + target + " "));
+                registerButton(Component.literal("Fill /noob -rb (Banish)").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                        () -> Component.literal("Prefill chat: /noob -rb " + target + " (banish + rollback)"),
+                        b -> tfm$prefill(target, "noob -rb " + target + " "));
 
-            registerButton(Component.literal("Fill /banname").withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
-                    () -> Component.literal("Prefill chat: /banname " + target + " "),
-                    b -> tfm$prefill(target, "banname " + target + " "));
+                registerButton(Component.literal("Fill /noob -rb -b (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
+                        () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (server kick-ban + rollback)"),
+                        b -> tfm$prefill(target, "noob -rb -b " + target + " "));
 
-            registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
-                    () -> Component.literal("Prefill chat: /unban " + target),
-                    b -> tfm$prefill(target, "unban " + target));
+                registerButton(Component.literal("Fill /banip " + target).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
+                        () -> Component.literal("Prefill chat: /banip " + target + " (24h IP ban)"),
+                        b -> tfm$prefill(target, "banip " + target + " "));
 
-            registerButton(Component.literal("Fill /unban -r").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD_BLOCK,
-                    () -> Component.literal("Prefill chat: /unban -r " + target + " (unban + restore builds)"),
-                    b -> tfm$prefill(target, "unban -r " + target));
+                registerButton(Component.literal("Fill /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
+                        () -> Component.literal("Prefill chat: /smite " + target + " "),
+                        b -> tfm$prefill(target, "smite " + target + " "));
 
-            if (cachedIp != null) {
-                String r24 = AdminPresets.toRange24(cachedIp);
-                registerButton(Component.literal("Fill /banip " + r24).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("Prefill chat: /banip " + r24 + " "),
-                        b -> tfm$prefill(r24, "banip " + r24 + " "));
+                registerButton(Component.literal("Fill /banname").withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
+                        () -> Component.literal("Prefill chat: /banname " + target + " "),
+                        b -> tfm$prefill(target, "banname " + target + " "));
+
+                registerButton(Component.literal("Fill /unban").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
+                        () -> Component.literal("Prefill chat: /unban " + target),
+                        b -> tfm$prefill(target, "unban " + target));
+
+                registerButton(Component.literal("Fill /unban -r").withStyle(ChatFormatting.GREEN), 1, Items.EMERALD_BLOCK,
+                        () -> Component.literal("Prefill chat: /unban -r " + target + " (unban + restore builds)"),
+                        b -> tfm$prefill(target, "unban -r " + target));
+            }
+
+            String ipForBan = targetIsIp ? target : cachedIp;
+            if (ipForBan != null && !ipForBan.isBlank()) {
+                final String fIp = ipForBan;
+                String r24 = AdminPresets.toRange24(fIp);
+                registerButton(Component.literal("Fill /banip " + fIp).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
+                        () -> Component.literal("Prefill chat: /banip " + fIp + " (24h exact IP ban)"),
+                        b -> tfm$prefill(fIp, "banip " + fIp + " "));
+                if (!r24.isEmpty() && !r24.equals(fIp)) {
+                    final String fR24 = r24;
+                    registerButton(Component.literal("Fill /banip " + fR24).withStyle(ChatFormatting.RED), 1, Items.IRON_BARS,
+                            () -> Component.literal("Prefill chat: /banip " + fR24 + " (24h /24 range ban)"),
+                            b -> tfm$prefill(fR24, "banip " + fR24 + " "));
+                }
+                registerButton(Component.literal("Fill /permban ip " + fIp).withStyle(ChatFormatting.DARK_RED), 1, Items.BEDROCK,
+                        () -> Component.literal("Prefill chat: /permban ip " + fIp + " (permanent IP ban)"),
+                        b -> tfm$prefill(fIp, "permban ip " + fIp + " "));
+                registerButton(Component.literal("Fill /unbanip " + fIp).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
+                        () -> Component.literal("Prefill chat: /unbanip " + fIp),
+                        b -> tfm$prefill(fIp, "unbanip " + fIp));
+            }
+        }
+
+        // 5) Danger (Auto): 1-click INSTANT execution (safe default so clicking parent row never fires!)
+        {
+            Component autoLabel = Component.literal("Danger Auto: " + target).withStyle(ChatFormatting.DARK_RED);
+            Component autoSafeDefault = Component.literal("Select auto action ->").withStyle(ChatFormatting.GRAY);
+            registerProxyButton(autoLabel, autoSafeDefault, Items.TNT_MINECART);
+
+            registerButton(autoSafeDefault, 1, Items.SHIELD,
+                    () -> Component.literal("Hover to pick an INSTANT command (clicking here does nothing)"),
+                    b -> AdminPresets.targetPlayer = target);
+
+            if (!targetIsIp) {
+                registerButton(Component.literal("RUN /gtfo " + target).withStyle(ChatFormatting.RED), 1, Items.REDSTONE_BLOCK,
+                        () -> Component.literal("INSTANTLY run /gtfo " + target + " (public ban + rollback, no -s)"),
+                        b -> tfm$run("gtfo " + target));
+
+                registerButton(Component.literal("RUN /gtfo -nrb " + target).withStyle(ChatFormatting.RED), 1, Items.REDSTONE,
+                        () -> Component.literal("INSTANTLY run /gtfo -nrb " + target + " (public ban, no rollback)"),
+                        b -> tfm$run("gtfo -nrb " + target));
+
+                registerButton(Component.literal("RUN /gtfo -s " + target).withStyle(ChatFormatting.DARK_RED), 1, Items.REDSTONE_TORCH,
+                        () -> Component.literal("INSTANTLY run /gtfo -s " + target + " (silent/shadow ban)"),
+                        b -> tfm$run("gtfo -s " + target));
+
+                registerButton(Component.literal("RUN /noob -rb " + target).withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                        () -> Component.literal("INSTANTLY run /noob -rb " + target + " (banish + rollback)"),
+                        b -> tfm$run("noob -rb " + target));
+
+                registerButton(Component.literal("RUN /noob -rb -b " + target).withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
+                        () -> Component.literal("INSTANTLY run /noob -rb -b " + target + " (kick-ban + rollback)"),
+                        b -> tfm$run("noob -rb -b " + target));
+
+                registerButton(Component.literal("RUN /banip " + target).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
+                        () -> Component.literal("INSTANTLY run /banip " + target + " (24h IP ban)"),
+                        b -> tfm$run("banip " + target));
+
+                registerButton(Component.literal("RUN /smite " + target).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
+                        () -> Component.literal("INSTANTLY run /smite " + target),
+                        b -> tfm$run("smite " + target));
+
+                registerButton(Component.literal("RUN /banname " + target).withStyle(ChatFormatting.RED), 1, Items.NAME_TAG,
+                        () -> Component.literal("INSTANTLY run /banname " + target),
+                        b -> tfm$run("banname " + target));
+
+                registerButton(Component.literal("RUN /unban " + target).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
+                        () -> Component.literal("INSTANTLY run /unban " + target),
+                        b -> tfm$run("unban " + target));
+
+                registerButton(Component.literal("RUN /unban -r " + target).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD_BLOCK,
+                        () -> Component.literal("INSTANTLY run /unban -r " + target + " (unban + restore builds)"),
+                        b -> tfm$run("unban -r " + target));
+            }
+
+            String ipForBan = targetIsIp ? target : cachedIp;
+            if (ipForBan != null && !ipForBan.isBlank()) {
+                final String fIp = ipForBan;
+                String r24 = AdminPresets.toRange24(fIp);
+                registerButton(Component.literal("RUN /banip " + fIp).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
+                        () -> Component.literal("INSTANTLY run /banip " + fIp + " (24h exact IP ban)"),
+                        b -> tfm$run("banip " + fIp));
+                if (!r24.isEmpty() && !r24.equals(fIp)) {
+                    final String fR24 = r24;
+                    registerButton(Component.literal("RUN /banip " + fR24).withStyle(ChatFormatting.RED), 1, Items.IRON_BARS,
+                            () -> Component.literal("INSTANTLY run /banip " + fR24 + " (24h /24 range ban)"),
+                            b -> tfm$run("banip " + fR24));
+                }
+                registerButton(Component.literal("RUN /permban ip " + fIp).withStyle(ChatFormatting.DARK_RED), 1, Items.BEDROCK,
+                        () -> Component.literal("INSTANTLY run /permban ip " + fIp + " (permanent IP ban)"),
+                        b -> tfm$run("permban ip " + fIp));
+                registerButton(Component.literal("RUN /unbanip " + fIp).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
+                        () -> Component.literal("INSTANTLY run /unbanip " + fIp),
+                        b -> tfm$run("unbanip " + fIp));
             }
         }
     }
