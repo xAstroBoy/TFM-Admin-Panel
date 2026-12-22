@@ -300,8 +300,9 @@ public final class InappBuildDetector {
     }
 
     /**
-     * Checks an upright vertical phallic build centered at (cx, cy, cz) with symmetric lobes along (lx, lz)
-     * and perpendicular axis (px, pz) = (lz, lx).
+     * Checks an upright vertical phallic build (both classic 3-wide 1x1 shafts AND thick 2-4 wide 3D builds,
+     * including mixed materials like sandstone + terracotta + wool) centered at (cx, cy, cz)
+     * with symmetric lobes along (lx, lz) and perpendicular axis (px, pz) = (lz, lx).
      */
     private static Detection checkVerticalPhallic(
             Minecraft mc, ClientLevel level, BlockPos.MutableBlockPos tmp,
@@ -311,52 +312,86 @@ public final class InappBuildDetector {
         int px = lz;
         int pz = lx;
 
-        // 1) Symmetric lobes at y = cy: (-1) and (+1) along lobe axis must match baseBlock
-        if (!isSame(level, tmp, cx - lx, cy, cz - lz, baseBlock)) return null;
-        if (!isSame(level, tmp, cx + lx, cy, cz + lz, baseBlock)) return null;
+        // 1) Measure symmetric base span along lobe axis (lx, lz) at y = cy (up to radius 5 -> max baseW = 11)
+        int leftBase = 0;
+        while (leftBase < 5 && isCandidateAt(level, tmp, cx - (leftBase + 1) * lx, cy, cz - (leftBase + 1) * lz)) {
+            leftBase++;
+        }
+        int rightBase = 0;
+        while (rightBase < 5 && isCandidateAt(level, tmp, cx + (rightBase + 1) * lx, cy, cz + (rightBase + 1) * lz)) {
+            rightBase++;
+        }
+        int baseW = leftBase + 1 + rightBase;
+        if (baseW < 3 || leftBase < 1 || rightBase < 1 || Math.abs(leftBase - rightBase) > 1) return null;
 
-        // Outer sides beyond lobes (-2 and +2) must be air so this isn't a wall/floor!
-        if (!isAir(level, tmp, cx - 2 * lx, cy, cz - 2 * lz)) return null;
-        if (!isAir(level, tmp, cx + 2 * lx, cy, cz + 2 * lz)) return null;
+        // Outer boundaries beyond the lobes must be air so this isn't a solid wall/floor
+        if (!isAir(level, tmp, cx - (leftBase + 1) * lx, cy, cz - (leftBase + 1) * lz)) return null;
+        if (!isAir(level, tmp, cx + (rightBase + 1) * lx, cy, cz + (rightBase + 1) * lz)) return null;
 
-        // Check if lobes are 2 blocks tall (2x2 style) or 1 block tall (classic 3-wide)
-        boolean tallLobes = isSame(level, tmp, cx - lx, cy + 1, cz - lz, baseBlock)
-                && isSame(level, tmp, cx + lx, cy + 1, cz + lz, baseBlock)
-                && isAir(level, tmp, cx - 2 * lx, cy + 1, cz - 2 * lz)
-                && isAir(level, tmp, cx + 2 * lx, cy + 1, cz + 2 * lz);
-        int shaftStartY = tallLobes ? cy + 2 : cy + 1;
+        // Determine lobe height (1..3 blocks where width stays >= baseW - 1 before narrowing into the shaft)
+        int lobeH = 1;
+        while (lobeH < 3) {
+            int ly = cy + lobeH;
+            boolean hasLeft = isCandidateAt(level, tmp, cx - leftBase * lx, ly, cz - leftBase * lz);
+            boolean hasRight = isCandidateAt(level, tmp, cx + rightBase * lx, ly, cz + rightBase * lz);
+            if (hasLeft && hasRight) {
+                lobeH++;
+            } else {
+                break;
+            }
+        }
 
-        // 2) Walk up the freestanding shaft from shaftStartY
+        int shaftStartY = cy + lobeH;
+        if (!isCandidateAt(level, tmp, cx, shaftStartY, cz)) return null;
+
+        // 2) Measure shaft width along lobe axis at shaftStartY: must be strictly narrower than baseW by >= 2
+        int leftShaft = 0;
+        while (leftShaft < leftBase && isCandidateAt(level, tmp, cx - (leftShaft + 1) * lx, shaftStartY, cz - (leftShaft + 1) * lz)) {
+            leftShaft++;
+        }
+        int rightShaft = 0;
+        while (rightShaft < rightBase && isCandidateAt(level, tmp, cx + (rightShaft + 1) * lx, shaftStartY, cz + (rightShaft + 1) * lz)) {
+            rightShaft++;
+        }
+        int shaftW = leftShaft + 1 + rightShaft;
+        if (shaftW > 4 || baseW - shaftW < 2 || Math.abs(leftShaft - rightShaft) > 1) return null;
+
+        // Measure perpendicular thickness of the shaft (reject long walls!)
+        int backPerp = 0;
+        while (backPerp < 4 && isCandidateAt(level, tmp, cx - (backPerp + 1) * px, shaftStartY, cz - (backPerp + 1) * pz)) {
+            backPerp++;
+        }
+        int fwdPerp = 0;
+        while (fwdPerp < 4 && isCandidateAt(level, tmp, cx + (fwdPerp + 1) * px, shaftStartY, cz + (fwdPerp + 1) * pz)) {
+            fwdPerp++;
+        }
+        int perpW = backPerp + 1 + fwdPerp;
+        if (perpW > Math.max(3, shaftW + 2)) return null;
+
+        // 3) Walk up the freestanding shaft from shaftStartY
         int shaftHeight = 0;
-        Block tipBlock = baseBlock;
-        for (int dy = 0; dy < 12; dy++) {
+        Block shaftMainBlock = level.getBlockState(tmp.set(cx, shaftStartY, cz)).getBlock();
+        Block tipBlock = shaftMainBlock;
+        boolean anySuggestive = isSuggestiveMaterial(baseBlock) || isSuggestiveMaterial(shaftMainBlock);
+
+        for (int dy = 0; dy < 18; dy++) {
             int sy = shaftStartY + dy;
             BlockState st = level.getBlockState(tmp.set(cx, sy, cz));
             if (!isCandidateBlock(st, level, tmp)) break;
 
-            // Every shaft block MUST have air on BOTH lobe-axis sides (-l, +l) AND both perp sides (-p, +p)
-            // so normal pillars attached to walls/houses are completely excluded!
-            if (!isAir(level, tmp, cx - lx, sy, cz - lz)) return null;
-            if (!isAir(level, tmp, cx + lx, sy, cz + lz)) return null;
-            if (!isAir(level, tmp, cx - px, sy, cz - pz)) return null;
-            if (!isAir(level, tmp, cx + px, sy, cz + pz)) return null;
+            // Both sides immediately outside the shaft along lobe axis AND perpendicular axis MUST be air
+            if (!isAir(level, tmp, cx - (leftShaft + 1) * lx, sy, cz - (leftShaft + 1) * lz)) return null;
+            if (!isAir(level, tmp, cx + (rightShaft + 1) * lx, sy, cz + (rightShaft + 1) * lz)) return null;
+            if (!isAir(level, tmp, cx - (backPerp + 1) * px, sy, cz - (backPerp + 1) * pz)) return null;
+            if (!isAir(level, tmp, cx + (fwdPerp + 1) * px, sy, cz + (fwdPerp + 1) * pz)) return null;
 
             Block b = st.getBlock();
-            // Shaft body should match baseBlock, except the very top block (tip) may be a contrasting cap block
-            if (b != baseBlock) {
-                // Allow a distinct tip block only if the block above it is air (it's the cap!)
-                if (isAir(level, tmp, cx, sy + 1, cz)) {
-                    tipBlock = b;
-                    shaftHeight++;
-                    break;
-                }
-                return null;
-            }
+            if (isSuggestiveMaterial(b)) anySuggestive = true;
             tipBlock = b;
             shaftHeight++;
         }
 
-        // Must be at least 3 blocks tall above the lobes (total height >= 4) and freestanding at the top!
+        // Must be at least 3 blocks tall above the lobes and freestanding at the top
         if (shaftHeight < 3) return null;
         int topY = shaftStartY + shaftHeight;
         if (!isAir(level, tmp, cx, topY, cz)) return null;
@@ -364,21 +399,21 @@ public final class InappBuildDetector {
         // Anti-tree check: reject if leaves are near the top (tree trunk)
         if (hasLeavesNearby(level, tmp, cx, topY - 1, cz)) return null;
 
-        // Compute confidence score to eliminate false positives on plain architectural posts
+        // Confidence score to eliminate false positives on plain architectural posts
         int score = 1;
         if (shaftHeight >= 4) score++;
-        if (tallLobes) score += 2;
-        boolean distinctTip = (tipBlock != baseBlock);
-        if (distinctTip) score += 2;
-        if (isSuggestiveMaterial(baseBlock) || isSuggestiveMaterial(tipBlock)) score += 2;
-        // Check if perpendicular sides of the base are also open (freestanding 3D build)
-        if (isAir(level, tmp, cx - px, cy, cz - pz) && isAir(level, tmp, cx + px, cy, cz + pz)) {
+        if (lobeH >= 2 || baseW >= 5) score += 2;
+        if (tipBlock != shaftMainBlock) score += 2;
+        if (anySuggestive) score += 2;
+        if (isAir(level, tmp, cx - (backPerp + 1) * px, cy, cz - (backPerp + 1) * pz)
+                && isAir(level, tmp, cx + (fwdPerp + 1) * px, cy, cz + (fwdPerp + 1) * pz)) {
             score++;
         }
 
         if (score < 4) return null;
-        String orient = (lx != 0 ? "Vertical X" : "Vertical Z") + " (h=" + (shaftHeight + (tallLobes ? 2 : 1)) + ")";
-        return makeDetection(mc, level, Kind.PHALLIC, cx, cy, cz, orient, baseBlock, Math.min(5, score));
+        String orient = (lx != 0 ? "Vertical X" : "Vertical Z")
+                + " (" + baseW + "w->s" + shaftW + ", h=" + (shaftHeight + lobeH) + ")";
+        return makeDetection(mc, level, Kind.PHALLIC, cx, cy, cz, orient, shaftMainBlock, Math.min(5, score));
     }
 
     /**
@@ -465,6 +500,10 @@ public final class InappBuildDetector {
         return state.isCollisionShapeFullBlock(level, pos);
     }
 
+    private static boolean isCandidateAt(ClientLevel level, BlockPos.MutableBlockPos tmp, int x, int y, int z) {
+        return isCandidateBlock(level.getBlockState(tmp.set(x, y, z)), level, tmp);
+    }
+
     private static boolean isSame(ClientLevel level, BlockPos.MutableBlockPos tmp, int x, int y, int z, Block target) {
         return level.getBlockState(tmp.set(x, y, z)).getBlock() == target;
     }
@@ -495,6 +534,7 @@ public final class InappBuildDetector {
         String id = BuiltInRegistries.BLOCK.getKey(block).getPath().toLowerCase(Locale.ROOT);
         return id.contains("pink") || id.contains("magenta") || id.contains("white_wool")
                 || id.contains("white_concrete") || id.contains("terracotta")
+                || id.contains("sandstone") || id.contains("stripped_") || id.contains("birch")
                 || id.contains("quartz") || id.contains("red_wool") || id.contains("red_concrete")
                 || id.contains("gold_block") || id.contains("diamond_block")
                 || id.contains("netherrack") || id.contains("cherry") || id.contains("tnt");
