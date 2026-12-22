@@ -140,6 +140,15 @@ public final class AdminPresets {
         return "ban " + (silentFlag ? "-s " : "") + (!rollbackFlag ? "-nrb " : "") + "{player} {reason}";
     }
 
+    public static String buildNoobCmd() {
+        return "noob " + (rollbackFlag ? "-rb " : "") + "{player} {duration} {reason}";
+    }
+
+    /** True if the script has a slot that is filled from the target name. */
+    public static boolean usesTarget(String script) {
+        return script != null && (script.contains("{player}") || script.contains("{range"));
+    }
+
     public static String buildTempbanCmd() {
         return "tempban " + (silentFlag ? "-s " : "") + (rollbackFlag ? "-rb " : "") + "{player} {duration} {reason}";
     }
@@ -294,6 +303,8 @@ public final class AdminPresets {
     }
 
     public static int run(Minecraft mc, String script, String player, String reason, String duration, String time, String radius) {
+        // Never send a command that needs a name without one.
+        if (usesTarget(script) && (player == null || player.isBlank())) return 0;
         if (mc.player == null || mc.getConnection() == null || script == null || script.isBlank()) return 0;
         String self = mc.player.getGameProfile().name();
         String x = String.valueOf(mc.player.blockPosition().getX());

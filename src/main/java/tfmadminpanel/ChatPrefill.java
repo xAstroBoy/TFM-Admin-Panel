@@ -10,12 +10,20 @@ import net.minecraft.client.gui.screens.Screen;
  * Prefills Minecraft's ChatScreen input box with a resolved /command so the user can edit or press Enter.
  */
 public final class ChatPrefill {
+    private static final String SLOT = "<name>";
+
     private ChatPrefill() {
     }
 
     public static String prefill(Minecraft mc, String script) {
+        String player = AdminPresets.targetPlayer;
+        if (AdminPresets.usesTarget(script) && (player == null || player.isBlank())) {
+            // Keep the name's slot, so the reason can't be read as the player.
+            script = script.replace("{range24}", SLOT).replace("{range16}", SLOT);
+            player = SLOT;
+        }
         String resolved = AdminPresets.resolveFirst(mc, script,
-                AdminPresets.targetPlayer, AdminPresets.reason,
+                player, AdminPresets.reason,
                 AdminPresets.duration, AdminPresets.coTime, AdminPresets.coRadius);
         if (resolved.isEmpty()) return "";
         String line = resolved.startsWith("/") ? resolved : "/" + resolved;
@@ -27,6 +35,12 @@ public final class ChatPrefill {
                 if (child instanceof EditBox box) {
                     box.setValue(line);
                     box.moveCursorToEnd(false);
+                    int slot = line.indexOf(SLOT);
+                    if (slot >= 0) {
+                        // Highlighted, so typing replaces it.
+                        box.setCursorPosition(slot + SLOT.length());
+                        box.setHighlightPos(slot);
+                    }
                     chat.setFocused(box);
                     return line;
                 }
