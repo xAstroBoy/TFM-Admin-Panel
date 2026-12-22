@@ -54,7 +54,12 @@ public final class ChatReactionSilencer {
 
     public static boolean isChatReactionMessage(String lower) {
         if (lower.isEmpty()) return false;
-        if (lower.contains("chat reaction")) return true;
+        if (lower.contains("chat reaction") || lower.contains("math reaction")
+                || lower.contains("word reaction") || lower.contains("trivia reaction")
+                || lower.startsWith("reaction!")) {
+            return true;
+        }
+        if (lower.contains("solve ") && lower.contains("= ?")) return true;
         return lower.contains("to win!") && (lower.contains("type ") || lower.contains("unscramble ") || lower.contains("hover "));
     }
 
