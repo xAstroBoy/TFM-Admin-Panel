@@ -33,6 +33,7 @@ import java.util.List;
  */
 public final class SignBookOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
+    private static final int MIN_H = 95;
     private static final int MIN_W = 248;
     private static final int MAX_W = 440;
     private static final int HEADER_H = 19;
@@ -40,7 +41,6 @@ public final class SignBookOverlay extends CompatWidget {
     private static final int COL_H = 13;
     private static final int ROW_H = 18;
     private static final int FOOTER_H = 22;
-    private static final int MAX_VISIBLE_ROWS = 8;
     private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
 
     private static final ItemStack SIGN_ICON = new ItemStack(Items.OAK_SIGN);
@@ -56,7 +56,7 @@ public final class SignBookOverlay extends CompatWidget {
     private boolean dragMoved;
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
-    private int resizeStartX, resizeStartW;
+    private int resizeStartX, resizeStartW, resizeStartY, resizeStartH;
 
     /** Helper subclass of Screen solely to invoke protected Screen.defaultHandleGameClickEvent. */
     private static final class ClickRunner extends Screen {
@@ -189,12 +189,12 @@ public final class SignBookOverlay extends CompatWidget {
         Data d = AdminPresets.get();
         int lw = Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8)));
         int totalH = 0;
-        int shown = 0;
-        for (int i = scrollOffset; i < entries.size() && shown < MAX_VISIBLE_ROWS; i++, shown++) {
+        for (int i = 0; i < entries.size() && totalH < d.signBookH; i++) {
             totalH += rowHeight(font, entries.get(i), lw);
         }
         if (totalH < ROW_H) totalH = ROW_H;
-        return HEADER_H + TAB_H + COL_H + totalH + FOOTER_H + 8;
+        // The height the user dragged to, or less if there is little to show.
+        return Math.min(HEADER_H + TAB_H + COL_H + totalH + FOOTER_H + 8, Math.max(MIN_H, d.signBookH));
     }
 
     private void syncBounds() {
@@ -372,9 +372,9 @@ public final class SignBookOverlay extends CompatWidget {
         List<Entry> entries = filteredEntries();
         if (selectedIndex >= entries.size()) selectedIndex = Math.max(0, entries.size() - 1);
         // Rows vary in height, so find the first index from which the rest of the list fits.
-        int room = Math.max(90, screenH - 42) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
+        int room = Math.min(Math.max(MIN_H, AdminPresets.get().signBookH), Math.max(90, screenH - 42)) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
         int maxScroll = Math.max(0, entries.size() - 1);
-        for (int used = 0, i = entries.size() - 1; i >= 0 && entries.size() - i <= MAX_VISIBLE_ROWS; i--) {
+        for (int used = 0, i = entries.size() - 1; i >= 0; i--) {
             used += rowHeight(font, entries.get(i), w);
             if (used > room) break;
             maxScroll = i;
@@ -527,11 +527,13 @@ public final class SignBookOverlay extends CompatWidget {
         double mx = toLocalX(smx);
         double my = toLocalY(smy);
 
-        // Bottom-right resize grip (width)
+        // Bottom-right resize grip
         if (isLeft && hit(mx, my, x + w - 12, y + h - 12, 12, 12)) {
             resizing = true;
             resizeStartX = (int) smx;
             resizeStartW = w;
+            resizeStartY = (int) smy;
+            resizeStartH = h;
             return true;
         }
 
@@ -676,6 +678,9 @@ public final class SignBookOverlay extends CompatWidget {
             int dw = Math.round((float) (mouseX - resizeStartX) / s);
             Data d = AdminPresets.get();
             d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
+            int dh = Math.round((float) (mouseY - resizeStartY) / s);
+            // Ignore tiny wobble so a sideways drag doesn't change the height.
+            if (Math.abs(dh) > 3) d.signBookH = Math.clamp(resizeStartH + dh, MIN_H, Math.max(MIN_H, screenH - 42));
             syncBounds();
             return;
         }

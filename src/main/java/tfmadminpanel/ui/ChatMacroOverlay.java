@@ -244,11 +244,21 @@ public class ChatMacroOverlay extends CompatWidget {
         return actions.get(1); // Tempban
     }
 
+    // /gtfo rolls back by itself, so for it the toggle is shown as "-nrb".
+    private static String rollbackLabel() {
+        if (pickedKey.equals("ban")) return "-nrb:" + (AdminPresets.rollbackFlag ? "OFF" : "ON");
+        return "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF");
+    }
+
+    private static boolean rollbackLit() {
+        return pickedKey.equals("ban") != AdminPresets.rollbackFlag;
+    }
+
     private List<QuickAction> punishActions() {
         return List.of(
                 new QuickAction("Ban (gtfo)", true, true, "ban", AdminPresets.buildBanCmd()),
                 new QuickAction("Tempban", true, true, "tban", AdminPresets.buildTempbanCmd()),
-                new QuickAction("Noob", true, true, "noob", "noob {player} {reason}"),
+                new QuickAction("Noob", true, true, "noob", AdminPresets.buildNoobCmd()),
                 new QuickAction("Kick", true, false, "kick", "kick " + (AdminPresets.silentFlag ? "-s " : "") + "{player} {reason}"),
                 new QuickAction("Smite", true, false, "smite", "smite {player} {reason}"),
                 new QuickAction("Mute (stfu)", true, false, "stfu", "stfu {player} {reason}"),
@@ -325,13 +335,23 @@ public class ChatMacroOverlay extends CompatWidget {
 
     private void trigger(String script, boolean needsPlayer, boolean confirm, String key, boolean forcePrefill, boolean allowAutoRun, @Nullable Runnable afterRun) {
         boolean prefill = forcePrefill || (!allowAutoRun && AdminPresets.get().isPrefillMode());
+        boolean noName = AdminPresets.targetPlayer == null || AdminPresets.targetPlayer.isBlank();
         if (prefill) {
+            String fillKey = "fill:" + key;
+            if (noName && AdminPresets.usesTarget(script)
+                    && (!fillKey.equals(armedKey) || System.currentTimeMillis() > armedUntil)) {
+                armedKey = fillKey;
+                armedUntil = System.currentTimeMillis() + 3000L;
+                setStatus("Name box is empty! Click again to fill anyway", PanelButton.DANGER);
+                return;
+            }
+            armedKey = null;
             focusedField = 0;
             String filled = ChatPrefill.prefill(Minecraft.getInstance(), script);
             setStatus(filled.isEmpty() ? "Nothing to fill" : ("Filled: " + filled), 0xFF7CC8FF);
             return;
         }
-        if (needsPlayer && (AdminPresets.targetPlayer == null || AdminPresets.targetPlayer.isBlank())) {
+        if ((needsPlayer || AdminPresets.usesTarget(script)) && noName) {
             setStatus("Enter/pick a player first! (Right-click fills chat)", PanelButton.DANGER);
             return;
         }
@@ -463,7 +483,7 @@ public class ChatMacroOverlay extends CompatWidget {
 
         // Row 3: Time box | Rollback toggle | Fill | Send
         QuickAction picked = pickedAction();
-        int timeW = 62, rbW = 40;
+        int timeW = 62, rbW = 48;
         int fillX = ix + timeW + rbW + 6;
         int fillW = (ix + iw - fillX - 2) / 2;
         int sendX = fillX + fillW + 2;
@@ -471,13 +491,14 @@ public class ChatMacroOverlay extends CompatWidget {
         if (hit(lmx, lmy, ix, cy, timeW, 15)) {
             pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Click and type. Used by Tempban & CoreProtect", "RClick: reset to 1h");
         }
-        drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF"),
-                AdminPresets.rollbackFlag, false, lmx, lmy);
+        drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, rollbackLabel(), rollbackLit(), false, lmx, lmy);
         if (hit(lmx, lmy, ix + timeW + 3, cy, rbW, 15)) {
-            pendingTip = List.of("Rollback toggle", "Applies to Ban & Tempban");
+            pendingTip = List.of("Rollback toggle", "Ban (gtfo) rolls back unless -nrb is on");
         }
         boolean sendArmed = ("send:" + picked.key()).equals(armedKey) && System.currentTimeMillis() < armedUntil;
-        drawMiniBtn(g, font, fillX, cy, fillW, 15, "Fill: " + picked.label(), false, false, lmx, lmy);
+        boolean fillArmed = ("fill:send:" + picked.key()).equals(armedKey) && System.currentTimeMillis() < armedUntil;
+        drawMiniBtn(g, font, fillX, cy, fillW, 15, fillArmed ? "No name! Fill?" : "Fill: " + picked.label(),
+                fillArmed, fillArmed, lmx, lmy);
         if (hit(lmx, lmy, fillX, cy, fillW, 15)) {
             pendingTip = buildScriptTip(picked.label(), picked.script(), false);
             pendingTip.set(pendingTip.size() - 1, "Puts it in chat without sending");
@@ -618,7 +639,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int qw = (w - 6) / 4;
         drawMiniBtn(g, font, x, y, qw, 14, "-s:" + (AdminPresets.silentFlag ? "ON" : "OFF"), AdminPresets.silentFlag, false, mx, my);
         if (hit(mx, my, x, y, qw, 14)) pendingTip = List.of("Silent flag (-s)", "Hides punishment broadcast when supported");
-        drawMiniBtn(g, font, x + qw + 2, y, qw, 14, "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF"), AdminPresets.rollbackFlag, false, mx, my);
+        drawMiniBtn(g, font, x + qw + 2, y, qw, 14, rollbackLabel(), rollbackLit(), false, mx, my);
         if (hit(mx, my, x + qw + 2, y, qw, 14)) pendingTip = List.of("Auto-Rollback flag (-r)", "Includes rollback flag on supported bans");
         drawMiniBtn(g, font, x + (qw + 2) * 2, y, qw, 14, "t:" + AdminPresets.coTime, false, false, mx, my);
         if (hit(mx, my, x + (qw + 2) * 2, y, qw, 14)) pendingTip = List.of("CoreProtect Time: " + AdminPresets.coTime, "Click to cycle duration");
@@ -1237,7 +1258,7 @@ public class ChatMacroOverlay extends CompatWidget {
         }
         cy += 19;
 
-        int timeW = 62, rbW = 40;
+        int timeW = 62, rbW = 48;
         int fillX = ix + timeW + rbW + 6;
         int fillW = (ix + iw - fillX - 2) / 2;
         int sendX = fillX + fillW + 2;
@@ -1393,8 +1414,18 @@ public class ChatMacroOverlay extends CompatWidget {
         if (idx >= 0 && idx < cmds.size()) {
             CmdEntry e = cmds.get(idx);
             boolean needsP = e.usage().contains("{player}");
-            pickedKey = "allcmd:" + e.name();
-            trigger(e.usage(), needsP, false, "allcmd:" + e.name(), rightClick, null);
+            // Ban and tempban go through the builders so the -s / rollback toggles apply.
+            String usage = switch (e.name()) {
+                case "ban" -> AdminPresets.buildBanCmd();
+                case "tempban" -> AdminPresets.buildTempbanCmd();
+                default -> e.usage();
+            };
+            pickedKey = switch (e.name()) {
+                case "ban" -> "ban";
+                case "tempban" -> "tban";
+                default -> "allcmd:" + e.name();
+            };
+            trigger(usage, needsP, false, "allcmd:" + e.name(), rightClick, null);
         }
         return true;
     }
