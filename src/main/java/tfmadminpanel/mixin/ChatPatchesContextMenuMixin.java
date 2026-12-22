@@ -250,7 +250,7 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("Pick a duration to prefill /noob -rb " + target + " <time> (never autosends)"),
                     b -> AdminPresets.targetPlayer = target);
 
-            for (String dur : List.of("5m", "30m", "1h", "6h", "24h")) {
+            for (String dur : List.of("30m", "1h", "6h", "24h")) {
                 final String fDur = dur;
                 registerButton(Component.literal("/noob -rb " + fDur).withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
                         () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " "),
