@@ -34,6 +34,7 @@ public final class CreativeKillCheck {
     private static final Pattern WHOIS_HEADER = Pattern.compile("=+\\s*WhoIs:\\s*([A-Za-z0-9_]{3,16})\\s*=+", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHOIS_GM = Pattern.compile("^\\s*-\\s*Gamemode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHOIS_GOD = Pattern.compile("^\\s*-\\s*God mode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WHOIS_FLY = Pattern.compile("^\\s*-\\s*Fly mode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
 
     private static final Set<String> NON_PLAYERS = Set.of(
             "arrow", "magic", "lightning", "fireball", "trident", "zombie", "skeleton",
@@ -51,6 +52,8 @@ public final class CreativeKillCheck {
     private static long activeWhoisMs = 0L;
     private static String activeGm = null;
     private static String activeGod = null;
+    private static String activeFly = null;
+    private static boolean swallowWhois = false;
     private static boolean verdictEmitted = false;
 
     private CreativeKillCheck() {
@@ -79,12 +82,12 @@ public final class CreativeKillCheck {
             return out;
         });
 
-        // 2) Parse /whois output and print Creative Kill verdict if checked or recent killer
-        LoaderPlatform.onGameMessage((message, overlay) -> {
-            if (overlay || message == null) return;
+        // 2) Intercept & swallow floody /whois lines during a CK check, keeping only our crisp 1-line verdict
+        LoaderPlatform.onAllowGameMessage((message, overlay) -> {
+            if (overlay || message == null) return true;
             String clean = IntelStore.stripNoise(message.getString()).trim();
-            if (clean.isEmpty()) return;
-            handleWhoisLine(clean);
+            if (clean.isEmpty()) return true;
+            return !handleWhoisLine(clean);
         });
     }
 
@@ -114,35 +117,62 @@ public final class CreativeKillCheck {
         return new KillInfo(victim, killer);
     }
 
-    private static synchronized void handleWhoisLine(String clean) {
+    /** Returns true if this /whois line should be swallowed (suppressed from chat flood). */
+    private static synchronized boolean handleWhoisLine(String clean) {
         long now = System.currentTimeMillis();
 
         Matcher hm = WHOIS_HEADER.matcher(clean);
         if (hm.find()) {
-            activeWhoisPlayer = hm.group(1);
+            String player = hm.group(1);
+            String key = player.toLowerCase(Locale.ROOT);
+            Long pending = PENDING_CHECKS.get(key);
+            Long recentKill = RECENT_KILLERS.get(key);
+            boolean wasRequested = pending != null && (now - pending) < 10_000L;
+            boolean wasRecentKiller = recentKill != null && (now - recentKill) < 120_000L;
+
+            activeWhoisPlayer = player;
             activeWhoisMs = now;
             activeGm = null;
             activeGod = null;
+            activeFly = null;
             verdictEmitted = false;
-            return;
+            swallowWhois = wasRequested || wasRecentKiller;
+            return swallowWhois;
         }
 
-        if (activeWhoisPlayer == null || (now - activeWhoisMs) > 4000L || verdictEmitted) {
-            return;
+        if (activeWhoisPlayer == null || (now - activeWhoisMs) > 2000L) {
+            swallowWhois = false;
+            return false;
+        }
+
+        // Essentials /whois detail lines all start with "- "
+        boolean isDetailLine = clean.startsWith("-") || clean.startsWith("•");
+        if (!isDetailLine) {
+            return false;
         }
 
         Matcher gm = WHOIS_GM.matcher(clean);
         if (gm.find()) {
             activeGm = gm.group(1).toLowerCase(Locale.ROOT);
             maybeEmitVerdict(now);
-            return;
+            return swallowWhois;
         }
 
         Matcher god = WHOIS_GOD.matcher(clean);
         if (god.find()) {
             activeGod = god.group(1).toLowerCase(Locale.ROOT);
             maybeEmitVerdict(now);
+            return swallowWhois;
         }
+
+        Matcher fly = WHOIS_FLY.matcher(clean);
+        if (fly.find()) {
+            activeFly = fly.group(1).toLowerCase(Locale.ROOT);
+            maybeEmitVerdict(now);
+            return swallowWhois;
+        }
+
+        return swallowWhois;
     }
 
     private static void maybeEmitVerdict(long now) {
@@ -157,9 +187,13 @@ public final class CreativeKillCheck {
 
         verdictEmitted = true;
         String player = activeWhoisPlayer;
-        boolean creative = "creative".equals(activeGm) || "spectator".equals(activeGm);
-        boolean godOn = "true".equals(activeGod);
+        String gmVal = activeGm;
+        String godVal = activeGod;
+        String flyVal = activeFly;
+        boolean creative = "creative".equals(gmVal) || "spectator".equals(gmVal);
+        boolean godOn = "true".equals(godVal);
         boolean violation = creative || godOn;
+        String details = " (GM: " + gmVal + ", God: " + godVal + (flyVal != null ? ", Fly: " + flyVal : "") + ")";
 
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
@@ -170,14 +204,14 @@ public final class CreativeKillCheck {
                         : creative ? "CREATIVE KILL" : "GOD MODE KILL";
                 msg.append(Component.literal("⚠ " + tag + ": ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
                 msg.append(Component.literal(player).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
-                msg.append(Component.literal(" (GM: " + activeGm + ", God: " + activeGod + ")").withStyle(ChatFormatting.GRAY));
+                msg.append(Component.literal(details).withStyle(ChatFormatting.GRAY));
                 msg.append(fillButton(" [Fill /smite]", "/smite " + player + " ", ChatFormatting.YELLOW));
                 msg.append(fillButton(" [Fill /noob]", "/noob " + player + " ", ChatFormatting.GOLD));
                 msg.append(fillButton(" [Fill /noob -rb]", "/noob -rb " + player + " ", ChatFormatting.RED));
             } else {
                 msg.append(Component.literal("✓ CLEAN PvP: ").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
                 msg.append(Component.literal(player).withStyle(ChatFormatting.WHITE));
-                msg.append(Component.literal(" (GM: " + activeGm + ", God: " + activeGod + ")").withStyle(ChatFormatting.GRAY));
+                msg.append(Component.literal(details).withStyle(ChatFormatting.GRAY));
             }
             mc.player.sendSystemMessage(msg);
         });
