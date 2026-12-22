@@ -106,20 +106,14 @@ public final class PunishmentHistoryStore {
     }
 
     /**
-     * Exports the current punishment history snapshot to a readable .txt file under
-     * config/tfmadminpanel/exports/ph_<target>_<timestamp>.txt.
+     * Formats the current punishment history snapshot as a clean plain-text report.
      */
-    public static Path exportToTxt() {
+    public static String formatExportText() {
         Snapshot snap = snapshot();
         String pts = pointsText();
-        if (snap.entries().isEmpty() && snap.target().isBlank()) return null;
+        if (snap.entries().isEmpty() && snap.target().isBlank()) return "";
 
         String rawTarget = snap.target().isBlank() ? "unknown" : snap.target();
-        String safeTarget = rawTarget.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US));
-        Path dir = LoaderPlatform.configDir().resolve("tfmadminpanel").resolve("exports");
-        Path file = dir.resolve("ph_" + safeTarget + "_" + stamp + ".txt");
-
         StringBuilder sb = new StringBuilder();
         sb.append("TotalFreedom Punishment History Export\n");
         sb.append("======================================\n");
@@ -150,10 +144,27 @@ public final class PunishmentHistoryStore {
             }
             sb.append("  Reason : ").append(e.reason().isBlank() ? "No reason provided." : e.reason()).append("\n\n");
         }
+        return sb.toString();
+    }
+
+    /**
+     * Exports the current punishment history snapshot to a readable .txt file under
+     * config/tfmadminpanel/exports/ph_<target>_<timestamp>.txt.
+     */
+    public static Path exportToTxt() {
+        String content = formatExportText();
+        if (content.isEmpty()) return null;
+
+        Snapshot snap = snapshot();
+        String rawTarget = snap.target().isBlank() ? "unknown" : snap.target();
+        String safeTarget = rawTarget.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.US));
+        Path dir = LoaderPlatform.configDir().resolve("tfmadminpanel").resolve("exports");
+        Path file = dir.resolve("ph_" + safeTarget + "_" + stamp + ".txt");
 
         try {
             Files.createDirectories(dir);
-            Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
+            Files.writeString(file, content, StandardCharsets.UTF_8);
             return file;
         } catch (IOException ex) {
             TfmAdminPanel.LOGGER.warn("Failed to export PH txt", ex);

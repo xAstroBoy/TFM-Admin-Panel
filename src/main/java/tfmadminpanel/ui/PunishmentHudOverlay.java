@@ -551,10 +551,14 @@ public final class PunishmentHudOverlay extends CompatWidget {
             }
             bx += copyW + gap;
             if (!snap.entries().isEmpty() && hit(mx, my, bx, footerY, txtW, FOOTER_H)) {
+                String report = PunishmentHistoryStore.formatExportText();
+                if (!report.isEmpty()) {
+                    mc.keyboardHandler.setClipboard(report);
+                }
                 Path exported = PunishmentHistoryStore.exportToTxt();
                 if (exported != null && mc.player != null) {
                     String abs = exported.toAbsolutePath().toString();
-                    mc.player.sendOverlayMessage(Component.literal("Exported " + exported.getFileName()).withStyle(ChatFormatting.GREEN));
+                    mc.player.sendOverlayMessage(Component.literal("Copied PH & saved " + exported.getFileName()).withStyle(ChatFormatting.GREEN));
                     mc.player.sendSystemMessage(
                             Component.literal("[PH Export] ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
                                     .append(Component.literal("Saved " + exported.getFileName() + " ").withStyle(ChatFormatting.GRAY))
