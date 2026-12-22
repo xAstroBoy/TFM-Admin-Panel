@@ -252,10 +252,19 @@ public abstract class ChatPatchesContextMenuMixin {
 
             for (String dur : List.of("30m", "1h", "6h", "24h")) {
                 final String fDur = dur;
-                registerButton(Component.literal("/noob -rb " + fDur).withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
-                        () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " "),
+                registerButton(Component.literal("/noob -rb " + fDur + " (Banish)").withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
+                        () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " (banish + rollback)"),
                         b -> tfm$prefill(target, "noob -rb " + target + " " + fDur + " "));
             }
+            for (String dur : List.of("30m", "1h", "6h", "24h")) {
+                final String fDur = dur;
+                registerButton(Component.literal("/noob -rb -b " + fDur + " (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
+                        () -> Component.literal("Prefill chat: /noob -rb -b " + target + " " + fDur + " (kick-ban without banish + rollback)"),
+                        b -> tfm$prefill(target, "noob -rb -b " + target + " " + fDur + " "));
+            }
+            registerButton(Component.literal("/noob -b (KickBan, no RB)").withStyle(ChatFormatting.RED), 1, Items.STONE_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -b " + target + " (kick-ban without banish, no rollback)"),
+                    b -> tfm$prefill(target, "noob -b " + target + " "));
         }
 
         // 4) Danger (Fill): ALWAYS prefill chat so you can type a reason — NEVER autosend!
@@ -286,8 +295,16 @@ public abstract class ChatPatchesContextMenuMixin {
                         b -> tfm$prefill(target, "noob -rb " + target + " "));
 
                 registerButton(Component.literal("Fill /noob -rb -b (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
-                        () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (server kick-ban + rollback)"),
+                        () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (server kick-ban without banish + rollback)"),
                         b -> tfm$prefill(target, "noob -rb -b " + target + " "));
+
+                registerButton(Component.literal("Fill /noob -b (KickBan, no RB)").withStyle(ChatFormatting.RED), 1, Items.STONE_SWORD,
+                        () -> Component.literal("Prefill chat: /noob -b " + target + " (server kick-ban without banish, no rollback)"),
+                        b -> tfm$prefill(target, "noob -b " + target + " "));
+
+                registerButton(Component.literal("Fill /kick " + target).withStyle(ChatFormatting.YELLOW), 1, Items.LEATHER_BOOTS,
+                        () -> Component.literal("Prefill chat: /kick " + target + " "),
+                        b -> tfm$prefill(target, "kick " + target + " "));
 
                 registerButton(Component.literal("Fill /banip " + target).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
                         () -> Component.literal("Prefill chat: /banip " + target + " (24h IP ban)"),
@@ -360,8 +377,16 @@ public abstract class ChatPatchesContextMenuMixin {
                         b -> tfm$run("noob -rb " + target));
 
                 registerButton(Component.literal("RUN /noob -rb -b " + target).withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
-                        () -> Component.literal("INSTANTLY run /noob -rb -b " + target + " (kick-ban + rollback)"),
+                        () -> Component.literal("INSTANTLY run /noob -rb -b " + target + " (kick-ban without banish + rollback)"),
                         b -> tfm$run("noob -rb -b " + target));
+
+                registerButton(Component.literal("RUN /noob -b " + target).withStyle(ChatFormatting.RED), 1, Items.STONE_SWORD,
+                        () -> Component.literal("INSTANTLY run /noob -b " + target + " (kick-ban without banish, no rollback)"),
+                        b -> tfm$run("noob -b " + target));
+
+                registerButton(Component.literal("RUN /kick " + target).withStyle(ChatFormatting.YELLOW), 1, Items.LEATHER_BOOTS,
+                        () -> Component.literal("INSTANTLY run /kick " + target),
+                        b -> tfm$run("kick " + target));
 
                 registerButton(Component.literal("RUN /banip " + target).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
                         () -> Component.literal("INSTANTLY run /banip " + target + " (24h IP ban)"),
