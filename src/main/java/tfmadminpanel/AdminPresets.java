@@ -140,6 +140,11 @@ public final class AdminPresets {
         return "ban " + (silentFlag ? "-s " : "") + (!rollbackFlag ? "-nrb " : "") + "{player} {reason}";
     }
 
+    /** /noob is the tempban alias, so it also needs -rb to roll back. */
+    public static String buildNoobCmd() {
+        return "noob " + (silentFlag ? "-s " : "") + (rollbackFlag ? "-rb " : "") + "{player} {reason}";
+    }
+
     public static String buildTempbanCmd() {
         return "tempban " + (silentFlag ? "-s " : "") + (rollbackFlag ? "-rb " : "") + "{player} {duration} {reason}";
     }

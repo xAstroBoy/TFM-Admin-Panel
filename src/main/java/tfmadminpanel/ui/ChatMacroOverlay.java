@@ -221,6 +221,20 @@ public class ChatMacroOverlay extends CompatWidget {
     }
 
     /** Rebuilt on every use so the current -s / rollback toggles are applied. */
+    private static boolean gtfoPicked() {
+        return "ban".equals(pickedKey) || "allcmd:ban".equals(pickedKey);
+    }
+
+    /** /gtfo rolls back on its own, so while it's picked the toggle is shown as -nrb instead. */
+    private static String rollbackLabel() {
+        if (gtfoPicked()) return "-nrb:" + (AdminPresets.rollbackFlag ? "OFF" : "ON");
+        return "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF");
+    }
+
+    private static boolean rollbackLit() {
+        return gtfoPicked() != AdminPresets.rollbackFlag;
+    }
+
     private QuickAction pickedAction() {
         if (pickedKey.startsWith("macro:")) {
             List<Macro> macros = AdminPresets.get().macros;
@@ -248,7 +262,7 @@ public class ChatMacroOverlay extends CompatWidget {
         return List.of(
                 new QuickAction("Ban (gtfo)", true, true, "ban", AdminPresets.buildBanCmd()),
                 new QuickAction("Tempban", true, true, "tban", AdminPresets.buildTempbanCmd()),
-                new QuickAction("Noob", true, true, "noob", "noob {player} {reason}"),
+                new QuickAction("Noob", true, true, "noob", AdminPresets.buildNoobCmd()),
                 new QuickAction("Kick", true, false, "kick", "kick " + (AdminPresets.silentFlag ? "-s " : "") + "{player} {reason}"),
                 new QuickAction("Smite", true, false, "smite", "smite {player} {reason}"),
                 new QuickAction("Mute (stfu)", true, false, "stfu", "stfu {player} {reason}"),
@@ -463,7 +477,7 @@ public class ChatMacroOverlay extends CompatWidget {
 
         // Row 3: Time box | Rollback toggle | Fill | Send
         QuickAction picked = pickedAction();
-        int timeW = 62, rbW = 40;
+        int timeW = 62, rbW = 48;
         int fillX = ix + timeW + rbW + 6;
         int fillW = (ix + iw - fillX - 2) / 2;
         int sendX = fillX + fillW + 2;
@@ -471,10 +485,12 @@ public class ChatMacroOverlay extends CompatWidget {
         if (hit(lmx, lmy, ix, cy, timeW, 15)) {
             pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Click and type. Used by Tempban & CoreProtect", "RClick: reset to 1h");
         }
-        drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF"),
-                AdminPresets.rollbackFlag, false, lmx, lmy);
+        drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, rollbackLabel(),
+                rollbackLit(), false, lmx, lmy);
         if (hit(lmx, lmy, ix + timeW + 3, cy, rbW, 15)) {
-            pendingTip = List.of("Rollback toggle", "Applies to Ban & Tempban");
+            pendingTip = gtfoPicked()
+                    ? List.of("No rollback (-nrb)", "/gtfo rolls back unless this is ON")
+                    : List.of("Rollback toggle", "Adds -rb to Tempban & Noob");
         }
         boolean sendArmed = ("send:" + picked.key()).equals(armedKey) && System.currentTimeMillis() < armedUntil;
         drawMiniBtn(g, font, fillX, cy, fillW, 15, "Fill: " + picked.label(), false, false, lmx, lmy);
@@ -618,7 +634,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int qw = (w - 6) / 4;
         drawMiniBtn(g, font, x, y, qw, 14, "-s:" + (AdminPresets.silentFlag ? "ON" : "OFF"), AdminPresets.silentFlag, false, mx, my);
         if (hit(mx, my, x, y, qw, 14)) pendingTip = List.of("Silent flag (-s)", "Hides punishment broadcast when supported");
-        drawMiniBtn(g, font, x + qw + 2, y, qw, 14, "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF"), AdminPresets.rollbackFlag, false, mx, my);
+        drawMiniBtn(g, font, x + qw + 2, y, qw, 14, rollbackLabel(), rollbackLit(), false, mx, my);
         if (hit(mx, my, x + qw + 2, y, qw, 14)) pendingTip = List.of("Auto-Rollback flag (-r)", "Includes rollback flag on supported bans");
         drawMiniBtn(g, font, x + (qw + 2) * 2, y, qw, 14, "t:" + AdminPresets.coTime, false, false, mx, my);
         if (hit(mx, my, x + (qw + 2) * 2, y, qw, 14)) pendingTip = List.of("CoreProtect Time: " + AdminPresets.coTime, "Click to cycle duration");
@@ -1237,7 +1253,7 @@ public class ChatMacroOverlay extends CompatWidget {
         }
         cy += 19;
 
-        int timeW = 62, rbW = 40;
+        int timeW = 62, rbW = 48;
         int fillX = ix + timeW + rbW + 6;
         int fillW = (ix + iw - fillX - 2) / 2;
         int sendX = fillX + fillW + 2;
