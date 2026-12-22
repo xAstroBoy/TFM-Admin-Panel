@@ -61,6 +61,8 @@ public final class AdminPresets {
         public boolean hideSignBookInChat = true;
         public boolean passthroughFlaggedSignBook = true;
         public boolean signBookPinned = false;
+        public boolean signBookExpanded = false;
+        public boolean phHudExpanded = false;
         public int signBookX = -1;
         public int signBookY = 6;
         public int signBookW = 310;
