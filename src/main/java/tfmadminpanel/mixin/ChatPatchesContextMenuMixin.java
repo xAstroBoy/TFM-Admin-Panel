@@ -1,6 +1,10 @@
 package tfmadminpanel.mixin;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -8,6 +12,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -177,6 +182,22 @@ public abstract class ChatPatchesContextMenuMixin {
             registerButton(Component.literal("Copy Clean Line"), 1, Items.FEATHER,
                     () -> Component.literal("Copy clean text (no icons/colors)"),
                     b -> tfm$copy(cleanLine, "Line"));
+
+            if (selectedLine != null && selectedLine.content() != null) {
+                final Component fContent = selectedLine.content();
+                final String fTellTarget = (target != null && !target.isBlank() && !IntelStore.isValidIpOrWildcard(target)) ? target : "@a";
+                registerButton(Component.literal("Copy /tellraw @a (Colors)").withStyle(ChatFormatting.LIGHT_PURPLE), 1, Items.COMMAND_BLOCK,
+                        () -> Component.literal("Copy /tellraw @a <json> with all colors & formatting (strips hovers/heads)"),
+                        b -> tfm$copy(tfm$buildTellraw("@a", fContent, false), "/tellraw @a"));
+                if (!"@a".equals(fTellTarget)) {
+                    registerButton(Component.literal("Copy /tellraw " + fTellTarget + " (Colors)").withStyle(ChatFormatting.LIGHT_PURPLE), 1, Items.WRITABLE_BOOK,
+                            () -> Component.literal("Copy /tellraw " + fTellTarget + " <json> with all colors & formatting"),
+                            b -> tfm$copy(tfm$buildTellraw(fTellTarget, fContent, false), "/tellraw " + fTellTarget));
+                }
+                registerButton(Component.literal("Copy /tellraw @a (Full JSON)").withStyle(ChatFormatting.DARK_PURPLE), 1, Items.REPEATING_COMMAND_BLOCK,
+                        () -> Component.literal("Copy full /tellraw @a <json> including hover/click events (for Command Blocks)"),
+                        b -> tfm$copy(tfm$buildTellraw("@a", fContent, true), "/tellraw Full JSON"));
+            }
         }
 
         if (target == null || target.isBlank()) return;
@@ -436,6 +457,67 @@ public abstract class ChatPatchesContextMenuMixin {
                         b -> tfm$run("unbanip " + fIp));
             }
         }
+    }
+
+    @Unique
+    private static String tfm$buildTellraw(String selector, Component content, boolean keepEvents) {
+        Minecraft mc = Minecraft.getInstance();
+        com.mojang.serialization.DynamicOps<JsonElement> ops = JsonOps.INSTANCE;
+        if (mc.level != null) {
+            ops = mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        }
+        JsonElement encoded = ComponentSerialization.CODEC.encodeStart(ops, content).result().orElse(null);
+        if (encoded == null) {
+            JsonObject fallback = new JsonObject();
+            fallback.addProperty("text", content.getString());
+            return "/tellraw " + selector + " " + fallback;
+        }
+        if (!keepEvents) {
+            encoded = tfm$cleanTellrawJson(encoded.deepCopy());
+        }
+        return "/tellraw " + selector + " " + encoded;
+    }
+
+    /** Strips bulky hover/click events & ChatPatches head objects while keeping all colors/RGB/formatting. */
+    @Unique
+    private static JsonElement tfm$cleanTellrawJson(JsonElement elem) {
+        if (elem instanceof JsonObject obj) {
+            obj.remove("hover_event");
+            obj.remove("hoverEvent");
+            obj.remove("click_event");
+            obj.remove("clickEvent");
+            obj.remove("insertion");
+            // Strip ChatPatches player-head icon objects
+            if (obj.has("player") || obj.has("sprite")) {
+                obj.remove("player");
+                obj.remove("sprite");
+                if (!obj.has("text") && !obj.has("translate") && !obj.has("extra")) {
+                    obj.addProperty("text", "");
+                }
+            }
+            if (obj.get("extra") instanceof JsonArray arr) {
+                JsonArray cleaned = new JsonArray();
+                for (JsonElement child : arr) {
+                    JsonElement c = tfm$cleanTellrawJson(child);
+                    // Drop empty placeholder objects left behind by stripped head icons
+                    if (c instanceof JsonObject co && co.size() == 1 && co.has("text")
+                            && co.get("text").isJsonPrimitive() && co.get("text").getAsString().isEmpty()) {
+                        continue;
+                    }
+                    cleaned.add(c);
+                }
+                if (cleaned.isEmpty()) {
+                    obj.remove("extra");
+                } else {
+                    obj.add("extra", cleaned);
+                }
+            }
+        } else if (elem instanceof JsonArray arr) {
+            for (int i = 0; i < arr.size(); i++) {
+                arr.set(i, tfm$cleanTellrawJson(arr.get(i)));
+            }
+        }
+        return elem;
     }
 
     @Unique
