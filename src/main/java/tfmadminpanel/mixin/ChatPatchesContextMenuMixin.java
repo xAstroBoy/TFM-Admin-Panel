@@ -250,12 +250,18 @@ public abstract class ChatPatchesContextMenuMixin {
                     () -> Component.literal("Pick a duration to prefill /noob -rb " + target + " <time> (never autosends)"),
                     b -> AdminPresets.targetPlayer = target);
 
+            registerButton(Component.literal("/noob -rb (Default Banish)").withStyle(ChatFormatting.GOLD), 1, Items.WOODEN_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -rb " + target + " (server default duration + rollback)"),
+                    b -> tfm$prefill(target, "noob -rb " + target + " "));
             for (String dur : List.of("30m", "1h", "6h", "24h")) {
                 final String fDur = dur;
                 registerButton(Component.literal("/noob -rb " + fDur + " (Banish)").withStyle(ChatFormatting.GOLD), 1, Items.CLOCK,
                         () -> Component.literal("Prefill chat: /noob -rb " + target + " " + fDur + " (banish + rollback)"),
                         b -> tfm$prefill(target, "noob -rb " + target + " " + fDur + " "));
             }
+            registerButton(Component.literal("/noob -rb -b (Default KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
+                    () -> Component.literal("Prefill chat: /noob -rb -b " + target + " (kick-ban without banish, server default + rollback)"),
+                    b -> tfm$prefill(target, "noob -rb -b " + target + " "));
             for (String dur : List.of("30m", "1h", "6h", "24h")) {
                 final String fDur = dur;
                 registerButton(Component.literal("/noob -rb -b " + fDur + " (KickBan)").withStyle(ChatFormatting.RED), 1, Items.IRON_SWORD,
