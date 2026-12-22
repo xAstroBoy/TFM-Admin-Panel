@@ -28,7 +28,6 @@ public final class TfmAdminPanel implements ClientModInitializer {
     private static final KeyMapping.Category CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MODID, "main"));
     private static KeyMapping openKey;
-    private static boolean chatSession;
     private static KeyMapping vanishKey;
 
     @Override
@@ -83,14 +82,6 @@ public final class TfmAdminPanel implements ClientModInitializer {
         });
 
         LoaderPlatform.onClientTick(mc -> {
-            // Forget the target once chat closes, so an old name can't be punished by accident.
-            // Opening the admin panel from chat keeps it until you leave the panel too.
-            if (mc.gui.screen() instanceof ChatScreen) {
-                chatSession = true;
-            } else if (chatSession && !(mc.gui.screen() instanceof AdminPanelScreen)) {
-                chatSession = false;
-                AdminPresets.targetPlayer = "";
-            }
             if (mc.player == null) {
                 while (openKey.consumeClick()) ;
                 while (vanishKey.consumeClick()) ;
