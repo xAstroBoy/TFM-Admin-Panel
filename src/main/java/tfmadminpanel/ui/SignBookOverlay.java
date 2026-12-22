@@ -180,21 +180,9 @@ public final class SignBookOverlay extends CompatWidget {
         return ROW_H + Math.max(0, lines - 1) * 10;
     }
 
+    /** Whatever height the corner was dragged to, even if the entries don't fill it. */
     private int desiredExpandedHeight() {
-        List<Entry> entries = filteredEntries();
-        if (entries.isEmpty()) {
-            return HEADER_H + TAB_H + COL_H + ROW_H + FOOTER_H + 8;
-        }
-        Font font = Minecraft.getInstance().font;
-        Data d = AdminPresets.get();
-        int lw = Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8)));
-        int totalH = 0;
-        for (int i = 0; i < entries.size() && totalH < d.signBookH; i++) {
-            totalH += rowHeight(font, entries.get(i), lw);
-        }
-        if (totalH < ROW_H) totalH = ROW_H;
-        // The height the user dragged to, or less if there is little to show.
-        return Math.min(HEADER_H + TAB_H + COL_H + totalH + FOOTER_H + 8, Math.max(MIN_H, d.signBookH));
+        return Math.max(MIN_H, AdminPresets.get().signBookH);
     }
 
     private void syncBounds() {
