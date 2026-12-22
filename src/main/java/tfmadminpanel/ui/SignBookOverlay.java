@@ -162,7 +162,7 @@ public final class SignBookOverlay extends CompatWidget {
         String txt = (e.flagged && e.flagReason != null) ? ("[" + e.flagReason + "] " + e.summary) : e.summary;
         int firstW = textColWidth(w);
         int contW = Math.max(60, w - 30);
-        return wrapText(font, txt, firstW, contW, 3);
+        return wrapText(font, txt, firstW, contW, Integer.MAX_VALUE);
     }
 
     private int rowHeight(Font font, Entry e, int w) {
@@ -361,7 +361,14 @@ public final class SignBookOverlay extends CompatWidget {
         int listY = colY + COL_H + 1;
         List<Entry> entries = filteredEntries();
         if (selectedIndex >= entries.size()) selectedIndex = Math.max(0, entries.size() - 1);
-        int maxScroll = Math.max(0, entries.size() - MAX_VISIBLE_ROWS);
+        // Rows vary in height, so find the first index from which the rest of the list fits.
+        int room = Math.max(90, screenH - 42) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
+        int maxScroll = Math.max(0, entries.size() - 1);
+        for (int used = 0, i = entries.size() - 1; i >= 0 && entries.size() - i <= MAX_VISIBLE_ROWS; i--) {
+            used += rowHeight(font, entries.get(i), w);
+            if (used > room) break;
+            maxScroll = i;
+        }
         if (scrollOffset > maxScroll) scrollOffset = maxScroll;
         if (scrollOffset < 0) scrollOffset = 0;
 
@@ -371,6 +378,7 @@ public final class SignBookOverlay extends CompatWidget {
             g.text(font, "No sign or book edits yet.", x + 8, listY + 4, 0xFF7A8596, false);
         } else {
             int ry = listY;
+            g.enableScissor(x + 1, listY, x + w - 1, footerY - 1);
             for (int i = scrollOffset; i < entries.size(); i++) {
                 Entry e = entries.get(i);
                 List<String> lines = entryLines(font, e, w);
@@ -413,6 +421,7 @@ public final class SignBookOverlay extends CompatWidget {
                 }
                 ry += rh;
             }
+            g.disableScissor();
         }
 
         // Bottom action bar (CoreProtect style) for selected entry: View | TPO | PH | IP | Copy

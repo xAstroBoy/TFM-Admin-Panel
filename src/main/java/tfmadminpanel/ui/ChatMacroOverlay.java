@@ -40,7 +40,7 @@ public class ChatMacroOverlay extends CompatWidget {
     private static final int MIN_W = 250;
     private static final int MAX_W = 420;
     private static final int HEADER_H = 19;
-    private static final int MIN_H = 130;
+    private static final int MIN_H = 150;
     private static final int MAX_H = 380;
     private static final int COMPACT_SIZE = 26;
     private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
@@ -91,6 +91,9 @@ public class ChatMacroOverlay extends CompatWidget {
     private @Nullable String armedKey;
     private long armedUntil;
     private String statusText = "";
+    // Command the Fill / Send buttons act on: the last one clicked. Static so it survives reopening chat.
+    private static String pickedKey = "tban";
+    private static String timeBeforeEdit = "1h";
     private int statusColor = 0xFF72D879;
     private long statusUntil;
 
@@ -193,6 +196,52 @@ public class ChatMacroOverlay extends CompatWidget {
             }
         }
         return out;
+    }
+
+    private static void setTime(String time) {
+        AdminPresets.duration = time;
+        AdminPresets.coTime = time;
+    }
+
+    private static void restoreBlankTime() {
+        if (AdminPresets.duration == null || AdminPresets.duration.isBlank()) setTime(timeBeforeEdit);
+    }
+
+    /** Player names starting with what's been typed in the target box. */
+    private List<DropdownEntry> visibleTargets() {
+        List<DropdownEntry> all = dropdownTargets();
+        if (playerDropdownOpen) return all;
+        String typed = AdminPresets.targetPlayer == null ? "" : AdminPresets.targetPlayer.trim().toLowerCase(Locale.ROOT);
+        if (focusedField != 1 || typed.isEmpty()) return List.of();
+        return all.stream().filter(e -> e.value().toLowerCase(Locale.ROOT).startsWith(typed)).toList();
+    }
+
+    private boolean dropdownShowing() {
+        return playerDropdownOpen || !visibleTargets().isEmpty();
+    }
+
+    /** Rebuilt on every use so the current -s / rollback toggles are applied. */
+    private QuickAction pickedAction() {
+        if (pickedKey.startsWith("macro:")) {
+            List<Macro> macros = AdminPresets.get().macros;
+            int i = Integer.parseInt(pickedKey.substring(6));
+            if (i < macros.size()) {
+                Macro m = macros.get(i);
+                return new QuickAction(m.name == null ? "Macro" : m.name, m.needsPlayer, m.confirm, pickedKey, m.commands);
+            }
+        } else if (pickedKey.startsWith("allcmd:")) {
+            for (CmdEntry e : TfmCommands.filter("", TfmCommands.CATEGORIES.getFirst(), TfmCommands.RANK_FILTERS.getFirst())) {
+                if (pickedKey.equals("allcmd:" + e.name())) {
+                    return new QuickAction("/" + e.name(), e.usage().contains("{player}"), false, pickedKey, e.usage());
+                }
+            }
+        }
+        List<QuickAction> actions = new ArrayList<>(punishActions());
+        actions.addAll(spyActions());
+        for (QuickAction a : actions) {
+            if (a.key().equals(pickedKey)) return a;
+        }
+        return actions.get(1); // Tempban
     }
 
     private List<QuickAction> punishActions() {
@@ -314,6 +363,7 @@ public class ChatMacroOverlay extends CompatWidget {
         updateActiveDrag(mouseX, mouseY);
         pendingTip = null;
         syncBounds();
+        if (focusedField != 4) restoreBlankTime();
         boolean covered = OverlayStack.isCovered(this, mouseX, mouseY);
         if (covered) {
             mouseX = -99999;
@@ -411,7 +461,36 @@ public class ChatMacroOverlay extends CompatWidget {
                 focusedField == 2, lmx, lmy);
         cy += 19;
 
-        // Row 3: 7 sub-tabs: Macros | Punish | Spy | All | PH | Rules | Intel
+        // Row 3: Time box | Rollback toggle | Fill | Send
+        QuickAction picked = pickedAction();
+        int timeW = 62, rbW = 40;
+        int fillX = ix + timeW + rbW + 6;
+        int fillW = (ix + iw - fillX - 2) / 2;
+        int sendX = fillX + fillW + 2;
+        drawInlineBox(g, font, ix, cy, timeW, 15, AdminPresets.duration, "Time...", focusedField == 4, lmx, lmy);
+        if (hit(lmx, lmy, ix, cy, timeW, 15)) {
+            pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Click and type. Used by Tempban & CoreProtect", "RClick: reset to 1h");
+        }
+        drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, "RB:" + (AdminPresets.rollbackFlag ? "ON" : "OFF"),
+                AdminPresets.rollbackFlag, false, lmx, lmy);
+        if (hit(lmx, lmy, ix + timeW + 3, cy, rbW, 15)) {
+            pendingTip = List.of("Rollback toggle", "Applies to Ban & Tempban");
+        }
+        boolean sendArmed = ("send:" + picked.key()).equals(armedKey) && System.currentTimeMillis() < armedUntil;
+        drawMiniBtn(g, font, fillX, cy, fillW, 15, "Fill: " + picked.label(), false, false, lmx, lmy);
+        if (hit(lmx, lmy, fillX, cy, fillW, 15)) {
+            pendingTip = buildScriptTip(picked.label(), picked.script(), false);
+            pendingTip.set(pendingTip.size() - 1, "Puts it in chat without sending");
+        }
+        drawMiniBtn(g, font, sendX, cy, ix + iw - sendX, 15, sendArmed ? "Confirm?" : "Send",
+                sendArmed, picked.danger(), lmx, lmy);
+        if (hit(lmx, lmy, sendX, cy, ix + iw - sendX, 15)) {
+            pendingTip = buildScriptTip(picked.label(), picked.script(), false);
+            pendingTip.set(pendingTip.size() - 1, "Sends now" + (picked.danger() ? " (click twice)" : ""));
+        }
+        cy += 18;
+
+        // Row 4: 7 sub-tabs: Macros | Punish | Spy | All | PH | Rules | Intel
         String[] tabTips = {
             "Custom multi-command macros",
             "Quick punishments, bans, IP ranges & CoreProtect",
@@ -456,14 +535,15 @@ public class ChatMacroOverlay extends CompatWidget {
         g.text(font, PanelButton.ellipsize(font, msg, w - 20), x + 5, fy + 3, col);
         g.text(font, "◢", x + w - 9, fy + 3, resizing ? PanelButton.ACCENT : 0xFF64748B);
 
-        if (playerDropdownOpen) {
+        boolean showDropdown = dropdownShowing();
+        if (showDropdown) {
             renderPlayerDropdown(g, font, ix, y + HEADER_H + 19, targetW + dropW + 1,
                     Math.min(130, bodyBottom - (y + HEADER_H + 19)), lmx, lmy);
         }
 
         g.pose().popMatrix();
 
-        if (!playerDropdownOpen && pendingTip != null && !pendingTip.isEmpty()) {
+        if (!showDropdown && pendingTip != null && !pendingTip.isEmpty()) {
             drawTooltipLines(g, font, pendingTip, mouseX, mouseY);
         }
     }
@@ -911,7 +991,7 @@ public class ChatMacroOverlay extends CompatWidget {
     }
 
     private void renderPlayerDropdown(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, int mx, int my) {
-        List<DropdownEntry> entries = dropdownTargets();
+        List<DropdownEntry> entries = visibleTargets();
         int rowH = 15;
         int boxH = Math.max(rowH + 4, Math.min(h, entries.size() * rowH + 4));
         int maxScroll = Math.max(0, entries.size() * rowH - (boxH - 4));
@@ -1012,6 +1092,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int btn = event.button();
         boolean rightClick = (btn == 3);
         syncBounds();
+        restoreBlankTime();
         Data data = AdminPresets.get();
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
 
@@ -1093,9 +1174,9 @@ public class ChatMacroOverlay extends CompatWidget {
         int footerH = 14;
         int bodyBottom = y + h - footerH - 3;
 
-        if (playerDropdownOpen) {
+        if (dropdownShowing()) {
             int dy = y + HEADER_H + 19;
-            List<DropdownEntry> entries = dropdownTargets();
+            List<DropdownEntry> entries = visibleTargets();
             int rowH = 15;
             int boxH = Math.max(rowH + 4, Math.min(130, Math.min(bodyBottom - dy, entries.size() * rowH + 4)));
             if (hit(mx, my, ix, dy, targetW + dropW + 1, boxH)) {
@@ -1105,6 +1186,7 @@ public class ChatMacroOverlay extends CompatWidget {
                     setStatus("Target: " + AdminPresets.targetPlayer, 0xFF72D879);
                 }
                 playerDropdownOpen = false;
+                focusField(0);
                 return true;
             }
             playerDropdownOpen = false;
@@ -1117,6 +1199,8 @@ public class ChatMacroOverlay extends CompatWidget {
                 setStatus("Target cleared", PanelButton.TEXT_MUTED);
             } else {
                 focusField(1);
+                playerDropdownOpen = false;
+                playerScroll = 0;
             }
             return true;
         }
@@ -1135,7 +1219,7 @@ public class ChatMacroOverlay extends CompatWidget {
             focusField(0);
             List<String> durs = AdminPresets.get().durations;
             int next = (durs.indexOf(AdminPresets.duration) + 1) % durs.size();
-            AdminPresets.duration = durs.get(next);
+            setTime(durs.get(next));
             return true;
         }
         cy += 18;
@@ -1152,6 +1236,32 @@ public class ChatMacroOverlay extends CompatWidget {
             focusField(0);
         }
         cy += 19;
+
+        int timeW = 62, rbW = 40;
+        int fillX = ix + timeW + rbW + 6;
+        int fillW = (ix + iw - fillX - 2) / 2;
+        int sendX = fillX + fillW + 2;
+        if (hit(mx, my, ix, cy, timeW, 15)) {
+            if (rightClick) {
+                setTime("1h");
+            } else {
+                timeBeforeEdit = AdminPresets.duration;
+                setTime("");
+                focusField(4);
+            }
+            return true;
+        }
+        if (hit(mx, my, ix + timeW + 3, cy, rbW, 15)) {
+            AdminPresets.rollbackFlag = !AdminPresets.rollbackFlag;
+            return true;
+        }
+        boolean fill = hit(mx, my, fillX, cy, fillW, 15);
+        if (fill || hit(mx, my, sendX, cy, ix + iw - sendX, 15)) {
+            QuickAction a = pickedAction();
+            trigger(a.script(), a.needsPlayer(), a.danger(), "send:" + a.key(), fill, true, fill ? null : a.afterRun());
+            return true;
+        }
+        cy += 18;
 
         int tabW = (iw - (SUB_TABS.length - 1) * 2) / SUB_TABS.length;
         for (int i = 0; i < SUB_TABS.length; i++) {
@@ -1192,6 +1302,7 @@ public class ChatMacroOverlay extends CompatWidget {
             if (by + 18 < y || by > y + h) continue;
             if (hit(mx, my, bx, by, colW, 18)) {
                 Macro m = macros.get(i);
+                pickedKey = "macro:" + i;
                 trigger(m.commands, m.needsPlayer, m.confirm, "macro:" + i, rightClick, null);
                 return true;
             }
@@ -1204,7 +1315,7 @@ public class ChatMacroOverlay extends CompatWidget {
         if (hit(mx, my, x, y, qw, 14)) { AdminPresets.silentFlag = !AdminPresets.silentFlag; return true; }
         if (hit(mx, my, x + qw + 2, y, qw, 14)) { AdminPresets.rollbackFlag = !AdminPresets.rollbackFlag; return true; }
         if (hit(mx, my, x + (qw + 2) * 2, y, qw, 14)) {
-            AdminPresets.coTime = CO_TIMES.get((CO_TIMES.indexOf(AdminPresets.coTime) + 1) % CO_TIMES.size());
+            setTime(CO_TIMES.get((CO_TIMES.indexOf(AdminPresets.coTime) + 1) % CO_TIMES.size()));
             return true;
         }
         if (hit(mx, my, x + (qw + 2) * 3, y, w - (qw + 2) * 3, 14)) {
@@ -1282,6 +1393,7 @@ public class ChatMacroOverlay extends CompatWidget {
         if (idx >= 0 && idx < cmds.size()) {
             CmdEntry e = cmds.get(idx);
             boolean needsP = e.usage().contains("{player}");
+            pickedKey = "allcmd:" + e.name();
             trigger(e.usage(), needsP, false, "allcmd:" + e.name(), rightClick, null);
         }
         return true;
@@ -1296,6 +1408,7 @@ public class ChatMacroOverlay extends CompatWidget {
             if (by + 18 < y || by > y + h) continue;
             if (hit(mx, my, bx, by, colW, 18)) {
                 QuickAction a = actions.get(i);
+                pickedKey = a.key();
                 trigger(a.script(), a.needsPlayer(), a.danger(), a.key(), rightClick, a.afterRun());
                 return true;
             }
@@ -1549,7 +1662,7 @@ public class ChatMacroOverlay extends CompatWidget {
         if (!isMouseOver(mx, my) || AdminPresets.get().overlayCollapsed) {
             return false;
         }
-        if (playerDropdownOpen) {
+        if (dropdownShowing()) {
             playerScroll = Math.max(0, playerScroll - (int) (dy * 24));
         } else {
             listScroll = Math.max(0, listScroll - (int) (dy * 24));
@@ -1573,6 +1686,7 @@ public class ChatMacroOverlay extends CompatWidget {
         if (focusedField == 0) return false;
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
+            restoreBlankTime();
             focusField(0);
             return true;
         }
@@ -1617,13 +1731,22 @@ public class ChatMacroOverlay extends CompatWidget {
             case 1 -> AdminPresets.targetPlayer;
             case 2 -> AdminPresets.reason;
             case 3 -> overlaySearch;
+            case 4 -> AdminPresets.duration;
             default -> "";
         };
         return s == null ? "" : s;
     }
 
     private void setFocusedValue(String v) {
-        if (focusedField == 1) AdminPresets.targetPlayer = v;
+        if (focusedField == 1) {
+            AdminPresets.targetPlayer = v;
+            playerDropdownOpen = false;
+            playerScroll = 0;
+        }
+        else if (focusedField == 4) {
+            String clean = v.replaceAll("[^A-Za-z0-9]", "");
+            setTime(clean.substring(0, Math.min(12, clean.length())));
+        }
         else if (focusedField == 2) AdminPresets.reason = v;
         else if (focusedField == 3) {
             overlaySearch = v;
