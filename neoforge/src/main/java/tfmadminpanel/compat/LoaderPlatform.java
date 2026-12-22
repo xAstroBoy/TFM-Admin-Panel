@@ -1,6 +1,8 @@
 package tfmadminpanel.compat;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -27,6 +29,7 @@ import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -182,6 +185,39 @@ public final class LoaderPlatform {
                                     ctx.getSource().sendSuccess(toggleDetector, false);
                                     return 1;
                                 }))
+                )
+        );
+    }
+
+    public static void registerBuildDetectCommand(
+            Supplier<Component> toggle,
+            Supplier<Component> scan,
+            Supplier<Component> clear,
+            Function<String, Component> dismiss) {
+        NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent e) ->
+                e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal("builddetect")
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("toggle")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(toggle, false);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("scan")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(scan, false);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("clear")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(clear, false);
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("dismiss")
+                                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("key", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            String key = StringArgumentType.getString(ctx, "key");
+                                            ctx.getSource().sendSuccess(() -> dismiss.apply(key), false);
+                                            return 1;
+                                        })))
                 )
         );
     }

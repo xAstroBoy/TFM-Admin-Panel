@@ -51,6 +51,7 @@ public final class TfmAdminPanel {
         IntelStore.register();
         ServerFeed.register();
         BotDetector.register();
+        InappBuildDetector.register();
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, category));
         vanishKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.vanish", InputConstants.UNKNOWN.getValue(), category));
 

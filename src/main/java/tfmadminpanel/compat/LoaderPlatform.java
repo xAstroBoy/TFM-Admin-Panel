@@ -1,6 +1,8 @@
 package tfmadminpanel.compat;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -21,6 +23,7 @@ import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -114,6 +117,38 @@ public final class LoaderPlatform {
                                     ctx.getSource().sendFeedback(toggleDetector.get());
                                     return 1;
                                 }))
+                )
+        );
+    }
+
+    public static void registerBuildDetectCommand(
+            Supplier<Component> toggle,
+            Supplier<Component> scan,
+            Supplier<Component> clear,
+            Function<String, Component> dismiss) {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("builddetect")
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toggle")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(toggle.get());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("scan")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(scan.get());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("clear")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(clear.get());
+                                    return 1;
+                                }))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("dismiss")
+                                .then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("key", StringArgumentType.greedyString())
+                                        .executes(ctx -> {
+                                            ctx.getSource().sendFeedback(dismiss.apply(StringArgumentType.getString(ctx, "key")));
+                                            return 1;
+                                        })))
                 )
         );
     }

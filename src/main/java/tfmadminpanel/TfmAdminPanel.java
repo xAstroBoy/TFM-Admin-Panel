@@ -48,6 +48,7 @@ public final class TfmAdminPanel implements ClientModInitializer {
         IntelStore.register();
         ServerFeed.register();
         BotDetector.register();
+        InappBuildDetector.register();
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));
         vanishKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.vanish", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
