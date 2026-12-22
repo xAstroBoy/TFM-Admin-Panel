@@ -46,7 +46,6 @@ public final class SignBookOverlay extends CompatWidget {
     private static final ItemStack SIGN_ICON = new ItemStack(Items.OAK_SIGN);
     private static final ItemStack BOOK_ICON = new ItemStack(Items.WRITABLE_BOOK);
 
-    private static boolean expanded = false;
     private static int filterMode = 0; // 0=All, 1=Signs, 2=Books, 3=Flagged
     private static int scrollOffset = 0;
     private static int selectedIndex = 0;
@@ -88,8 +87,19 @@ public final class SignBookOverlay extends CompatWidget {
         return dragging || resizing;
     }
 
+    /** Saved in the config so the panel stays open (or closed) after a rejoin or restart. */
+    private static boolean isExpanded() {
+        return AdminPresets.get().signBookExpanded;
+    }
+
+    private static void setExpanded(boolean open) {
+        if (AdminPresets.get().signBookExpanded == open) return;
+        AdminPresets.get().signBookExpanded = open;
+        AdminPresets.save();
+    }
+
     private static float uiScale() {
-        if (!expanded) return 1.0F;
+        if (!isExpanded()) return 1.0F;
         float s = AdminPresets.get().signBookScale;
         return (s < 0.5F || s > 1.25F) ? 0.85F : s;
     }
@@ -189,8 +199,8 @@ public final class SignBookOverlay extends CompatWidget {
 
     private void syncBounds() {
         Data d = AdminPresets.get();
-        int lw = expanded ? Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = expanded ? Math.min(desiredExpandedHeight(), Math.max(90, screenH - 42)) : COMPACT_SIZE;
+        int lw = isExpanded() ? Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
+        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(90, screenH - 42)) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -244,7 +254,7 @@ public final class SignBookOverlay extends CompatWidget {
         int w = getWidth();
         int h = getHeight();
 
-        if (!expanded) {
+        if (!isExpanded()) {
             int unread = SignBookSpyStore.unreadCount();
             int flagged = SignBookSpyStore.unreadFlaggedCount();
             boolean hov = effMouseX >= x && effMouseX < x + COMPACT_SIZE && effMouseY >= y && effMouseY < y + COMPACT_SIZE;
@@ -501,7 +511,7 @@ public final class SignBookOverlay extends CompatWidget {
         boolean isRight = (btn == 3);
         OverlayStack.restoreChatFocus(Minecraft.getInstance().gui.screen());
 
-        if (!expanded) {
+        if (!isExpanded()) {
             if (isLeft || isRight) {
                 dragging = true;
                 dragMoved = false;
@@ -538,7 +548,7 @@ public final class SignBookOverlay extends CompatWidget {
                 return true;
             }
             if (isLeft && hit(mx, my, collapseX, y + 3, 13, 13)) {
-                expanded = false;
+                setExpanded(false);
                 dragging = false;
                 resizing = false;
                 dragMoved = false;
@@ -701,8 +711,8 @@ public final class SignBookOverlay extends CompatWidget {
             d.signBookX = getX();
             d.signBookY = getY();
             AdminPresets.save();
-        } else if (!expanded) {
-            expanded = true;
+        } else if (!isExpanded()) {
+            setExpanded(true);
             SignBookSpyStore.markRead();
             syncBounds();
         }
@@ -711,7 +721,7 @@ public final class SignBookOverlay extends CompatWidget {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-        if (!expanded || !isMouseOver(mx, my)) return false;
+        if (!isExpanded() || !isMouseOver(mx, my)) return false;
         scrollOffset += (dy < 0 ? 1 : -1);
         if (scrollOffset < 0) scrollOffset = 0;
         return true;

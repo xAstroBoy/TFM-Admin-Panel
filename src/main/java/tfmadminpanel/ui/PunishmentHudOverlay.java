@@ -45,7 +45,6 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     private static final ItemStack BOOK_ICON = new ItemStack(Items.ENCHANTED_BOOK);
 
-    private static boolean expanded = false;
     private static int filterMode = 0; // 0=All, 1=Bans, 2=Temp, 3=Other, 4=Revoked
     private static int scrollOffset = 0;
     private static int selectedIndex = 0;
@@ -59,7 +58,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private int resizeStartX, resizeStartW;
 
     public static void requestExpand() {
-        expanded = true;
+        setExpanded(true);
         filterMode = 0;
         scrollOffset = 0;
         selectedIndex = 0;
@@ -77,8 +76,19 @@ public final class PunishmentHudOverlay extends CompatWidget {
         syncBounds();
     }
 
+    /** Saved in the config so the panel stays open (or closed) after a rejoin or restart. */
+    private static boolean isExpanded() {
+        return AdminPresets.get().phHudExpanded;
+    }
+
+    private static void setExpanded(boolean open) {
+        if (AdminPresets.get().phHudExpanded == open) return;
+        AdminPresets.get().phHudExpanded = open;
+        AdminPresets.save();
+    }
+
     private static float uiScale() {
-        if (!expanded) return 1.0F;
+        if (!isExpanded()) return 1.0F;
         float s = AdminPresets.get().phHudScale;
         return (s < 0.5F || s > 1.25F) ? 0.85F : s;
     }
@@ -115,8 +125,8 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     private void syncBounds() {
         Data d = AdminPresets.get();
-        int lw = expanded ? Math.clamp(d.phHudW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = expanded ? Math.min(desiredExpandedHeight(), Math.max(96, screenH - 42)) : COMPACT_SIZE;
+        int lw = isExpanded() ? Math.clamp(d.phHudW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
+        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(96, screenH - 42)) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -172,7 +182,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
         String pts = PunishmentHistoryStore.pointsText();
         boolean highPts = PunishmentHistoryStore.pointsExceeded();
 
-        if (!expanded) {
+        if (!isExpanded()) {
             int count = snap.entries().size();
             boolean hov = effMouseX >= x && effMouseX < x + COMPACT_SIZE && effMouseY >= y && effMouseY < y + COMPACT_SIZE;
             int bg = highPts ? 0xEB2D1418 : (hov ? 0xEB22262E : 0xDE16191F);
@@ -399,7 +409,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
         boolean isRight = (btn == 3);
         OverlayStack.restoreChatFocus(Minecraft.getInstance().gui.screen());
 
-        if (!expanded) {
+        if (!isExpanded()) {
             if (isLeft || isRight) {
                 dragging = true;
                 dragMoved = false;
@@ -430,7 +440,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
         int bookX = scaleX - 49;
         if (my >= y && my < y + HEADER_H) {
             if (isLeft && hit(mx, my, collapseX, y + 3, 13, 13)) {
-                expanded = false;
+                setExpanded(false);
                 dragging = false;
                 resizing = false;
                 dragMoved = false;
@@ -610,8 +620,8 @@ public final class PunishmentHudOverlay extends CompatWidget {
             d.phHudX = getX();
             d.phHudY = getY();
             AdminPresets.save();
-        } else if (!expanded) {
-            expanded = true;
+        } else if (!isExpanded()) {
+            setExpanded(true);
             syncBounds();
         }
         return true;
@@ -619,7 +629,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-        if (!expanded || !isMouseOver(mx, my)) return false;
+        if (!isExpanded() || !isMouseOver(mx, my)) return false;
         scrollOffset += (dy < 0 ? 1 : -1);
         if (scrollOffset < 0) scrollOffset = 0;
         return true;
