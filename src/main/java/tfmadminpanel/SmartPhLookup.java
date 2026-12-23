@@ -98,7 +98,8 @@ public final class SmartPhLookup {
 
     public static void run(String target, Mode mode) {
         if (target == null || target.isBlank()) return;
-        String clean = target.trim();
+        String clean = IntelStore.cleanTarget(target);
+        if (clean == null || clean.isBlank()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return;
 

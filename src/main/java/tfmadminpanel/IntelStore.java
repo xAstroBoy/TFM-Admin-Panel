@@ -277,8 +277,24 @@ public final class IntelStore {
             }
             sb.append(c);
         }
-        String cleaned = sb.toString().replaceAll(" {2,}", " ").trim();
+        String cleaned = sb.toString().replaceAll("\\[\\s*[A-Za-z0-9_]{1,16}\\s+head\\s*\\]", "");
+        cleaned = cleaned.replaceAll(" {2,}", " ").trim();
         return cleaned.replaceAll("\\s*\\(x\\d+\\)$", "");
+    }
+
+    /** Strips ChatHeads '[Name head]' fallback text, colors, and trailing junk from a username/IP target. */
+    public static String cleanTarget(String raw) {
+        if (raw == null) return null;
+        String s = stripNoise(raw).trim();
+        if (s.isEmpty()) return null;
+        if (isValidIpOrWildcard(s)) return s;
+        // Take first whitespace-separated token if it looks like a username or IP
+        int sp = s.indexOf(' ');
+        if (sp > 0) {
+            String first = s.substring(0, sp).trim();
+            if (!first.isEmpty()) s = first;
+        }
+        return s.isEmpty() ? null : s;
     }
 
     public static String extractIpFromLine(String rawLine) {

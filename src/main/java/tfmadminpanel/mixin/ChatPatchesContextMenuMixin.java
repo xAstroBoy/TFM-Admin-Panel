@@ -538,26 +538,27 @@ public abstract class ChatPatchesContextMenuMixin {
     private String tfm$resolveTarget(String rawLine, String ip, String uuid) {
         CreativeKillCheck.KillInfo kill = CreativeKillCheck.extractKill(rawLine);
         if (kill != null) {
-            return kill.killer();
+            return IntelStore.cleanTarget(kill.killer());
         }
         if (selectedLine != null && selectedLine.content() != null) {
             String fromComp = IntelStore.extractPlayerFromComponent(selectedLine.content());
-            if (fromComp != null && !fromComp.isBlank()) return fromComp;
+            if (fromComp != null && !fromComp.isBlank()) return IntelStore.cleanTarget(fromComp);
         }
         if (messageSender != null && messageSender.name() != null && !messageSender.name().isBlank()) {
-            return messageSender.name();
+            String cleanSender = IntelStore.cleanTarget(messageSender.name());
+            if (cleanSender != null && !cleanSender.isBlank()) return cleanSender;
         }
         String extracted = IntelStore.extractPlayerFromLine(rawLine);
-        if (extracted != null && !extracted.isBlank()) return extracted;
+        if (extracted != null && !extracted.isBlank()) return IntelStore.cleanTarget(extracted);
         if (ip != null && !ip.isBlank()) {
             String owner = IntelStore.playerForIp(ip);
-            if (!owner.isBlank()) return owner;
+            if (!owner.isBlank()) return IntelStore.cleanTarget(owner);
         }
         if (uuid != null && !uuid.isBlank()) {
             String owner = IntelStore.playerForUuid(uuid);
-            if (!owner.isBlank()) return owner;
+            if (!owner.isBlank()) return IntelStore.cleanTarget(owner);
         }
-        return ip;
+        return IntelStore.cleanTarget(ip);
     }
 
     @Unique
