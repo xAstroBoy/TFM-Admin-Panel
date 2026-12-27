@@ -36,6 +36,8 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
   - Player names also match on the middle of a name or a nickname.
+- **Hidden killers in death messages:**
+  - Weapons with another damage type (such as starve swords) show as `death.attack.starve.item` or "starved to death". These now name the killer and the weapon: "X starved to death, killed by Y using [ISOH]". Hover the weapon to see it.
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**

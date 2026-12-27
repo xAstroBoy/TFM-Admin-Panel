@@ -30,6 +30,10 @@ public final class CreativeKillCheck {
     private static final Pattern KILL_INDIRECT = Pattern.compile(
             "^([A-Za-z0-9_]{3,16})\\s+.+?\\s+(?:whilst fighting|whilst trying to escape|to escape|trying to escape|trying to hurt)\\s+([A-Za-z0-9_]{3,16})(?:\\s+using\\b|$)");
 
+    /** The killer added by {@link DeathMessages}, who may have a prefix. */
+    private static final Pattern KILL_ADDED = Pattern.compile(
+            "^([A-Za-z0-9_]{3,16})\\s.*, killed by (?:\\[[^\\]]*\\]\\s*)*([A-Za-z0-9_]{3,16})(?:\\s+using\\b|$)");
+
     // "====== WhoIs: kuro_vn_reborn ======"
     private static final Pattern WHOIS_HEADER = Pattern.compile("=+\\s*WhoIs:\\s*([A-Za-z0-9_]{3,16})\\s*=+", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHOIS_GM = Pattern.compile("^\\s*-\\s*Gamemode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
@@ -63,8 +67,9 @@ public final class CreativeKillCheck {
         // 1) Append clickable [Check CK] button to PvP kill messages
         LoaderPlatform.onModifyGameMessage((message, overlay) -> {
             if (overlay || message == null) return message;
-            String clean = IntelStore.stripNoise(message.getString()).trim();
-            KillInfo kill = extractKill(clean);
+            KillInfo kill = DeathMessages.kill(message);
+            message = DeathMessages.complete(message);
+            if (kill == null) kill = extractKill(IntelStore.stripNoise(message.getString()).trim());
             if (kill == null) return message;
 
             RECENT_KILLERS.put(kill.killer().toLowerCase(Locale.ROOT), System.currentTimeMillis());
@@ -108,7 +113,10 @@ public final class CreativeKillCheck {
         Matcher m = KILL_DIRECT.matcher(line);
         if (!m.find()) {
             m = KILL_INDIRECT.matcher(line);
-            if (!m.find()) return null;
+            if (!m.find()) {
+                m = KILL_ADDED.matcher(line);
+                if (!m.find()) return null;
+            }
         }
         String victim = m.group(1);
         String killer = m.group(2);
