@@ -8,6 +8,7 @@
     "BookViewScreenMixin",
     "ChatPatchesContextMenuMixin",
     "ChatScreenAccessor",
+    "ClientPacketListenerCrashMixin",
     "ClientPacketListenerKnockbackMixin",
     "ClientPacketListenerSoundMixin",
     "FastNameSuggestionsMixin",
@@ -17,6 +18,7 @@
     "SkyRendererNullGuardMixin",
     "CommandColorMixin",
     "SuggestionsOnTabMixin",
+    "TranslatableContentsMixin",
     "BotAvatarRendererMixin",
     "BotPlayerListEntryMixin"
   ],

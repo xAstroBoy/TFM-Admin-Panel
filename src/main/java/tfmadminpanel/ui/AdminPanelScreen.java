@@ -12,6 +12,7 @@ import tfmadminpanel.AdminPresets;
 import tfmadminpanel.AdminPresets.Macro;
 import tfmadminpanel.AdminPresets.PolicyReason;
 import tfmadminpanel.ChatPrefill;
+import tfmadminpanel.CrashGuard;
 import tfmadminpanel.ExpelGuard;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.PunishmentHistoryStore;
@@ -942,10 +943,16 @@ public class AdminPanelScreen extends CompatScreen {
 
     private void buildExtrasTab(int x, int y, int w, int h) {
         String guard = ExpelGuard.mode();
-        addRenderableWidget(PanelButton.of(x + w - 100, y, 100, 18, Component.literal("Item Binds..."), () -> minecraft.gui.setScreen(new ItemBindScreen(this))))
-                .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose what the item you're holding does when you hit, use, place or break with it")));
-        PanelButton guardButton = addRenderableWidget(PanelButton.of(x, y, w - 104, 18, Component.literal(switch (guard) {
-            case "expel" -> "Knockback Guard: EXPEL (/expel + clownfish)";
+        int half = (w - 4) / 2;
+        boolean crashGuard = CrashGuard.enabled();
+        addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Crash + Rotate Guard: " + (crashGuard ? "ON" : "OFF")), () -> {
+            CrashGuard.toggle();
+            rebuildWidgets();
+        }).selected(crashGuard)).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "/crash can't freeze or crash your game, on any server.\n"
+                        + "/rotate can't turn your view on tfreedom.org, also not your own. Teleports still work.")));
+        PanelButton guardButton = addRenderableWidget(PanelButton.of(x, y, half, 18, Component.literal(switch (guard) {
+            case "expel" -> "Knockback Guard: EXPEL";
             case "all" -> "Knockback Guard: ALL";
             default -> "Knockback Guard: OFF";
         }), () -> {
@@ -960,11 +967,14 @@ public class AdminPanelScreen extends CompatScreen {
 
         // Show or hide each chat panel.
         AdminPresets.Data data = AdminPresets.get();
-        int third = (w - 8) / 3;
+        // Item Binds, not a panel, at the end of the row.
+        int third = (w - 92) / 3;
         panelToggle(x, y, third, "TFM Macros", data.overlayEnabled, () -> data.overlayEnabled = !data.overlayEnabled);
         panelToggle(x + third + 4, y, third, "PH", data.phHudEnabled, () -> data.phHudEnabled = !data.phHudEnabled);
         panelToggle(x + (third + 4) * 2, y, third, "Sign Spy", data.signBookOverlayEnabled,
                 () -> data.signBookOverlayEnabled = !data.signBookOverlayEnabled);
+        addRenderableWidget(PanelButton.of(x + w - 80, y, 80, 18, Component.literal("Item Binds"), () -> minecraft.gui.setScreen(new ItemBindScreen(this))))
+                .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose what the item you're holding does when you hit, use, place or break with it")));
         y += 24;
 
         List<ActionBtn> actions = List.of(

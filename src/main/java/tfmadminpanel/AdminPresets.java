@@ -82,6 +82,8 @@ public final class AdminPresets {
         public boolean whackPrefill = true;
         /** One of {@link ExpelGuard#MODES}. */
         public String knockbackGuard = "off";
+        /** Blocks /crash and /rotate, see {@link CrashGuard}. */
+        public boolean crashGuard = false;
         /** Hashes of binds on items that were allowed before binds moved to this computer, see {@link ItemBinds#mayRun}. */
         public List<String> trustedBinds = new ArrayList<>();
 

@@ -24,6 +24,9 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - **Grooming detection** follows whole sign conversations instead of single words: who asks whom for their age, home, socials, photos or secrecy, and whether the other player said they're a minor. Flags are `GROOM?`, `GROOM!`, `MINOR+GROOM` (a minor just gave their age to a suspect), `PROBING`, `PII-LEAK`, `INTIMATE`, `SECRECY`, `CONTACT` and `E-DATE`. Hover a flagged row to see what led to it. A flag is a reason to look, not proof.
 - **Knockback Guard (`Extras` tab, off by default):**
   - `EXPEL` stops `/expel` and the clownfish from pushing you, ending your flight or blasting their sounds. `ALL` stops every push, including jumppads, `/orbit` and the grappling hook. Only works on tfreedom.org.
+- **Crash + Rotate Guard (`Extras` tab, off by default):**
+  - `/crash` can't freeze or crash your game: huge particle packets, endlessly repeating text, floods of empty maps and fake worlds are dropped. The fake worlds method also makes the server teleport you and kick you after two minutes, which only rejoining ends.
+  - `/rotate` can't turn your view on tfreedom.org.
 - **Item Binds (`Extras` tab, or a key set in Controls):**
   - Makes the held item run actions when you hit or use it on a player, mob or block, place or break a block, or click in the air. Actions run top to bottom: `/command`, `chat: text`, `wait 1s`, `@copy text`, `@smartph`, `@smartalts`, `@iplookup` and `@ck`.
   - Variables such as `{player}`, `{uuid}`, `{block}`, `{bx}`, `{nearest}` and `{clip}` are one click to insert. The `Text` view shows all binds as text to edit or share.
@@ -40,7 +43,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **Hidden killers in death messages:**
   - Weapons with another damage type (such as starve swords) show as `death.attack.starve.item` or "starved to death". These now name the killer and the weapon: "X starved to death, killed by Y using [ISOH]". Hover the weapon to see it.
 - **Clear all reports:**
-  - `Clear All Reports` (`Extras` tab), `/clearreports`, or `[Handle all]` next to `/report list` reads every page and marks each report as handled. Reports made against other players meanwhile stay open. `/clearreports` again stops it. The reports are kept in the game's log.
+  - `Clear All Reports` (`Extras` tab), `/clearreports`, or `[Handle all]` next to `/report list` reads every page and marks each report as handled. Reports made against other players meanwhile stay open. `/clearreports` again stops it. A bar at the top shows how many are cleared and left; the server's messages about it go to the game's log instead of chat. While the server can't load them (its Discord bot is down), it tries again for a minute.
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**
