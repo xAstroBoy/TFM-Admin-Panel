@@ -36,6 +36,11 @@ public final class ChatPrefill {
         show(mc, (command.startsWith("/") ? command : "/" + command) + " ");
     }
 
+    /** Starts a chat message, such as with a prefix. */
+    static void prefillText(Minecraft mc, String text) {
+        show(mc, text + " ");
+    }
+
     private static String show(Minecraft mc, String line) {
         Screen current = mc.gui.screen();
         if (current instanceof ChatScreen chat) {

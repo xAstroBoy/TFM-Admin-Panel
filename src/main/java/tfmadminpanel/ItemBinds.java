@@ -128,7 +128,7 @@ public final class ItemBinds {
     public static final class Bind {
         public Trigger trigger = Trigger.HIT_PLAYER;
         public final List<String> actions = new ArrayList<>();
-        /** Puts the first command in chat to finish by hand, instead of running it. */
+        /** Puts the first command or message in chat to finish by hand, instead of running anything. */
         public boolean fill;
         /** "any", "yes" or "no". */
         public String sneak = "any";
@@ -450,8 +450,9 @@ public final class ItemBinds {
         boolean flip = bind.trigger.player && bind.sneak.equals("any") && player.isShiftKeyDown();
         if (bind.fill != flip) {
             for (String action : resolved) {
-                if (action.startsWith("@") || isWait(action) || isChat(action)) continue;
-                ChatPrefill.prefillLiteral(mc, action);
+                if (action.startsWith("@") || isWait(action)) continue;
+                if (isChat(action)) ChatPrefill.prefillText(mc, action.substring(5).trim());
+                else ChatPrefill.prefillLiteral(mc, action);
                 return;
             }
         }

@@ -44,6 +44,9 @@ public class ItemBindScreen extends CompatScreen {
 
     private static final List<Template> TEMPLATES = List.of(
             new Template("Ban hammer", Bind.of(Trigger.HIT_PLAYER, "/gtfo {player} {reason}")),
+            new Template("Ban, type the reason", prefill(Trigger.HIT_PLAYER, "/gtfo {player}")),
+            new Template("Message a player", prefill(Trigger.USE_PLAYER, "/msg {player}")),
+            new Template("Start chat with a prefix", prefill(Trigger.USE_AIR, "chat: [Staff]")),
             new Template("Smite stick", Bind.of(Trigger.HIT_PLAYER, "/smite {player}")),
             new Template("Teleport to player", Bind.of(Trigger.USE_PLAYER, "/tpo {player}")),
             new Template("Open inventory", Bind.of(Trigger.USE_PLAYER, "/openinv {player}")),
@@ -55,6 +58,12 @@ public class ItemBindScreen extends CompatScreen {
             new Template("Put block back", Bind.of(Trigger.BREAK_BLOCK, "/setblock {bx} {by} {bz} {block}")),
             new Template("Heal on click", Bind.of(Trigger.USE_AIR, "/heal")),
             new Template("Countdown in chat", Bind.of(Trigger.USE_AIR, "chat: 3", "wait 1s", "chat: 2", "wait 1s", "chat: 1", "wait 1s", "chat: Go!")));
+
+    private static Bind prefill(Trigger trigger, String action) {
+        Bind bind = Bind.of(trigger, action);
+        bind.fill = true;
+        return bind;
+    }
 
     private final @Nullable Screen parent;
     private ItemStack item = ItemStack.EMPTY;
@@ -74,6 +83,8 @@ public class ItemBindScreen extends CompatScreen {
 
     private final List<EditBox> actionBoxes = new ArrayList<>();
     private int lastAction;
+    /** Puts the cursor in the first action once the widgets are there. */
+    private boolean focusAction;
     /** First action shown, when they don't all fit. */
     private int actionOffset;
     private String actionsLabel = "";
@@ -86,6 +97,27 @@ public class ItemBindScreen extends CompatScreen {
     public ItemBindScreen(@Nullable Screen parent) {
         super(Component.translatable("gui.tfmadminpanel.binds"));
         this.parent = parent;
+    }
+
+    /** For an item that isn't in the hand. Infinity Item Editor opens the item being edited with this. */
+    public ItemBindScreen(@Nullable Screen parent, ItemStack stack) {
+        this(parent);
+        load(stack);
+    }
+
+    private void load(ItemStack stack) {
+        loaded = true;
+        item = stack.copy();
+        name = item.isEmpty() ? null : ItemBinds.nameOf(item);
+        ItemBinds.Found found = ItemBinds.find(item);
+        byName = name != null && found.source() != ItemBinds.Source.TYPE;
+        blocked = !ItemBinds.mayRun(found);
+        load(found.binds());
+        // Ready to type a command. Left empty, it isn't saved.
+        if (binds.isEmpty()) {
+            binds.add(Bind.of(Trigger.HIT_PLAYER, ""));
+            focusAction = true;
+        }
     }
 
     @Override
@@ -128,15 +160,7 @@ public class ItemBindScreen extends CompatScreen {
 
     @Override
     protected void init() {
-        if (!loaded && minecraft.player != null) {
-            loaded = true;
-            item = minecraft.player.getMainHandItem().copy();
-            name = item.isEmpty() ? null : ItemBinds.nameOf(item);
-            ItemBinds.Found found = ItemBinds.find(item);
-            byName = name != null && found.source() != ItemBinds.Source.TYPE;
-            blocked = !ItemBinds.mayRun(found);
-            load(found.binds());
-        }
+        if (!loaded && minecraft.player != null) load(minecraft.player.getMainHandItem());
         actionBoxes.clear();
         addRenderableWidget(PanelButton.of(width - 52, height - 22, 46, 18, Component.literal("Close"), this::onClose));
         if (item.isEmpty()) return;
@@ -168,6 +192,11 @@ public class ItemBindScreen extends CompatScreen {
 
         if (raw) buildRaw();
         else buildBinds();
+        if (focusAction && !actionBoxes.isEmpty()) {
+            setInitialFocus(actionBoxes.getFirst());
+            setFocused(actionBoxes.getFirst());
+        }
+        focusAction = false;
     }
 
     /** The button that picks which items the binds are for. */
@@ -267,6 +296,7 @@ public class ItemBindScreen extends CompatScreen {
         lastAction = 0;
         actionOffset = 0;
         changed = true;
+        focusAction = true;
         pane = Pane.BINDS;
         rebuildWidgets();
     }
@@ -283,7 +313,7 @@ public class ItemBindScreen extends CompatScreen {
         int ow = (w - (perLine - 1) * 2) / perLine;
         int x3 = perLine == 4 ? x + 2 * (ow + 2) : x, x4 = x3 + ow + 2;
         int y2 = perLine == 4 ? y : y + 18;
-        option(x, y, ow, bind.fill ? "Fill chat" : "Run", "Run the actions, or only put the first command in chat for you to finish."
+        option(x, y, ow, bind.fill ? "Prefill chat" : "Run", "Run: does all actions at once.\nPrefill chat: only types the first command or \"chat:\" text into chat, for you to finish and send."
                 + (bind.trigger.player ? " Holding Shift does the opposite, unless Shift is set." : ""), () -> bind.fill = !bind.fill);
         option(x + ow + 2, y, ow, switch (bind.sneak) {
             case "yes" -> "Shift: held";

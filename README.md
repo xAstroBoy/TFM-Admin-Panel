@@ -26,6 +26,8 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **Item Binds (`Extras` tab, or a key set in Controls):**
   - Makes the held item run actions when you hit or use it on a player, mob or block, place or break a block, or click in the air. Actions run top to bottom: `/command`, `chat: text`, `wait 1s`, `@copy text`, `@smartph`, `@smartalts`, `@iplookup` and `@ck`.
   - Variables such as `{player}`, `{uuid}`, `{block}`, `{bx}`, `{nearest}` and `{clip}` are one click to insert. The `Text` view shows all binds as text to edit or share.
+  - Each bind either runs, or with `Prefill chat` only types its command or `chat:` text into chat for you to finish.
+  - Infinity Item Editor opens the same editor for the item you're working on, with `Bind Command`.
   - Binds are saved on your computer (`config/tfmadminpanel/item_binds.json`), not on the item. The server and other players can't see them, saving works in survival, and dropping the item doesn't lose them.
   - They're found by the item's type and name. The `For` button picks between items with this name and every item of the type.
   - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you. Saving one in the editor moves its binds to your computer. Items with the newer `tfm_binds` tag don't run anything until you save them.
