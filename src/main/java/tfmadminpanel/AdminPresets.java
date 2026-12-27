@@ -233,7 +233,7 @@ public final class AdminPresets {
                     if (data.macros == null) data.macros = new ArrayList<>();
                     if (data.reasons == null) data.reasons = defaultReasons();
                     // Drop the old built-in "Cat II: ..." wording, replaced by the policy rules.
-                    data.reasons.removeIf(r -> r == null || r.matches("Cat I{1,3}: .*"));
+                    data.reasons.removeIf(saved -> saved == null || saved.matches("Cat I{1,3}: .*"));
                     if (data.durations == null || data.durations.isEmpty()) data.durations = defaultDurations();
                     if (data.overlayPrefillMode == null) data.overlayPrefillMode = true;
                     if (data.trustedBinds == null) data.trustedBinds = new ArrayList<>();
