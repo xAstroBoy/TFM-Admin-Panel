@@ -300,7 +300,21 @@ public final class NameSuggester {
         return new Suggestions(local.getRange(), new ArrayList<>(all.values()));
     }
 
-    /** Shows a late answer, if the player is still at the same spot. */
+    /** What was typed when Tab found nothing to show yet. The list opens once there is something. */
+    private static @Nullable String tabbed;
+
+    public static void tabPressed(String typed) {
+        tabbed = typed;
+    }
+
+    /** If Tab is still waiting for suggestions to this text. Counts once, and typing on cancels it. */
+    public static boolean takeTab(String typed) {
+        boolean waiting = typed.equals(tabbed);
+        tabbed = null;
+        return waiting;
+    }
+
+    /** Adds a late answer, if the player is still at the same spot. */
     private static void refresh(String input) {
         if (!(Minecraft.getInstance().gui.screen() instanceof ChatScreen chat)) return;
         ChatScreenAccessor access = (ChatScreenAccessor) chat;

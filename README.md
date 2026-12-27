@@ -29,6 +29,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Saving needs creative mode. Dropping an item removes its binds.
   - Items bound with older versions (`tfm_tool` / `tfm_cmd`) keep working without asking, whoever gave them to you. New binds on items from other players don't run until you press `Allow` in the editor.
 - **Instant command suggestions:**
+  - Press `Tab` in chat to open the list. It doesn't pop up while you type.
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
   - Player names also match on the middle of a name or a nickname.

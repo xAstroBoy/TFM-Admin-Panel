@@ -15,6 +15,7 @@
     "ItemBindSwingMixin",
     "MultiPlayerGameModeMixin",
     "SkyRendererNullGuardMixin",
+    "SuggestionsOnTabMixin",
     "BotAvatarRendererMixin",
     "BotPlayerListEntryMixin"
   ],
