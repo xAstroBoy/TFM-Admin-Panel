@@ -31,15 +31,14 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Supports two ways to run commands on a hit player:
  * <ol>
- *   <li><b>NBT-bound items</b> (e.g. from Infinity Item Editor's TF Admin Toolkit or {@code /banhammer bind <cmd>}):
- *       reads {@code custom_data.tfm_tool} ({@code cmd}, {@code mode}, {@code trigger}, {@code label})
- *       or shorthand {@code custom_data.tfm_cmd}.</li>
+ *   <li><b>NBT-bound items</b>: see {@link ItemBinds}, which also reads the older {@code custom_data.tfm_tool} and
+ *       {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit).</li>
  *   <li><b>Client-side Whack Mode</b> ({@code /banhammer whack} + {@code /banhammer cmd <cmd>}):
  *       whacking any player runs/prefills the configured command on the hit player.</li>
  * </ol>
  *
  * <p>Holding Shift while whacking flips {@code run} &harr; {@code prefill}.
- * Dropping any bound item deletes its {@code tfm_tool} / {@code tfm_cmd} bind before the drop packet is sent.
+ * Dropping any bound item deletes its binds before the drop packet is sent.
  */
 public final class BanHammerHandler {
     public static final String TAG_TOOL = "tfm_tool";
@@ -47,14 +46,6 @@ public final class BanHammerHandler {
     private static final long COOLDOWN_MS = 600L;
 
     private static final Map<String, Long> LAST_TRIGGER = new ConcurrentHashMap<>();
-
-    public record ToolSpec(String cmd, String mode, String trigger, String label) {
-        public boolean matchesTrigger(boolean isAttack) {
-            if ("both".equalsIgnoreCase(trigger)) return true;
-            if (isAttack) return "attack".equalsIgnoreCase(trigger) || trigger.isBlank();
-            return "interact".equalsIgnoreCase(trigger);
-        }
-    }
 
     private BanHammerHandler() {
     }
@@ -84,16 +75,16 @@ public final class BanHammerHandler {
     private static boolean handleHit(Player player, Entity target, boolean isAttack) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || player != mc.player) return false;
+        boolean isPlayer = target instanceof Player;
+        ItemBinds.Trigger trigger = isAttack
+                ? (isPlayer ? ItemBinds.Trigger.HIT_PLAYER : ItemBinds.Trigger.HIT_ENTITY)
+                : (isPlayer ? ItemBinds.Trigger.USE_PLAYER : ItemBinds.Trigger.USE_ENTITY);
+        if (ItemBinds.fire(trigger, ItemBinds.Target.of(target))) return true;
         if (!(target instanceof Player hitPlayer) || hitPlayer == mc.player) return false;
 
         AdminPresets.Data data = AdminPresets.get();
-        ItemStack held = player.getMainHandItem();
-        ToolSpec tool = data.banHammerEnabled ? readTool(held) : null;
-
-        if (tool != null) {
-            if (!tool.matchesTrigger(isAttack)) return false;
-            return fireOnPlayer(mc, hitPlayer, tool.cmd(), !"prefill".equalsIgnoreCase(tool.mode()), tool.label(), player.isShiftKeyDown());
-        }
+        // An item with its own binds keeps the general whack command out of it.
+        if (data.banHammerEnabled && !ItemBinds.read(player.getMainHandItem()).isEmpty()) return false;
 
         // Generic client-side Whack-to-Command option (left-click only)
         if (isAttack && data.whackCommandEnabled && data.whackCommand != null && !data.whackCommand.isBlank()) {
@@ -160,7 +151,7 @@ public final class BanHammerHandler {
     }
 
     /** Prints a client-side chat receipt showing who was whacked + clickable Undo button(s) to reverse it. */
-    private static void sendWhackReceipt(Minecraft mc, String label, String targetName, String resolvedCmd) {
+    static void sendWhackReceipt(Minecraft mc, String label, String targetName, String resolvedCmd) {
         if (mc.player == null) return;
         MutableComponent msg = Component.literal("[" + label + "] ")
                 .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
@@ -241,45 +232,15 @@ public final class BanHammerHandler {
         return out.replaceAll("\\s+", " ").trim();
     }
 
-    public static @Nullable ToolSpec readTool(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
-        if (cd == null || cd.isEmpty()) return null;
-        CompoundTag root = cd.copyTag();
-
-        if (root.contains(TAG_TOOL)) {
-            CompoundTag tool = root.getCompoundOrEmpty(TAG_TOOL);
-            String cmd = tool.getStringOr("cmd", "").trim();
-            if (!cmd.isEmpty()) {
-                String mode = tool.getStringOr("mode", "run");
-                String trigger = tool.getStringOr("trigger", "attack");
-                String label = tool.getStringOr("label", stack.getHoverName().getString());
-                return new ToolSpec(cmd, mode, trigger, label);
-            }
-        }
-        if (root.contains(TAG_CMD_SHORT)) {
-            String cmd = root.getStringOr(TAG_CMD_SHORT, "").trim();
-            if (!cmd.isEmpty()) {
-                return new ToolSpec(cmd, "run", "attack", stack.getHoverName().getString());
-            }
-        }
-        return null;
-    }
-
-    public static boolean hasBind(ItemStack stack) {
-        return readTool(stack) != null;
-    }
-
-    /** Strips tfm_tool / tfm_cmd from the stack's CUSTOM_DATA. Returns true if a bind was removed. */
+    /** Strips tfm_binds / tfm_tool / tfm_cmd from the stack's CUSTOM_DATA. Returns true if a bind was removed. */
     public static boolean stripBind(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
         if (cd == null || cd.isEmpty()) return false;
         CompoundTag root = cd.copyTag();
-        if (!root.contains(TAG_TOOL) && !root.contains(TAG_CMD_SHORT)) return false;
+        if (!root.contains(TAG_TOOL) && !root.contains(TAG_CMD_SHORT) && !root.contains(ItemBinds.TAG)) return false;
 
-        root.remove(TAG_TOOL);
-        root.remove(TAG_CMD_SHORT);
+        ItemBinds.write(root, java.util.List.of());
         if (root.isEmpty()) {
             stack.remove(DataComponents.CUSTOM_DATA);
         } else {
@@ -339,9 +300,9 @@ public final class BanHammerHandler {
         Minecraft mc = Minecraft.getInstance();
         String heldInfo = "none";
         if (mc.player != null) {
-            ToolSpec t = readTool(mc.player.getMainHandItem());
-            if (t != null) {
-                heldInfo = t.cmd() + " [" + t.mode() + ", " + t.trigger() + "]";
+            java.util.List<ItemBinds.Bind> binds = ItemBinds.read(mc.player.getMainHandItem());
+            if (!binds.isEmpty()) {
+                heldInfo = binds.size() + " bind(s)" + (ItemBinds.isTrusted(binds) ? "" : ", not allowed yet");
             }
         }
         return Component.literal("[BanHammer] ")
@@ -415,20 +376,15 @@ public final class BanHammerHandler {
             return Component.literal("[BanHammer] Usage: /banhammer bind <command> (e.g. gtfo {player})").withStyle(ChatFormatting.RED);
         }
 
-        CustomData existing = held.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
-        CompoundTag root = existing.copyTag();
-        CompoundTag tool = new CompoundTag();
-        tool.putString("cmd", cmd);
-        tool.putString("mode", "run");
-        tool.putString("trigger", "attack");
-        tool.putString("label", held.getHoverName().getString());
-        root.put(TAG_TOOL, tool);
-        held.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-
-        if (mc.player.isCreative() && mc.gameMode != null) {
-            int creativeSlot = 36 + mc.player.getInventory().getSelectedSlot();
-            mc.gameMode.handleCreativeModeItemAdd(held.copy(), creativeSlot);
+        cmd = ItemBinds.withPlayer(cmd);
+        java.util.List<ItemBinds.Bind> binds = java.util.List.of(
+                ItemBinds.Bind.of(ItemBinds.Trigger.HIT_PLAYER, cmd.startsWith("@") ? cmd : "/" + cmd));
+        CompoundTag root = ItemBinds.customData(held);
+        ItemBinds.write(root, binds);
+        if (!ItemBinds.saveToHand(mc.player, root)) {
+            return Component.literal("[BanHammer] Binding needs creative mode.").withStyle(ChatFormatting.RED);
         }
+        ItemBinds.trust(binds);
         return Component.literal("[BanHammer] Bound /" + cmd + " to " + held.getHoverName().getString()
                         + " (whack=run, Shift+whack=prefill, drop=deletes bind)")
                 .withStyle(ChatFormatting.GREEN);

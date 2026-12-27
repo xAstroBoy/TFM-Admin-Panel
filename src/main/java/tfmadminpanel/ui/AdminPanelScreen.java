@@ -12,6 +12,7 @@ import tfmadminpanel.AdminPresets;
 import tfmadminpanel.AdminPresets.Macro;
 import tfmadminpanel.AdminPresets.PolicyReason;
 import tfmadminpanel.ChatPrefill;
+import tfmadminpanel.ExpelGuard;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.PunishmentHistoryStore;
 import tfmadminpanel.ServerFeed;
@@ -28,7 +29,7 @@ import java.util.Locale;
  * Standalone TotalFreedomMod + CoreProtect Admin Control Panel.
  */
 public class AdminPanelScreen extends CompatScreen {
-    private static final String[] TABS = {"Punish", "CoreProt", "Server", "Spy", "Cmds", "Macros", "Feed", "History"};
+    private static final String[] TABS = {"Punish", "CoreProt", "Server", "Spy", "Cmds", "Macros", "Feed", "History", "Extras"};
     private static final List<String> CO_ACTIONS = List.of("all", "+block", "-block", "container", "click", "chat", "command", "kill", "session");
     private static final List<String> SPY_MODES = List.of("ops", "admins", "all", "off");
 
@@ -193,6 +194,7 @@ public class AdminPanelScreen extends CompatScreen {
             case 5 -> buildMacrosTab(mainX, bodyY, mainW, bodyH);
             case 6 -> buildLiveFeedTab(mainX, bodyY, mainW, bodyH);
             case 7 -> buildHistoryTab(mainX, bodyY, mainW, bodyH);
+            case 8 -> buildExtrasTab(mainX, bodyY, mainW, bodyH);
         }
 
         if (miniFeedH > 0) {
@@ -206,6 +208,8 @@ public class AdminPanelScreen extends CompatScreen {
 
         addRenderableWidget(PanelButton.of(sideX, height - 24, sideW, 18, Component.literal("Close"), this::onClose));
     }
+
+    private long playersRefreshed;
 
     private void refreshPlayers() {
         if (playerList == null) return;
@@ -522,7 +526,12 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Toggle NoNuke", false, () -> runCmd("settings toggle nonuke")),
                 new ActionBtn("Toggle ReqMove", false, () -> runCmd("settings toggle requiremovement")),
                 new ActionBtn("Toggle AutoWipe", false, () -> runCmd("settings toggle entitywipe")),
-                new ActionBtn("Disguise Toggle", false, () -> runCmd("disguisetoggle"))
+                new ActionBtn("Disguise Toggle", false, () -> runCmd("disguisetoggle")),
+
+                new ActionBtn("Toggle LavaPlace", false, () -> runCmd("settings toggle lavaplace")),
+                new ActionBtn("Toggle FirePlace", false, () -> runCmd("settings toggle fireplace")),
+                new ActionBtn("Toggle PetProt", false, () -> runCmd("settings toggle petprotect")),
+                new ActionBtn("Settings", false, () -> runCmd("settings"))
         );
         layoutGrid(x, y, w, h - (y - 44), 4, actions);
     }
@@ -575,12 +584,12 @@ public class AdminPanelScreen extends CompatScreen {
         layoutGrid(x, y, w, h - (y - 44), 4, actions);
     }
 
-    // ---------------------------------------------------------------- Tab 4: All Commands (103 TFM Commands)
+    // ---------------------------------------------------------------- Tab 4: All Commands
 
     private void buildCommandsTab(int x, int y, int w, int h) {
         int rankBtnW = 86;
         EditBox search = addRenderableWidget(new EditBox(font, x, y, w - rankBtnW - 4, 16, Component.literal("Search commands")));
-        search.setHint(Component.literal("Search all 103 TFM commands, aliases, or ranks...").withStyle(ChatFormatting.DARK_GRAY));
+        search.setHint(Component.literal("Search all " + TfmCommands.ALL.size() + " commands, aliases, or ranks...").withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(cmdSearch);
         search.setResponder(v -> {
             cmdSearch = v;
@@ -928,6 +937,70 @@ public class AdminPanelScreen extends CompatScreen {
         g.text(font, PanelButton.ellipsize(font, bottom, w - 8), x + 6, y + 12, PanelButton.TEXT_MUTED);
     }
 
+    // ---------------------------------------------------------------- Tab 8: Knockback guard, reports, reactions, shop
+
+    private void buildExtrasTab(int x, int y, int w, int h) {
+        String guard = ExpelGuard.mode();
+        addRenderableWidget(PanelButton.of(x + w - 100, y, 100, 18, Component.literal("Item Binds..."), () -> minecraft.gui.setScreen(new ItemBindScreen(this))))
+                .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose what the item you're holding does when you hit, use, place or break with it")));
+        PanelButton guardButton = addRenderableWidget(PanelButton.of(x, y, w - 104, 18, Component.literal(switch (guard) {
+            case "expel" -> "Knockback Guard: EXPEL (/expel + clownfish)";
+            case "all" -> "Knockback Guard: ALL";
+            default -> "Knockback Guard: OFF";
+        }), () -> {
+            ExpelGuard.cycle();
+            rebuildWidgets();
+        }).selected(!guard.equals("off")));
+        guardButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "EXPEL: /expel and the clownfish can't push you or stop you flying.\n"
+                        + "ALL: nothing pushes you, which also breaks jumppads, /orbit and the grappling hook.\n"
+                        + "Works on tfreedom.org. A key can be set in Controls.")));
+        y += 24;
+
+        List<ActionBtn> actions = List.of(
+                new ActionBtn("Shush (toggle)", false, () -> runPlayerCmd("shush {player}")),
+                new ActionBtn("Report List", false, () -> runCmd("report list")),
+                new ActionBtn("Reports: Target", false, () -> runPlayerCmd("report list {player}")),
+                new ActionBtn("Handle Report", false, () -> runPlayerCmd("report handle {player}")),
+
+                new ActionBtn("React Ban", false, () -> runPlayerCmd("reaction blacklist add {player}")),
+                new ActionBtn("React Unban", false, () -> runPlayerCmd("reaction blacklist remove {player}")),
+                new ActionBtn("React Banlist", false, () -> runCmd("reaction blacklist list")),
+                new ActionBtn("React Sound", false, () -> runCmd("reaction toggle sound")),
+
+                new ActionBtn("React Title Bar", false, () -> runCmd("reaction toggle title_bar")),
+                new ActionBtn("GravGun Release", false, () -> runPlayerCmd("gravitygun release {player}")),
+                new ActionBtn("GravGun Opt In", false, () -> runCmd("gravitygun optin")),
+                new ActionBtn("GravGun Opt Out", false, () -> runCmd("gravitygun optout")),
+
+                new ActionBtn("Shop", false, () -> runCmd("shop")),
+                new ActionBtn("My Wallet", false, () -> runCmd("wallet")),
+                new ActionBtn("Target Wallet", false, () -> runPlayerCmd("wallet {player}")),
+                new ActionBtn("Baltop", false, () -> runCmd("baltop")),
+
+                new ActionBtn("Pay Target...", false, () -> ChatPrefill.prefill(minecraft, "pay {player} ")),
+                new ActionBtn("Coinflip...", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads ")),
+                new ActionBtn("Login Messages", false, () -> runCmd("loginmessages")),
+                new ActionBtn("Portal Gun", false, () -> runCmd("portalgun")),
+
+                new ActionBtn("Portal Gun Menu", false, () -> runCmd("portalgun menu")),
+                new ActionBtn("Gravity Gun", false, () -> runCmd("gravitygun")),
+                new ActionBtn("Grappling Hook", false, () -> runCmd("grapplinghook")),
+                new ActionBtn("Chicken Launcher", false, () -> runCmd("chickenlauncher")),
+
+                new ActionBtn("Paint Bomb", false, () -> runCmd("paintbomb")),
+                new ActionBtn("Fire Ball", false, () -> runCmd("fireball")),
+                new ActionBtn("Rideable Pearl", false, () -> runCmd("rideablepearl")),
+                new ActionBtn("Torrent Whistle", false, () -> runCmd("torrentwhistle")),
+
+                new ActionBtn("Architect Ruler", false, () -> runCmd("architectsruler")),
+                new ActionBtn("Disco Armour", false, () -> runCmd("discoarmour")),
+                new ActionBtn("Expel", false, () -> runCmd("expel")),
+                new ActionBtn("Orbit Target", false, () -> runPlayerCmd("orbit {player}"))
+        );
+        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+    }
+
     // ---------------------------------------------------------------- Grid & execution
 
     private record ActionBtn(String label, boolean confirm, Runnable action) {
@@ -992,6 +1065,11 @@ public class AdminPanelScreen extends CompatScreen {
     protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         refreshFeed(false);
         refreshPh(false);
+        if (System.currentTimeMillis() - playersRefreshed > 1000L) {
+            // Players join and leave while the panel is open.
+            playersRefreshed = System.currentTimeMillis();
+            refreshPlayers();
+        }
         g.fillGradient(0, 0, width, height, 0xD80E1113, 0xE61D2020);
         g.fillGradient(0, 0, width, Math.min(48, height / 4), 0x22FFB347, 0x00FFB347);
         hoveredCmd = null;

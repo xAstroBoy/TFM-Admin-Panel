@@ -19,7 +19,19 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **Sign & Book Spy Extractor Drawer:**
   - Hides SignSpy & BookSpy from main chat by default (`Hide:ON/OFF` toggle) into a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews.
   - Thumbtack button in the `Sign/Book` header pins it to the HUD so it stays on screen after chat is closed (display only; open chat to interact).
-  - Collapses rapid consecutive edits, filters by `All` / `Signs` / `Books` / `Flagged`, and flags potential red-flag patterns (`AGE/GROOM`, `E-DATE`, `PII/LOC`, `OFF-SITE`, `NSFW`, `LINK`, `IP`, and behavioral `Sign-Chat`).
+  - Collapses rapid consecutive edits, filters by `All` / `Signs` / `Books` / `Flagged`, and flags `NSFW`, `THREAT`, `LINK` and `IP`.
+  - **Grooming detection** follows whole sign conversations instead of single words: who asks whom for their age, home, socials, photos or secrecy, and whether the other player said they're a minor. Flags are `GROOM?`, `GROOM!`, `MINOR+GROOM` (a minor just gave their age to a suspect), `PROBING`, `PII-LEAK`, `INTIMATE`, `SECRECY`, `CONTACT` and `E-DATE`. Hover a flagged row to see what led to it. A flag is a reason to look, not proof.
+- **Knockback Guard (`Extras` tab, off by default):**
+  - `EXPEL` stops `/expel` and the clownfish from pushing you, ending your flight or blasting their sounds. `ALL` stops every push, including jumppads, `/orbit` and the grappling hook. Only works on tfreedom.org.
+- **Item Binds (`Extras` tab, or a key set in Controls):**
+  - Makes the held item run actions when you hit or use it on a player, mob or block, place or break a block, or click in the air. Actions run top to bottom: `/command`, `chat: text`, `wait 1s`, `@copy text`, `@smartph`, `@smartalts`, `@iplookup` and `@ck`.
+  - Variables such as `{player}`, `{uuid}`, `{block}`, `{bx}`, `{nearest}` and `{clip}` are one click to insert. The `NBT` view edits the item's whole `custom_data`.
+  - Saving needs creative mode. Dropping an item removes its binds.
+  - Binds on items from other players, and on older `tfm_tool` items, don't run until you press `Allow` in the editor.
+- **Instant command suggestions:**
+  - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
+  - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
+  - Player names also match on the middle of a name or a nickname.
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**
@@ -36,6 +48,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 ## Credits
 
 - **Eagler Bot Detector** — original **Eagler Bots** (`eagler-bot-tags`) detection logic & mixin design by **Sceptor**.
+- **Clownfish Guard** — the idea behind the Knockback Guard.
 - **ChatPatches** — optional right-click context menu integration targets [ChatPatches](https://github.com/mrbuilder1961/ChatPatches) by **obro1961**.
 
 ## Building

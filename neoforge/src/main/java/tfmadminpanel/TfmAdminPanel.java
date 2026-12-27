@@ -32,6 +32,8 @@ public final class TfmAdminPanel {
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MODID, "main"));
     private static KeyMapping openKey;
     private static KeyMapping vanishKey;
+    private static KeyMapping guardKey;
+    private static KeyMapping bindsKey;
 
     public TfmAdminPanel(IEventBus modBus) {
         LoaderPlatform.init(modBus);
@@ -48,6 +50,9 @@ public final class TfmAdminPanel {
         ServerFeed.register();
         BotDetector.register();
         InappBuildDetector.register();
+        BanHammerHandler.register();
+        bindsKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.binds", InputConstants.UNKNOWN.getValue(), CATEGORY));
+        guardKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.kbguard", InputConstants.UNKNOWN.getValue(), CATEGORY));
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));
         vanishKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.vanish", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
@@ -85,9 +90,14 @@ public final class TfmAdminPanel {
             if (mc.player == null) {
                 while (openKey.consumeClick()) ;
                 while (vanishKey.consumeClick()) ;
+                while (guardKey.consumeClick()) ;
                 return;
             }
             AdminPresets.tick(mc);
+            while (guardKey.consumeClick()) ExpelGuard.cycle();
+            while (bindsKey.consumeClick()) {
+                if (mc.gui.screen() == null) mc.gui.setScreen(new tfmadminpanel.ui.ItemBindScreen(null));
+            }
             while (openKey.consumeClick()) {
                 if (mc.gui.screen() == null) {
                     mc.gui.setScreen(new AdminPanelScreen(null));

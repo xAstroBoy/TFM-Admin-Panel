@@ -80,6 +80,10 @@ public final class AdminPresets {
         public boolean whackCommandEnabled = false;
         public String whackCommand = "gtfo {player}";
         public boolean whackPrefill = true;
+        /** One of {@link ExpelGuard#MODES}. */
+        public String knockbackGuard = "off";
+        /** Hashes of the item binds that may run, see {@link ItemBinds#isTrusted}. */
+        public List<String> trustedBinds = new ArrayList<>();
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;
@@ -220,6 +224,7 @@ public final class AdminPresets {
                     if (data.reasons == null || data.reasons.isEmpty()) data.reasons = defaultReasons();
                     if (data.durations == null || data.durations.isEmpty()) data.durations = defaultDurations();
                     if (data.overlayPrefillMode == null) data.overlayPrefillMode = true;
+                    if (data.trustedBinds == null) data.trustedBinds = new ArrayList<>();
                     return;
                 }
             } catch (Exception e) {
@@ -346,6 +351,8 @@ public final class AdminPresets {
 
     /** Called every client tick by all three loaders. */
     public static void tick(Minecraft mc) {
+        ItemBinds.tick(mc);
+        ArgOptions.tick();
         // Forget the target once chat closes, so an old name can't be punished by accident.
         // Opening the admin panel from chat keeps it until you leave the panel too.
         if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {
@@ -370,6 +377,16 @@ public final class AdminPresets {
             while (HISTORY.size() > 30) HISTORY.removeLast();
             cooldownTicks = 4;
         }
+    }
+
+    /** Sends a finished command (no slash, no variables) once the ones before it are out. */
+    static void enqueue(String command) {
+        if (!command.isBlank()) QUEUE.addLast(command);
+    }
+
+    /** If every queued command has been sent. */
+    static boolean allSent() {
+        return QUEUE.isEmpty();
     }
 
     public static String lastCommand() {

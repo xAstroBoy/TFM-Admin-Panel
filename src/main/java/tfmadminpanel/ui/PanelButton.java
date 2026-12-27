@@ -57,7 +57,7 @@ public class PanelButton extends CompatButton {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 1 && rightClickAction != null && active && visible
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && rightClickAction != null && active && visible
                 && event.x() >= getX() && event.x() < getX() + getWidth()
                 && event.y() >= getY() && event.y() < getY() + getHeight()) {
             rightClickAction.run();

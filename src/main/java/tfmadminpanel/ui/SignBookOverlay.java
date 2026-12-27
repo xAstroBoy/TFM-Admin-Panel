@@ -467,6 +467,7 @@ public final class SignBookOverlay extends CompatWidget {
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         if (e.flagged && e.flagReason != null) {
             lines.add(Component.literal("Red Flag: " + e.flagReason).withStyle(ChatFormatting.RED));
+            for (String why : e.flagDetail) lines.add(Component.literal("  " + why).withStyle(ChatFormatting.YELLOW));
         }
         lines.add(Component.literal(e.summary).withStyle(ChatFormatting.WHITE));
         if (e.history.size() > 1) {

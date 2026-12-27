@@ -21,6 +21,7 @@ import tfmadminpanel.AdminPresets.Macro;
 import tfmadminpanel.AdminPresets.PolicyReason;
 import tfmadminpanel.ChatPrefill;
 import tfmadminpanel.IntelStore;
+import tfmadminpanel.NameSuggester;
 import tfmadminpanel.PunishmentHistoryStore;
 import tfmadminpanel.SmartPhLookup;
 import tfmadminpanel.TfmCommands;
@@ -203,13 +204,19 @@ public class ChatMacroOverlay extends CompatWidget {
         AdminPresets.coTime = time.isBlank() ? "1h" : time;
     }
 
-    /** Player names starting with what's been typed in the target box. */
+    /** Players and IPs matching what's been typed in the target box. */
     private List<DropdownEntry> visibleTargets() {
-        List<DropdownEntry> all = dropdownTargets();
-        if (playerDropdownOpen) return all;
+        if (playerDropdownOpen) return dropdownTargets();
         String typed = AdminPresets.targetPlayer == null ? "" : AdminPresets.targetPlayer.trim().toLowerCase(Locale.ROOT);
         if (focusedField != 1 || typed.isEmpty()) return List.of();
-        return all.stream().filter(e -> e.value().toLowerCase(Locale.ROOT).startsWith(typed)).toList();
+        List<DropdownEntry> out = new ArrayList<>();
+        for (NameSuggester.Match match : NameSuggester.matches(typed)) {
+            boolean offline = match.note().equals("offline");
+            out.add(new DropdownEntry(match.name(), offline ? "OFF" : match.note(), offline ? PanelButton.TEXT_MUTED : 0xFF7CC8FF));
+        }
+        for (String ip : IntelStore.recentIps()) if (ip.startsWith(typed)) out.add(new DropdownEntry(ip, "IP", 0xFF7CC8FF));
+        // Nothing left to pick once the name is complete.
+        return out.size() == 1 && out.getFirst().value().equalsIgnoreCase(typed) ? List.of() : out;
     }
 
     private boolean dropdownShowing() {
@@ -1711,6 +1718,11 @@ public class ChatMacroOverlay extends CompatWidget {
         int key = event.key();
         if (key == InputConstants.KEY_ESCAPE || key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
             focusField(0);
+            return true;
+        }
+        if (key == InputConstants.KEY_TAB && focusedField == 1) {
+            List<DropdownEntry> found = visibleTargets();
+            if (!found.isEmpty()) setFocusedValue(found.getFirst().value());
             return true;
         }
         if (key == InputConstants.KEY_BACKSPACE) {

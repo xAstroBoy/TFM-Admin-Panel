@@ -1,0 +1,483 @@
+package tfmadminpanel.ui;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.SnbtPrinterTagVisitor;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+import tfmadminpanel.ItemBinds;
+import tfmadminpanel.ItemBinds.Bind;
+import tfmadminpanel.ItemBinds.Trigger;
+import tfmadminpanel.ItemBinds.Variable;
+import tfmadminpanel.compat.CompatScreen;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Edits what the held item does when you hit, use, place or break with it, or its whole custom_data as text.
+ * Nothing touches the item until Save.
+ */
+public class ItemBindScreen extends CompatScreen {
+    private static final int[] COOLDOWNS = {0, 250, 600, 1000, 2000, 5000};
+    private static final List<String> SNEAK = List.of("any", "yes", "no");
+    private static final Pattern VARIABLE = Pattern.compile("\\{([a-z0-9]+)}");
+
+    private record Template(String name, Bind bind) {
+    }
+
+    /** What the list on the left shows. */
+    private enum Pane {BINDS, IDEAS, TRIGGERS}
+
+    private static final List<Template> TEMPLATES = List.of(
+            new Template("Ban hammer", Bind.of(Trigger.HIT_PLAYER, "/gtfo {player} {reason}")),
+            new Template("Smite stick", Bind.of(Trigger.HIT_PLAYER, "/smite {player}")),
+            new Template("Teleport to player", Bind.of(Trigger.USE_PLAYER, "/tpo {player}")),
+            new Template("Open inventory", Bind.of(Trigger.USE_PLAYER, "/openinv {player}")),
+            new Template("Look up all their IPs", Bind.of(Trigger.USE_PLAYER, "@smartph")),
+            new Template("Remove mob", Bind.of(Trigger.HIT_ENTITY, "/minecraft:kill {uuid}")),
+            new Template("Teleport to block", Bind.of(Trigger.USE_BLOCK, "/minecraft:tp @s {bx} {by} {bz}")),
+            new Template("Copy block position", Bind.of(Trigger.HIT_BLOCK, "@copy {bx} {by} {bz}")),
+            new Template("Swap placed block", Bind.of(Trigger.PLACE_BLOCK, "/setblock {bx} {by} {bz} minecraft:gold_block")),
+            new Template("Put block back", Bind.of(Trigger.BREAK_BLOCK, "/setblock {bx} {by} {bz} {block}")),
+            new Template("Heal on click", Bind.of(Trigger.USE_AIR, "/heal")),
+            new Template("Countdown in chat", Bind.of(Trigger.USE_AIR, "chat: 3", "wait 1s", "chat: 2", "wait 1s", "chat: 1", "wait 1s", "chat: Go!")));
+
+    private final @Nullable Screen parent;
+    private ItemStack item = ItemStack.EMPTY;
+    private int slot = -1;
+    /** The custom data being edited, without the binds, which are in {@link #binds} until saving. */
+    private CompoundTag root = new CompoundTag();
+    private List<Bind> binds = new ArrayList<>();
+    private int selected;
+    private boolean raw;
+    private Pane pane = Pane.BINDS;
+    private boolean trusted;
+    private boolean changed;
+    private String rawText = "";
+
+    private final List<EditBox> actionBoxes = new ArrayList<>();
+    private int lastAction;
+    /** First action shown, when they don't all fit. */
+    private int actionOffset;
+    private String actionsLabel = "";
+    private int labelX, actionsLabelY, variablesLabelY;
+
+    private Component status = Component.empty();
+    private int statusColor;
+    private long statusUntil;
+
+    public ItemBindScreen(@Nullable Screen parent) {
+        super(Component.translatable("gui.tfmadminpanel.binds"));
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    private void show(String text, boolean ok) {
+        status = Component.literal(text);
+        statusColor = ok ? 0xFF72D879 : PanelButton.DANGER;
+        statusUntil = System.currentTimeMillis() + 5000L;
+    }
+
+    private void load(CompoundTag tag) {
+        binds = new ArrayList<>(ItemBinds.read(tag));
+        root = tag.copy();
+        ItemBinds.write(root, List.of());
+        selected = 0;
+    }
+
+    /** The custom data with the edited binds in it. */
+    private CompoundTag result() {
+        CompoundTag tag = root.copy();
+        List<Bind> kept = new ArrayList<>();
+        for (Bind bind : binds) if (bind.actions.stream().anyMatch(a -> !a.isBlank())) kept.add(bind);
+        ItemBinds.write(tag, kept);
+        return tag;
+    }
+
+    // ---------------------------------------------------------------- widgets
+
+    @Override
+    protected void init() {
+        if (slot < 0 && minecraft.player != null) {
+            slot = minecraft.player.getInventory().getSelectedSlot();
+            item = minecraft.player.getMainHandItem().copy();
+            load(ItemBinds.customData(item));
+            trusted = ItemBinds.isTrusted(ItemBinds.read(item));
+        }
+        actionBoxes.clear();
+        addRenderableWidget(PanelButton.of(width - 66, height - 22, 60, 18, Component.literal("Close"), this::onClose));
+        if (item.isEmpty()) return;
+
+        addRenderableWidget(PanelButton.of(width - 142, 4, 66, 16, Component.literal("Binds"), () -> setRaw(false)).selected(!raw));
+        addRenderableWidget(PanelButton.of(width - 72, 4, 66, 16, Component.literal("NBT"), () -> setRaw(true)).selected(raw));
+
+        PanelButton save = addRenderableWidget(PanelButton.of(6, height - 22, 80, 18, Component.literal("Save to item"), this::save)).selected(changed);
+        save.setTooltip(Tooltip.create(Component.literal("Puts this on the item you're holding and allows it to run")));
+        if (!trusted && !binds.isEmpty()) {
+            PanelButton allow = addRenderableWidget(PanelButton.of(90, height - 22, 60, 18, Component.literal("Allow"), this::allow)).danger(true);
+            allow.setTooltip(Tooltip.create(Component.literal("Lets the binds already on this item run as you. Read their actions first!")));
+        }
+        addRenderableWidget(PanelButton.of(width - 206, height - 22, 66, 18, Component.literal("Copy NBT"), () -> {
+            if (!commitRaw()) return;
+            minecraft.keyboardHandler.setClipboard(result().toString());
+            show("Copied", true);
+        }));
+        addRenderableWidget(PanelButton.of(width - 136, height - 22, 66, 18, Component.literal("Paste NBT"), () -> {
+            CompoundTag pasted = parse(minecraft.keyboardHandler.getClipboard());
+            if (pasted == null) return;
+            load(pasted);
+            rawText = pretty(result());
+            changed = true;
+            rebuildWidgets();
+        }));
+
+        if (raw) buildRaw();
+        else buildBinds();
+    }
+
+    private void buildRaw() {
+        MultiLineEditBox box = addRenderableWidget(MultiLineEditBox.builder().setX(6).setY(38).build(font, width - 12, height - 38 - 28, Component.literal("custom_data")));
+        box.setCharacterLimit(65536);
+        box.setValue(rawText);
+        box.setValueListener(text -> {
+            rawText = text;
+            changed = true;
+        });
+        setInitialFocus(box);
+    }
+
+    private void buildBinds() {
+        int top = 26, bottom = height - 28;
+        int listW = Math.clamp(width / 3, 110, 190);
+        int buttonW = (listW - 12) / 4;
+        if (pane == Pane.TRIGGERS && selected < binds.size()) {
+            Bind bind = binds.get(selected);
+            PanelScrollList<Trigger> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 16, (g, t, i, x, y, w, h, hovered) -> {
+                if (t == bind.trigger) g.fill(x, y, x + w, y + h, 0x55FFB347);
+                else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
+                g.text(font, PanelButton.ellipsize(font, t.label, w - 8), x + 4, y + 4, t == bind.trigger ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
+            }, (t, i, lx) -> {
+                bind.trigger = t;
+                pane = Pane.BINDS;
+                changed = true;
+                rebuildWidgets();
+            });
+            shown.setEntries(List.of(Trigger.values()));
+            addRenderableWidget(shown);
+        } else if (pane == Pane.IDEAS) {
+            PanelScrollList<Template> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 24, (g, t, i, x, y, w, h, hovered) -> {
+                if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
+                g.text(font, PanelButton.ellipsize(font, t.name(), w - 8), x + 4, y + 3, PanelButton.ACCENT);
+                g.text(font, PanelButton.ellipsize(font, summary(t.bind()), w - 8), x + 4, y + 13, PanelButton.TEXT_MUTED);
+            }, (t, i, lx) -> addBind(t.bind().copy()));
+            shown.setEntries(TEMPLATES);
+            addRenderableWidget(shown);
+        } else {
+            PanelScrollList<Bind> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 24, (g, b, i, x, y, w, h, hovered) -> {
+                if (i == selected) g.fill(x, y, x + w, y + h, 0x55FFB347);
+                else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
+                g.text(font, PanelButton.ellipsize(font, b.trigger.label, w - 8), x + 4, y + 3, i == selected ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
+                g.text(font, PanelButton.ellipsize(font, summary(b), w - 8), x + 4, y + 13, PanelButton.TEXT_MUTED);
+            }, (b, i, lx) -> {
+                selected = i;
+                actionOffset = 0;
+                rebuildWidgets();
+            });
+            shown.setEntries(binds);
+            addRenderableWidget(shown);
+        }
+        int by = bottom - 16;
+        tip(PanelButton.of(6, by, buttonW, 16, Component.literal("+"), () -> addBind(Bind.of(Trigger.HIT_PLAYER, ""))), "New bind");
+        tip(PanelButton.of(6 + buttonW + 4, by, buttonW, 16, Component.literal("Copy"), () -> {
+            if (selected < binds.size()) addBind(binds.get(selected).copy());
+        }), "Duplicate the selected bind");
+        tip(PanelButton.of(6 + 2 * (buttonW + 4), by, buttonW, 16, Component.literal("Del"), () -> {
+            if (selected >= binds.size()) return;
+            binds.remove(selected);
+            selected = Math.max(0, selected - 1);
+            changed = true;
+            rebuildWidgets();
+        }).danger(true), "Remove the selected bind");
+        tip(PanelButton.of(6 + 3 * (buttonW + 4), by, listW - 3 * (buttonW + 4), 16, Component.literal("Ideas"), () -> {
+            pane = pane == Pane.IDEAS ? Pane.BINDS : Pane.IDEAS;
+            rebuildWidgets();
+        }).selected(pane == Pane.IDEAS),"Ready-made binds to start from");
+
+        if (selected < binds.size()) buildEditor(binds.get(selected), listW + 14, top, width - listW - 20, bottom);
+    }
+
+    private void tip(PanelButton button, String text) {
+        addRenderableWidget(button).setTooltip(Tooltip.create(Component.literal(text)));
+    }
+
+    private void addBind(Bind bind) {
+        binds.add(bind);
+        selected = binds.size() - 1;
+        lastAction = 0;
+        actionOffset = 0;
+        changed = true;
+        pane = Pane.BINDS;
+        rebuildWidgets();
+    }
+
+    private void buildEditor(Bind bind, int x, int y, int w, int bottom) {
+        tip(PanelButton.of(x, y, w, 16, Component.literal("When: " + bind.trigger.label), () -> {
+            pane = pane == Pane.TRIGGERS ? Pane.BINDS : Pane.TRIGGERS;
+            rebuildWidgets();
+        }).selected(pane == Pane.TRIGGERS), "Pick what sets this off, from the list on the left");
+        y += 18;
+
+        // Two rows when four wouldn't fit their labels.
+        int perLine = w >= 372 ? 4 : 2;
+        int ow = (w - (perLine - 1) * 2) / perLine;
+        int x3 = perLine == 4 ? x + 2 * (ow + 2) : x, x4 = x3 + ow + 2;
+        int y2 = perLine == 4 ? y : y + 18;
+        option(x, y, ow, bind.fill ? "Fill chat" : "Run", "Run the actions, or only put the first command in chat for you to finish."
+                + (bind.trigger.player ? " Holding Shift does the opposite, unless Shift is set." : ""), () -> bind.fill = !bind.fill);
+        option(x + ow + 2, y, ow, switch (bind.sneak) {
+            case "yes" -> "Shift: held";
+            case "no" -> "Shift: not held";
+            default -> "Shift: any";
+        }, "Whether you need to hold Shift. Two binds can share a trigger this way.",
+                () -> bind.sneak = SNEAK.get((SNEAK.indexOf(bind.sneak) + 1) % SNEAK.size()));
+        if (bind.trigger.stoppable) {
+            option(x3, y2, ow, bind.normal ? "Click: kept" : "Click: replaced", "Replaced: the normal hit or click doesn't happen.\nKept: it does, as well as this.",
+                    () -> bind.normal = !bind.normal);
+        } else {
+            PanelButton kept = PanelButton.of(x3, y2, ow, 16, Component.literal("Click: kept"), () -> {
+            });
+            kept.active = false;
+            tip(kept, "This runs after it has happened, so it can't be stopped.");
+        }
+        option(x4, y2, ow, "Every " + (bind.cooldownMs == 0 ? "time" : bind.cooldownMs / 1000.0 + "s"),
+                "The shortest time between two runs", () -> {
+                    int next = 0;
+                    while (next < COOLDOWNS.length && COOLDOWNS[next] <= bind.cooldownMs) next++;
+                    bind.cooldownMs = COOLDOWNS[next % COOLDOWNS.length];
+                });
+        y = y2 + 20;
+
+        // Variables sit at the bottom; the actions get the rest.
+        int perRow = Math.max(4, w / 52);
+        int variableRows = (ItemBinds.VARIABLES.size() + perRow - 1) / perRow;
+        int variablesTop = bottom - variableRows * 14;
+        labelX = x;
+        actionsLabelY = y + 3;
+        variablesLabelY = variablesTop - 10;
+        int rows = Math.clamp((variablesLabelY - 2 - y - 15) / 18, 1, ItemBinds.MAX_ACTIONS);
+        actionOffset = Math.clamp(actionOffset, 0, ItemBinds.MAX_ACTIONS - rows);
+        long used = bind.actions.stream().filter(a -> !a.isBlank()).count();
+        actionsLabel = "Actions, top to bottom";
+        if (rows < ItemBinds.MAX_ACTIONS) {
+            if (rows < used) actionsLabel = "Actions " + (actionOffset + 1) + "-" + (actionOffset + rows) + ", " + used + " used";
+            tip(PanelButton.of(x + w - 34, y, 16, 13, Component.literal("▲"), () -> scrollActions(-rows)), "Earlier actions");
+            tip(PanelButton.of(x + w - 16, y, 16, 13, Component.literal("▼"), () -> scrollActions(rows)), "More actions");
+        }
+        y += 15;
+        lastAction = Math.min(lastAction, rows - 1);
+        for (int i = 0; i < rows; i++) {
+            int index = actionOffset + i;
+            EditBox box = addRenderableWidget(new EditBox(font, x, y + i * 18, w, 16, Component.literal("Action " + (index + 1))));
+            box.setMaxLength(32767);
+            if (index == 0) box.setHint(Component.literal("/command, chat: text, wait 1s or @copy text").withStyle(ChatFormatting.DARK_GRAY));
+            box.setValue(index < bind.actions.size() ? bind.actions.get(index) : "");
+            box.moveCursorToStart(false);
+            box.setResponder(text -> {
+                while (bind.actions.size() <= index) bind.actions.add("");
+                bind.actions.set(index, text);
+                changed = true;
+                color(box, bind.trigger);
+            });
+            color(box, bind.trigger);
+            actionBoxes.add(box);
+        }
+
+        int vw = (w - (perRow - 1) * 2) / perRow;
+        for (int i = 0; i < ItemBinds.VARIABLES.size(); i++) {
+            Variable v = ItemBinds.VARIABLES.get(i);
+            boolean works = v.worksWith(bind.trigger);
+            PanelButton button = PanelButton.of(x + (i % perRow) * (vw + 2), variablesTop + (i / perRow) * 14, vw, 13, Component.literal(v.name()), () -> insert(v));
+            button.active = works;
+            addRenderableWidget(button).setTooltip(Tooltip.create(Component.literal("{" + v.name() + "}: " + v.help()
+                    + (works ? "" : "\nNot available for \"" + bind.trigger.label + "\""))));
+        }
+    }
+
+    private void scrollActions(int by) {
+        actionOffset += by;
+        lastAction = 0;
+        rebuildWidgets();
+    }
+
+    private void option(int x, int y, int w, String label, String help, Runnable change) {
+        addRenderableWidget(PanelButton.of(x, y, w, 16, Component.literal(label), () -> {
+            change.run();
+            changed = true;
+            rebuildWidgets();
+        })).setTooltip(Tooltip.create(Component.literal(help)));
+    }
+
+    private void insert(Variable variable) {
+        if (lastAction >= actionBoxes.size()) return;
+        EditBox box = actionBoxes.get(lastAction);
+        box.insertText("{" + variable.name() + "}");
+        setFocused(box);
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener focused) {
+        super.setFocused(focused);
+        int index = actionBoxes.indexOf(focused);
+        if (index >= 0) lastAction = index;
+    }
+
+    /** Red when a variable can't work with the trigger, yellow for text that isn't a known kind of action. */
+    private static void color(EditBox box, Trigger trigger) {
+        String text = box.getValue().trim();
+        box.setTextColor(problem(text, trigger) != null ? 0xFFFF5555
+                : text.isEmpty() || text.matches("(?i)(/|@|chat:|wait\\s+\\d).*") ? 0xFFE0E0E0 : 0xFFFFD073);
+    }
+
+    private static @Nullable String problem(String action, Trigger trigger) {
+        Matcher m = VARIABLE.matcher(action);
+        while (m.find()) {
+            for (Variable v : ItemBinds.VARIABLES) {
+                if (v.name().equals(m.group(1)) && !v.worksWith(trigger)) return "{" + v.name() + "} doesn't work with \"" + trigger.label + "\"";
+            }
+        }
+        return null;
+    }
+
+    private static String summary(Bind bind) {
+        String first = bind.actions.stream().filter(a -> !a.isBlank()).findFirst().orElse("(nothing yet)");
+        long count = bind.actions.stream().filter(a -> !a.isBlank()).count();
+        return (bind.sneak.equals("yes") ? "Shift: " : "") + first + (count > 1 ? " +" + (count - 1) : "");
+    }
+
+    // ---------------------------------------------------------------- NBT and saving
+
+    private static String pretty(CompoundTag tag) {
+        return tag.isEmpty() ? "{}" : new SnbtPrinterTagVisitor().visit(tag);
+    }
+
+    private @Nullable CompoundTag parse(@Nullable String text) {
+        if (text == null || text.isBlank()) return new CompoundTag();
+        try {
+            Tag tag = TagParser.create(NbtOps.INSTANCE).parseFully(text.trim());
+            if (tag instanceof CompoundTag compound) return compound;
+            show("NBT must start with { and end with }", false);
+        } catch (CommandSyntaxException | RuntimeException e) {
+            show("Invalid NBT: " + e.getMessage(), false);
+        }
+        return null;
+    }
+
+    /** Takes over what was typed in the NBT view. False if it isn't valid. */
+    private boolean commitRaw() {
+        if (!raw) return true;
+        CompoundTag tag = parse(rawText);
+        if (tag == null) return false;
+        load(tag);
+        return true;
+    }
+
+    private void setRaw(boolean value) {
+        if (raw == value || !commitRaw()) return;
+        raw = value;
+        if (raw) rawText = pretty(result());
+        rebuildWidgets();
+    }
+
+    private void save() {
+        if (!commitRaw() || minecraft.player == null) return;
+        for (Bind bind : binds) {
+            for (String action : bind.actions) {
+                String problem = problem(action, bind.trigger);
+                if (problem != null) {
+                    show(problem, false);
+                    return;
+                }
+            }
+        }
+        if (minecraft.player.getInventory().getSelectedSlot() != slot || !ItemStack.isSameItem(minecraft.player.getMainHandItem(), item)) {
+            show("You're no longer holding that item", false);
+            return;
+        }
+        CompoundTag tag = result();
+        if (!ItemBinds.saveToHand(minecraft.player, tag)) {
+            show("Saving needs creative mode: the server ignores item changes otherwise", false);
+            return;
+        }
+        ItemBinds.trust(ItemBinds.read(tag));
+        trusted = true;
+        changed = false;
+        item = minecraft.player.getMainHandItem().copy();
+        show("Saved. Dropping the item removes its binds.", true);
+        rebuildWidgets();
+    }
+
+    private void allow() {
+        if (changed) {
+            // What's on the item is no longer what's on screen.
+            show("You changed them, so use Save instead", false);
+            return;
+        }
+        ItemBinds.trust(ItemBinds.read(item));
+        trusted = true;
+        show("Allowed", true);
+        rebuildWidgets();
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        g.fillGradient(0, 0, width, height, 0xD80E1113, 0xE61D2020);
+        extractWidgets(g, mouseX, mouseY, partialTick);
+        if (item.isEmpty()) {
+            g.centeredText(font, Component.literal("Hold the item you want to bind, then open this again."), width / 2, height / 2 - 4, PanelButton.TEXT_PRIMARY);
+            return;
+        }
+        g.item(item, 6, 4);
+        String name = item.getHoverName().getString() + (changed ? " (unsaved)" : "");
+        boolean blocked = !trusted && !binds.isEmpty();
+        g.text(font, PanelButton.ellipsize(font, blocked ? "These don't run until you Allow or Save them" : title.getString() + ": " + name, width - 176),
+                26, 8, blocked ? PanelButton.DANGER : PanelButton.ACCENT);
+        if (raw) {
+            g.text(font, "Everything in the item's custom_data", 6, 27, PanelButton.TEXT_MUTED);
+        } else if (selected < binds.size()) {
+            g.text(font, actionsLabel, labelX, actionsLabelY, PanelButton.TEXT_MUTED);
+            g.text(font, "Click to insert", labelX, variablesLabelY, PanelButton.TEXT_MUTED);
+        } else {
+            g.text(font, "Press + for a new bind, or Ideas for ready-made ones.", Math.clamp(width / 3, 110, 190) + 14, 32, PanelButton.TEXT_MUTED);
+        }
+        if (System.currentTimeMillis() < statusUntil) {
+            int w = font.width(status), y = height - 38;
+            g.fill(width / 2 - w / 2 - 4, y - 2, width / 2 + w / 2 + 4, y + 10, 0xE0000000);
+            g.centeredText(font, status, width / 2, y, statusColor);
+        }
+    }
+}

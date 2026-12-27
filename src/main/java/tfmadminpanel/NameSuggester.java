@@ -1,0 +1,314 @@
+package tfmadminpanel;
+
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.context.ParsedCommandNode;
+import com.mojang.brigadier.context.StringRange;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.CommandSuggestions;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
+import tfmadminpanel.mixin.ChatScreenAccessor;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+/**
+ * Command suggestions without waiting for the server.
+ *
+ * <p>For plugin commands the game asks the server again on every key press and shows nothing until it
+ * answers, which takes seconds when it lags. Player names are in the tab list already and options are in
+ * {@link ArgOptions}, so those are offered at once, and the server's answer is merged in when it arrives.
+ */
+public final class NameSuggester {
+    private static final long CACHE_MS = 10_000L;
+    /** How long to wait for the server on arguments that might not be a player. */
+    private static final long UNSURE_WAIT_MS = 300L;
+    private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
+    private static final Pattern CO_USER = Pattern.compile("(?:u|user|users):", Pattern.CASE_INSENSITIVE);
+
+    /** Commands from other plugins whose first argument is a player. */
+    private static final List<String> OTHER_COMMANDS = List.of("msg", "tell", "w", "m", "t", "whisper", "pm", "emsg", "tpa", "tpahere",
+            "tp", "teleport", "tphere", "tpaccept", "tpdeny", "ignore", "unignore", "kill", "heal", "feed", "give", "ec", "enderchest",
+            "burn", "ext", "clear", "gmsp", "god");
+
+    public record Match(String name, String note) {
+    }
+
+    private record Cached(Suggestions suggestions, long time) {
+    }
+
+    private static final Map<String, Cached> CACHE = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) {
+            return size() > 64;
+        }
+    };
+    private static @Nullable Map<String, Set<Integer>> playerArgs;
+
+    private NameSuggester() {
+    }
+
+    // ---------------------------------------------------------------- matching
+
+    /**
+     * Players matching what was typed, best first: names starting with it, names containing it, nicknames
+     * containing it, then players who left recently.
+     */
+    public static List<Match> matches(String typed) {
+        String q = typed.toLowerCase(Locale.ROOT);
+        Minecraft mc = Minecraft.getInstance();
+        List<List<Match>> ranked = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Set<String> seen = new HashSet<>();
+        if (mc.getConnection() != null) {
+            for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+                String name = info.getProfile().name();
+                // Some plugins fill the tab list with fake entries.
+                if (name == null || !USERNAME.matcher(name).matches() || !seen.add(name.toLowerCase(Locale.ROOT))) continue;
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.startsWith(q)) {
+                    ranked.get(0).add(new Match(name, ""));
+                } else if (q.length() >= 2) {
+                    if (lower.contains(q)) {
+                        ranked.get(1).add(new Match(name, ""));
+                        continue;
+                    }
+                    Component display = info.getTabListDisplayName();
+                    String nick = display == null ? "" : IntelStore.stripNoise(display.getString());
+                    if (nick.toLowerCase(Locale.ROOT).contains(q)) ranked.get(2).add(new Match(name, nick));
+                }
+            }
+        }
+        if (!q.isEmpty()) {
+            for (String name : IntelStore.recentPlayers()) {
+                if (name.toLowerCase(Locale.ROOT).startsWith(q) && seen.add(name.toLowerCase(Locale.ROOT))) {
+                    ranked.get(3).add(new Match(name, "offline"));
+                }
+            }
+        }
+        List<Match> out = new ArrayList<>();
+        for (List<Match> group : ranked) {
+            group.sort(Comparator.comparing(Match::name, String.CASE_INSENSITIVE_ORDER));
+            out.addAll(group);
+        }
+        return out;
+    }
+
+    /** If the argument being typed is known to be a player. */
+    static boolean expectsPlayer(String input) {
+        String[] words = (input.startsWith("/") ? input.substring(1) : input).split(" ", -1);
+        String command = words[0].toLowerCase(Locale.ROOT);
+        command = command.substring(command.indexOf(':') + 1);
+        int index = 0;
+        for (int i = 1; i < words.length; i++) {
+            // Flags such as -s don't count, unless one is being typed right now.
+            if (!words[i].startsWith("-") || i == words.length - 1) index++;
+        }
+        return playerArgs().getOrDefault(command, Set.of()).contains(index);
+    }
+
+    private static Map<String, Set<Integer>> playerArgs() {
+        if (playerArgs != null) return playerArgs;
+        Map<String, Set<Integer>> map = new HashMap<>();
+        for (TfmCommands.CmdEntry entry : TfmCommands.ALL) {
+            String[] words = entry.usage().trim().split("\\s+");
+            for (int i = 1; i < words.length; i++) {
+                if (!words[i].equals("{player}")) continue;
+                List<String> names = new ArrayList<>(List.of(entry.aliases().split("\\s*,\\s*")));
+                names.add(words[0]);
+                for (String name : names) {
+                    if (!name.isBlank()) map.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new HashSet<>()).add(i);
+                }
+            }
+        }
+        for (String name : OTHER_COMMANDS) map.computeIfAbsent(name, k -> new HashSet<>()).add(1);
+        playerArgs = map;
+        return map;
+    }
+
+    // ---------------------------------------------------------------- command suggestions
+
+    /** An answer from a moment ago, or null. Saves asking the server again. */
+    public static synchronized @Nullable Suggestions cached(String input) {
+        Cached cached = CACHE.get(input);
+        if (cached == null) return null;
+        if (System.currentTimeMillis() - cached.time() > CACHE_MS) {
+            CACHE.remove(input);
+            return null;
+        }
+        return cached.suggestions();
+    }
+
+    private static synchronized void remember(String input, Suggestions suggestions) {
+        CACHE.put(input, new Cached(suggestions, System.currentTimeMillis()));
+    }
+
+    /**
+     * Never waits: the game shows nothing at all, not even subcommands it knows, until every part has answered.
+     *
+     * @param context the command up to the cursor
+     * @param server  the server's pending answer, which is added once it's there
+     */
+    public static CompletableFuture<Suggestions> complete(CommandContext<?> context, CompletableFuture<Suggestions> server) {
+        String input = context.getInput();
+        int start = input.lastIndexOf(' ') + 1;
+        if (start == 0) return server;
+        String word = input.substring(start);
+        int inner = innerCommand(input);
+        String spot = inner > 0 ? null : ArgOptions.spot(serverName(), input, literals(context));
+        boolean guess = inner == 0 && !word.isEmpty() && !word.contains(":") && (spot == null || !ArgOptions.known(spot));
+
+        Suggestions local = local(context, inner, spot,false);
+        server.whenComplete((answer, error) -> {
+            if (error != null || answer == null) return; // replaced by a newer request
+            if (spot != null) ArgOptions.learn(spot, word, start, answer, knownPlayers());
+            // Built again, without what the server just showed to be out of date.
+            Suggestions merged = merge(input, answer, local(context, inner, spot,false));
+            Suggestions shown = cached(input);
+            remember(input, merged);
+            if (!texts(merged).equals(texts(shown == null ? local : shown))) Minecraft.getInstance().execute(() -> refresh(input));
+        });
+        if (guess) {
+            // Might be a player. Given a moment first, so a quick server isn't preceded by wrong names.
+            CompletableFuture.delayedExecutor(UNSURE_WAIT_MS, TimeUnit.MILLISECONDS, Minecraft.getInstance()).execute(() -> {
+                if (server.isDone()) return;
+                Suggestions guessed = local(context, inner, spot,true);
+                if (texts(guessed).equals(texts(local))) return;
+                remember(input, guessed);
+                refresh(input);
+            });
+        }
+        return CompletableFuture.completedFuture(local);
+    }
+
+    /** Everything that can be suggested without the server. */
+    private static Suggestions local(CommandContext<?> context, int inner, @Nullable String spot, boolean guessPlayer) {
+        String input = context.getInput();
+        int start = input.lastIndexOf(' ') + 1;
+        String word = input.substring(start);
+        String line = inner > 0 ? "/" + input.substring(inner) : input;
+        StringRange range = StringRange.between(start, input.length());
+        List<Suggestion> out = new ArrayList<>();
+        if (inner > 0 && start == inner) {
+            for (String command : commandNames(context)) if (command.startsWith(word.toLowerCase(Locale.ROOT))) out.add(new Suggestion(range, command));
+        }
+        if (spot != null) for (String option : ArgOptions.matching(spot, word)) out.add(new Suggestion(range, option));
+
+        // CoreProtect: u:name and u:name,name
+        boolean coUser = CO_USER.matcher(word).lookingAt();
+        String before = coUser ? word.substring(0, Math.max(word.lastIndexOf(':'), word.lastIndexOf(',')) + 1) : "";
+        if (guessPlayer || coUser || !word.contains(":") && (expectsPlayer(line) || spot != null && ArgOptions.takesPlayers(spot))) {
+            for (Match match : matches(word.substring(before.length()))) {
+                String text = before + match.name();
+                out.add(match.note().isEmpty() ? new Suggestion(range, text) : new Suggestion(range, text, Component.literal(match.note())));
+            }
+        }
+        Suggestions suggestions = new Suggestions(range, out);
+
+        int reasonAt = ArgOptions.reasonStart(line);
+        if (reasonAt < 0) return suggestions;
+        if (inner > 0) reasonAt += inner - 1;
+        String typed = input.substring(reasonAt).toLowerCase(Locale.ROOT);
+        StringRange reasonRange = StringRange.between(reasonAt, input.length());
+        List<Suggestion> reasons = new ArrayList<>();
+        for (String reason : AdminPresets.get().reasons) {
+            if (reason.toLowerCase(Locale.ROOT).contains(typed) && !reason.equalsIgnoreCase(typed)) reasons.add(new Suggestion(reasonRange, reason));
+        }
+        return merge(input, suggestions, new Suggestions(reasonRange, reasons));
+    }
+
+    /** Where the command starts that another one runs, as in /gcmd player command, or 0. */
+    static int innerCommand(String input) {
+        int at = input.startsWith("/") ? 1 : 0;
+        String[] words = input.substring(at).split(" ", -1);
+        String command = words[0].toLowerCase(Locale.ROOT);
+        int skip = switch (command.substring(command.indexOf(':') + 1)) {
+            case "wildcard" -> 1;
+            case "gcmd", "sudo" -> 2;
+            default -> 0;
+        };
+        if (skip == 0 || words.length <= skip) return 0;
+        for (int i = 0; i < skip; i++) at += words[i].length() + 1;
+        return at;
+    }
+
+    private static List<String> commandNames(CommandContext<?> context) {
+        List<String> out = new ArrayList<>();
+        for (CommandNode<?> node : context.getRootNode().getChildren()) {
+            if (!node.getName().contains(":")) out.add(node.getName());
+        }
+        return out;
+    }
+
+    /** Where the words start that the command tree names, such as subcommands. */
+    private static Set<Integer> literals(CommandContext<?> context) {
+        Set<Integer> out = new HashSet<>();
+        for (CommandContext<?> part = context; part != null; part = part.getChild()) {
+            for (ParsedCommandNode<?> node : part.getNodes()) {
+                if (node.getNode() instanceof LiteralCommandNode<?>) out.add(node.getRange().getStart());
+            }
+        }
+        return out;
+    }
+
+    private static String serverName() {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+        return server == null ? "local" : server.ip.toLowerCase(Locale.ROOT);
+    }
+
+    private static Set<String> knownPlayers() {
+        Set<String> out = new HashSet<>();
+        if (Minecraft.getInstance().getConnection() != null) {
+            for (PlayerInfo info : Minecraft.getInstance().getConnection().getOnlinePlayers()) out.add(info.getProfile().name().toLowerCase(Locale.ROOT));
+        }
+        for (String name : IntelStore.recentPlayers()) out.add(name.toLowerCase(Locale.ROOT));
+        return out;
+    }
+
+    private static Set<String> texts(Suggestions suggestions) {
+        Set<String> out = new HashSet<>();
+        for (Suggestion s : suggestions.getList()) out.add(s.getText());
+        return out;
+    }
+
+    /** Ours first, so the list doesn't jump around, then whatever else the server knows. */
+    static Suggestions merge(String input, Suggestions server, Suggestions local) {
+        if (server.isEmpty()) return local;
+        if (local.isEmpty()) return server;
+        if (!server.getRange().equals(local.getRange())) return Suggestions.merge(input, List.of(server, local));
+        // The server's version of the same text may have a tooltip.
+        Map<String, Suggestion> all = new LinkedHashMap<>();
+        for (Suggestion s : local.getList()) all.put(s.getText(), s);
+        for (Suggestion s : server.getList()) all.put(s.getText(), s);
+        return new Suggestions(local.getRange(), new ArrayList<>(all.values()));
+    }
+
+    /** Shows a late answer, if the player is still at the same spot. */
+    private static void refresh(String input) {
+        if (!(Minecraft.getInstance().gui.screen() instanceof ChatScreen chat)) return;
+        ChatScreenAccessor access = (ChatScreenAccessor) chat;
+        EditBox box = access.tfm$input();
+        CommandSuggestions suggestions = access.tfm$suggestions();
+        if (box == null || suggestions == null || !box.getValue().substring(0, box.getCursorPosition()).equals(input)) return;
+        boolean open = suggestions.isVisible();
+        suggestions.updateCommandInfo();
+        if (open && !suggestions.isVisible()) suggestions.showSuggestions(false);
+    }
+}

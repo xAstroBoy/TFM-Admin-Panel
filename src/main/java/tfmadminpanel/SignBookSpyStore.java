@@ -39,6 +39,8 @@ public final class SignBookSpyStore {
         public String rawText;
         public boolean flagged;
         public String flagReason;
+        /** What led to the flag, such as who asked whom for what. */
+        public List<String> flagDetail = List.of();
         public int editCount;
         public final List<String> history = new ArrayList<>();
         public final List<ServerAction> actions = new ArrayList<>();
@@ -68,27 +70,15 @@ public final class SignBookSpyStore {
     private static final Pattern SUS_LINK = Pattern.compile(
             "(?:https?://|discord\\.gg|dsc\\.gg|\\.onion\\b|\\.com\\b|\\.net\\b|\\.org\\b|\\.ru\\b|\\.xyz\\b)",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern SUS_GROOM_AGE = Pattern.compile(
-            "\\b(?:how\\s+old|your\\s+age|ur\\s+age|what\\s+grade|are\\s+you\\s+a\\s+(?:girl|boy|kid|minor)|r\\s+u\\s+a\\s+(?:girl|boy|kid)|u\\s+a\\s+(?:girl|boy)|boy\\s+or\\s+girl|girl\\s+or\\s+boy|a/s/l|asl\\?|(?:i'?m|im|i\\s+am)\\s+(?:[7-9]|1[0-4])\\s*(?:yo|yrs?|years?\\s+old|and\\b|$))\\b",
-            Pattern.CASE_INSENSITIVE);
-    private static final Pattern SUS_PII_LOC = Pattern.compile(
-            "\\b(?:where\\s+(?:do\\s+you|r\\s+u|are\\s+you)\\s+(?:live|from)|what\\s+(?:city|state|school)|my\\s+school|send\\s+(?:a\\s+)?pic|face\\s+reveal|what\\s+do\\s+you\\s+look\\s+like|real\\s+name|phone\\s+number|my\\s+number|home\\s+address|hear\\s+your\\s+voice)\\b",
-            Pattern.CASE_INSENSITIVE);
-    private static final Pattern SUS_OFFSITE = Pattern.compile(
-            "\\b(?:discord|snapchat|snap\\s*me|my\\s*snap|instagram|insta\\b|tiktok|telegram|whatsapp|skype|kik|dm\\s*me|pm\\s*me|add\\s*me\\s*on|voice\\s*chat|call\\s*me)\\b",
-            Pattern.CASE_INSENSITIVE);
-    private static final Pattern SUS_EDATE = Pattern.compile(
-            "\\b(?:abc\\s+for\\s+(?:a\\s+)?(?:gf|bf|girlfriend|boyfriend)|(?:looking|need|want)\\s+(?:for\\s+)?(?:a\\s+)?(?:gf|bf|girlfriend|boyfriend)|wanna\\s+date|will\\s+you\\s+date|be\\s+my\\s+(?:gf|bf|girlfriend|boyfriend)|e-?date|edating|marry\\s+me|have\\s+a\\s+crush|kiss\\s+me|hug\\s+me|love\\s+you|babygirl|good\\s+girl|good\\s+boy|my\\s+kitten|don'?t\\s+tell\\s+anyone|secret\\s+between\\s+us|come\\s+to\\s+my\\s+room|in\\s+my\\s+bed|alone\\s+with\\s+you)\\b",
-            Pattern.CASE_INSENSITIVE);
+    // Both are matched on normalized text, see GroomDetector#normalize.
     private static final Pattern SUS_NSFW = Pattern.compile(
-            "\\b(?:nsfw|erp|porn|hentai|nudes?|naked|horny|moan|creampie|cummies|free\\s+head|blowjob|handjob|cum|cock|pussy|boobs|tits|strip|dox|ddos|swat|nigger|nigga|faggot|kys|kill\\s+yourself)\\b",
-            Pattern.CASE_INSENSITIVE);
+            "\\b(?:nsfw|erp|porn|hentai|nudes?|naked|horny|creampie|cummies|free head|blowjob|handjob|cum|cock|pussy|boobs|tits|nigger|nigga|faggot|kys|kill your ?self)\\b");
+    /** Only threats: people also warn each other about doxxing. */
+    private static final Pattern SUS_THREAT = Pattern.compile(
+            "\\b(?:i will|i can|i am (?:gonna|going to)|we will|gonna|imma) (?:\\w+ ){0,2}(?:dox|ddos|swat)\\b");
 
-    private static final java.util.Map<String, java.util.LinkedHashSet<String>> PLAYER_FLAGS = new java.util.HashMap<>();
-    private static final java.util.Map<String, Long> PLAYER_FLAG_TIME = new java.util.HashMap<>();
-    private static String lastSignPlayer = "";
-    private static long lastSignMs = 0L;
-    private static int alternatingSignTurns = 0;
+    /** Follows whole conversations, so it keeps its state even when the feed is cleared. */
+    private static final GroomDetector DETECTOR = new GroomDetector();
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final int MAX_ENTRIES = 120;
@@ -124,10 +114,9 @@ public final class SignBookSpyStore {
             if (kind == null) return message;
             if (clean.startsWith("[SIGN") || clean.startsWith("[BOOK")) return message;
 
-            boolean flagged = findFlagReason(clean) != null;
-            String tag = kind == Kind.SIGN
-                    ? (flagged ? "[SIGN!] " : "[SIGN] ")
-                    : (flagged ? "[BOOK!] " : "[BOOK] ");
+            Entry captured = findCaptured(clean);
+            boolean flagged = captured != null && captured.flagged;
+            String tag = "[" + kind + (flagged ? " " + captured.flagReason : "") + "] ";
             ChatFormatting color = flagged ? ChatFormatting.RED
                     : (kind == Kind.SIGN ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE);
 
@@ -178,38 +167,10 @@ public final class SignBookSpyStore {
         extractStyles(message, actions, hoverBuf);
         String hoverPreview = hoverBuf.toString().trim();
 
-        String flagReason = findFlagReason(summary + " " + hoverPreview);
         long now = System.currentTimeMillis();
-
-        // Behavioral detection: 2 players trading signs back-and-forth within 2 minutes ("Sign Chat")
-        if (kind == Kind.SIGN) {
-            if (!lastSignPlayer.isEmpty() && !lastSignPlayer.equalsIgnoreCase(player) && (now - lastSignMs) <= 120_000L) {
-                alternatingSignTurns++;
-            } else if ((now - lastSignMs) > 120_000L) {
-                alternatingSignTurns = 0;
-            }
-            lastSignPlayer = player;
-            lastSignMs = now;
-            if (flagReason == null && alternatingSignTurns >= 2) {
-                flagReason = "Sign-Chat";
-            }
-        }
-
-        // Multi-category red-flag escalation per player (10-minute rolling window)
-        if (flagReason != null && !"Sign-Chat".equals(flagReason)) {
-            String key = player.toLowerCase(Locale.ROOT);
-            Long prevT = PLAYER_FLAG_TIME.get(key);
-            if (prevT == null || (now - prevT) > 600_000L) {
-                PLAYER_FLAGS.put(key, new java.util.LinkedHashSet<>());
-            }
-            PLAYER_FLAG_TIME.put(key, now);
-            java.util.LinkedHashSet<String> set = PLAYER_FLAGS.computeIfAbsent(key, k -> new java.util.LinkedHashSet<>());
-            for (String f : flagReason.split("\\+")) set.add(f.trim());
-            if (set.size() >= 2) {
-                flagReason = "HIGH:" + String.join("+", set);
-            }
-        }
-
+        GroomDetector.Verdict verdict = DETECTOR.accept(player, summary, now);
+        String flagReason = findFlagReason(summary, verdict);
+        List<String> flagDetail = verdict.detail();
         boolean flagged = flagReason != null;
         String time = LocalTime.now().format(TIME_FMT);
 
@@ -233,6 +194,7 @@ public final class SignBookSpyStore {
                 if (flagged) {
                     latest.flagged = true;
                     latest.flagReason = flagReason;
+                    latest.flagDetail = flagDetail;
                     unreadFlaggedCount++;
                 }
                 unreadCount++;
@@ -241,6 +203,7 @@ public final class SignBookSpyStore {
         }
 
         Entry entry = new Entry(kind, player, time, now, summary, clean, flagged, flagReason, actions, hoverPreview);
+        entry.flagDetail = flagDetail;
         ENTRIES.addFirst(entry);
         while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeLast();
         unreadCount++;
@@ -248,17 +211,23 @@ public final class SignBookSpyStore {
         return entry;
     }
 
-    private static String findFlagReason(String text) {
-        if (text == null || text.isBlank()) return null;
+    private static String findFlagReason(String summary, GroomDetector.Verdict verdict) {
+        // Only what the player wrote: removed lines are often someone else's.
+        String text = String.join(" ", GroomDetector.addedLines(summary));
+        String normalized = GroomDetector.normalize(text);
         List<String> hits = new ArrayList<>();
-        if (SUS_NSFW.matcher(text).find()) hits.add("NSFW");
-        if (SUS_GROOM_AGE.matcher(text).find()) hits.add("AGE/GROOM");
-        if (SUS_EDATE.matcher(text).find()) hits.add("E-DATE");
-        if (SUS_PII_LOC.matcher(text).find()) hits.add("PII/LOC");
-        if (SUS_OFFSITE.matcher(text).find()) hits.add("OFF-SITE");
+        if (verdict.flagged()) hits.add(verdict.reason());
+        if (SUS_NSFW.matcher(normalized).find()) hits.add("NSFW");
+        if (SUS_THREAT.matcher(normalized).find()) hits.add("THREAT");
         if (SUS_LINK.matcher(text).find()) hits.add("LINK");
         if (!IntelStore.extractAllIpsFromLine(text).isEmpty()) hits.add("IP");
         return hits.isEmpty() ? null : String.join("+", hits);
+    }
+
+    /** The feed's entry for a message that was just captured. */
+    private static synchronized Entry findCaptured(String clean) {
+        for (Entry e : ENTRIES) if (e.rawText.equals(clean)) return e;
+        return null;
     }
 
     private static void extractStyles(Component comp, List<ServerAction> actions, StringBuilder hoverBuf) {

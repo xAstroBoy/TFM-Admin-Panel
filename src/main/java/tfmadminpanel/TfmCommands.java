@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Complete catalog of all 103 commands in TotalFreedomMod (verified from source & ranks.json),
- * tagged with category and minimum required rank access.
+ * Every command of TotalFreedomMod (checked against its prod branch and ranks.json, 26 December 2026)
+ * plus the server's other plugins, tagged with category and minimum required rank access.
  */
 public final class TfmCommands {
     public enum Rank {
@@ -53,8 +53,8 @@ public final class TfmCommands {
                 case "protectarea" -> "/protect <list | clear | create|info|update|delete <r>>";
                 case "settings" -> "/settings [toggle | set] <setting> [value...]";
                 case "whitelist" -> "/whitelist <on|off|list|count|add|remove|addall|purge>";
-                case "moblimiter" -> "/moblimiter [on|off|limit|allow|block|global|chunk]";
-                case "saconfig" -> "/saconfig <list|clean|reload|setrank|add|remove|info>";
+                case "moblimiter" -> "/moblimiter [on|off|limit|allow|block|global|chunk|clearglobal|clearchunk]";
+                case "saconfig" -> "/saconfig <list|clean|reload|setrank|rekey <old> <player>|add|remove|info>";
                 case "myadmin" -> "/myadmin <clearips|clearip|setlogin|clearlogin|display>";
                 case "manageworld" -> "/mw <guest|time|weather|wipe> <world> [args...]";
                 case "cmdspy" -> "/cmdspy [ops | admins | all | off | sound <id> | regex <pat|clear>]";
@@ -68,6 +68,19 @@ public final class TfmCommands {
                 case "title" -> "/title [list|info|of|grant|revoke|set|remove]";
                 case "fuckoff" -> "/fuckoff <on [radius=25] | off>";
                 case "invis" -> "/invis [clear]";
+                case "expel" -> "/expel [radius=20] [strength=5]";
+                case "mobpurge" -> "/mobpurge [world] [chunkX chunkZ | batchSize]";
+                case "potion" -> "/potion <list | clear [p] | clearall | add <type> <dur> <amp> [p] | remove <type> [p]>";
+                case "jumppads" -> "/jumppads <on | off | info | mode <mode> | strength <n>>";
+                case "report list" -> "/report list [player] [page]";
+                case "reaction" -> "/reaction toggle <sound | title_bar>";
+                case "reaction blacklist" -> "/reaction blacklist <add <player> | remove <player> | list>";
+                case "wallet" -> "/wallet [player]";
+                case "pay" -> "/pay <player> <amount>";
+                case "baltop" -> "/baltop [page]";
+                case "coinflip" -> "/coinflip <heads | tails> <amount>";
+                case "gravitygun" -> "/gravitygun [optin | optout]";
+                case "portalgun" -> "/portalgun [menu | mode <any | restrictive>]";
                 default -> {
                     String s = usage.startsWith("/") ? usage : "/" + usage;
                     yield s.replace("{player}", "<player>")
@@ -262,7 +275,7 @@ public final class TfmCommands {
         }
     }
 
-    public static final List<String> CATEGORIES = List.of("All", "Punish", "Spy", "Server", "World", "Fun", "Player", "Plugins", "Console");
+    public static final List<String> CATEGORIES = List.of("All", "Punish", "Spy", "Server", "World", "Fun", "Shop", "Player", "Plugins", "Console");
     public static final List<String> RANK_FILTERS = List.of("All", "Player", "OP", "SA", "SrA", "Console");
 
     public static final List<CmdEntry> ALL = List.of(
@@ -298,6 +311,10 @@ public final class TfmCommands {
             new CmdEntry("autotp", "", "Punish", Rank.SA, "autotp {player}", "Toggle auto teleport on join"),
             new CmdEntry("crash", "fuckup", "Punish", Rank.SA, "crash {player}", "Crash the specified player [method]"),
             new CmdEntry("report", "", "Punish", Rank.OP, "report {player} {reason}", "Report a player for admins to see"),
+            new CmdEntry("report list", "", "Punish", Rank.SA, "report list", "List open reports, with click to teleport [player] [page]"),
+            new CmdEntry("report handle", "", "Punish", Rank.SA, "report handle {player}", "Mark a player's reports as handled"),
+            new CmdEntry("shush", "shdwo", "Punish", Rank.SA, "shush {player}", "Silently hide a player's chat from others (run again to undo)"),
+            new CmdEntry("reaction blacklist", "", "Punish", Rank.SA, "reaction blacklist add {player}", "Bar a player from chat reactions: add | remove | list"),
 
             // --- Spy & Chat ---
             new CmdEntry("adminchat", "o, ac", "Spy", Rank.SA, "adminchat ", "Private admin chat (no args toggles on/off)"),
@@ -362,6 +379,7 @@ public final class TfmCommands {
             new CmdEntry("enchant", "", "Player", Rank.OP, "enchant list", "Enchant held item: list | addall | reset | add <ench> [lvl] | remove"),
             new CmdEntry("potion", "", "Player", Rank.OP, "potion list", "Manipulate potion effects (duration in ticks)"),
             new CmdEntry("attributelist", "", "Player", Rank.OP, "attributelist", "List all possible entity attributes"),
+            new CmdEntry("reaction", "", "Player", Rank.PLAYER, "reaction toggle sound", "Turn chat reaction sounds or the title bar on/off"),
             new CmdEntry("admininfo", "si, ai, staffinfo", "Player", Rank.OP, "admininfo", "Information on how to apply for admin"),
 
             // --- Fun ---
@@ -376,14 +394,33 @@ public final class TfmCommands {
             new CmdEntry("cookie", "", "Fun", Rank.SA, "cookie", "For those who have no friends"),
             new CmdEntry("hack", "", "Fun", Rank.OP, "hack", "Easter egg: pretend to hack the server"),
 
+            // --- Economy & Shop (items must be bought in /shop first) ---
+            new CmdEntry("shop", "", "Shop", Rank.PLAYER, "shop", "Browse and buy shop items"),
+            new CmdEntry("wallet", "bal, balance", "Shop", Rank.PLAYER, "wallet {player}", "Check your balance or another player's"),
+            new CmdEntry("pay", "", "Shop", Rank.PLAYER, "pay {player} ", "Pay another player from your wallet"),
+            new CmdEntry("baltop", "", "Shop", Rank.PLAYER, "baltop", "Show the richest players"),
+            new CmdEntry("coinflip", "", "Shop", Rank.PLAYER, "coinflip heads ", "Wager coins on a coin flip"),
+            new CmdEntry("loginmessages", "", "Shop", Rank.PLAYER, "loginmessages", "Browse and select custom login messages"),
+            new CmdEntry("gravitygun", "", "Shop", Rank.PLAYER, "gravitygun", "Get the Gravity Gun, or choose if others may pick you up"),
+            new CmdEntry("gravitygun release", "", "Shop", Rank.SA, "gravitygun release {player}", "Free a player held by a Gravity Gun"),
+            new CmdEntry("portalgun", "", "Shop", Rank.PLAYER, "portalgun", "Get a Portal Gun or configure it"),
+            new CmdEntry("grapplinghook", "", "Shop", Rank.PLAYER, "grapplinghook", "Get a Grappling Hook"),
+            new CmdEntry("chickenlauncher", "", "Shop", Rank.PLAYER, "chickenlauncher", "Get a Chicken Launcher"),
+            new CmdEntry("paintbomb", "", "Shop", Rank.PLAYER, "paintbomb", "Get a Paint Bomb"),
+            new CmdEntry("fireball", "", "Shop", Rank.PLAYER, "fireball", "Get a Fire Ball charge"),
+            new CmdEntry("rideablepearl", "", "Shop", Rank.PLAYER, "rideablepearl", "Get a Rideable Ender Pearl"),
+            new CmdEntry("torrentwhistle", "", "Shop", Rank.PLAYER, "torrentwhistle", "Get a Torrent Whistle"),
+            new CmdEntry("architectsruler", "", "Shop", Rank.PLAYER, "architectsruler", "Get an Architect's Ruler"),
+            new CmdEntry("discoarmour", "", "Shop", Rank.PLAYER, "discoarmour", "Put on your Disco Armour"),
+
             // --- Installed Server Plugins (OpenInv, Essentials, FAWE, LibsDisguises, FancyHolograms, HDB, SkinsRestorer, GSit) ---
             new CmdEntry("openinv", "oi", "Plugins", Rank.SA, "openinv {player}", "[OpenInv] View/edit a player's inventory (online or offline)"),
             new CmdEntry("openender", "oe", "Plugins", Rank.SA, "openender {player}", "[OpenInv] View/edit a player's ender chest"),
             new CmdEntry("searchinv", "si", "Plugins", Rank.SA, "searchinv tnt", "[OpenInv] Search all player inventories for an item"),
             new CmdEntry("searchender", "se", "Plugins", Rank.SA, "searchender tnt", "[OpenInv] Search all ender chests for an item"),
             new CmdEntry("anychest", "ac", "Plugins", Rank.SA, "anychest", "[OpenInv] Toggle opening blocked chests silently"),
-            new CmdEntry("vanish", "v", "Spy", Rank.SA, "vanish", "Toggle TFM 7.0 vanish (session-only, read-only by default, hidden from non-staff)"),
-            new CmdEntry("vanish player", "", "Spy", Rank.SA, "vanish {player}", "Toggle TFM 7.0 vanish for another player"),
+            new CmdEntry("vanish", "v", "Spy", Rank.SA, "vanish", "Toggle vanish (TFM removed its own; only works if another plugin adds it)"),
+            new CmdEntry("vanish player", "", "Spy", Rank.SA, "vanish {player}", "Toggle vanish for another player (needs another plugin, see /vanish)"),
             new CmdEntry("socialspy", "", "Plugins", Rank.SA, "socialspy", "[Essentials] Toggle spying on private messages"),
             new CmdEntry("invsee", "", "Plugins", Rank.SA, "invsee {player}", "[Essentials] Inspect a player's inventory"),
             new CmdEntry("tpo", "", "Plugins", Rank.SA, "tpo {player}", "[Essentials] Force-teleport to a player (bypasses tptoggle)"),

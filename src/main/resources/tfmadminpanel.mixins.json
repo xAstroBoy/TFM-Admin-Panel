@@ -7,7 +7,12 @@
   "client": [
     "BookViewScreenMixin",
     "ChatPatchesContextMenuMixin",
+    "ChatScreenAccessor",
+    "ClientPacketListenerKnockbackMixin",
     "ClientPacketListenerSoundMixin",
+    "FastNameSuggestionsMixin",
+    "ItemBindBlocksMixin",
+    "ItemBindSwingMixin",
     "MultiPlayerGameModeMixin",
     "SkyRendererNullGuardMixin",
     "BotAvatarRendererMixin",

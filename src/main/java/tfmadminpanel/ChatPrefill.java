@@ -28,7 +28,15 @@ public final class ChatPrefill {
         if (resolved.isEmpty()) return "";
         String line = resolved.startsWith("/") ? resolved : "/" + resolved;
         if (script != null && script.endsWith(" ")) line = line + " ";
+        return show(mc, line);
+    }
 
+    /** Prefills a command whose variables are already filled in. */
+    static void prefillLiteral(Minecraft mc, String command) {
+        show(mc, (command.startsWith("/") ? command : "/" + command) + " ");
+    }
+
+    private static String show(Minecraft mc, String line) {
         Screen current = mc.gui.screen();
         if (current instanceof ChatScreen chat) {
             for (GuiEventListener child : chat.children()) {

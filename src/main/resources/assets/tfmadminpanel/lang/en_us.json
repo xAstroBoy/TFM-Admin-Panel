@@ -2,6 +2,9 @@
   "key.category.tfmadminpanel.main": "TFM Admin Panel",
   "key.tfmadminpanel.open": "Open TFM Admin Panel",
   "key.tfmadminpanel.vanish": "Toggle Vanish (/v)",
+  "key.tfmadminpanel.kbguard": "Knockback Guard: off / expel / all",
+  "key.tfmadminpanel.binds": "Edit Item Binds",
+  "gui.tfmadminpanel.binds": "Item Binds",
   "gui.tfmadminpanel.title": "TFM Admin Panel",
   "gui.tfmadminpanel.escape": "TFM Admin"
 }

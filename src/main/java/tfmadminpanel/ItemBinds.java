@@ -1,0 +1,546 @@
+package tfmadminpanel;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Actions bound to an item, stored in its {@code custom_data.tfm_binds}: hitting, using, placing or breaking
+ * with the item in the main hand runs commands. Everything happens on this client.
+ *
+ * <p>Anyone can hand you an item with binds on it, and they'd run as you. So binds only work once you've saved
+ * or allowed them in the bind editor; see {@link #isTrusted}.
+ */
+public final class ItemBinds {
+    public static final String TAG = "tfm_binds";
+    public static final int MAX_ACTIONS = 16;
+    private static final int MAX_WAITING_STEPS = 20;
+    private static final Pattern VARIABLE = Pattern.compile("\\{([a-z0-9]+)}");
+    private static final Pattern WAIT = Pattern.compile("wait\\s+(\\d{1,5})\\s*(ms|s)?", Pattern.CASE_INSENSITIVE);
+
+    public enum Trigger {
+        HIT_PLAYER("hit_player", "Hit player", true, true, false, true),
+        USE_PLAYER("use_player", "Use on player", true, true, false, true),
+        HIT_ENTITY("hit_entity", "Hit mob", false, true, false, true),
+        USE_ENTITY("use_entity", "Use on mob", false, true, false, true),
+        HIT_AIR("hit_air", "Swing at air", false, false, false, false),
+        PLACE_BLOCK("place_block", "Place block", false, false, true, false),
+        BREAK_BLOCK("break_block", "Break block", false, false, true, false),
+        HIT_BLOCK("hit_block", "Punch block", false, false, true, true),
+        USE_BLOCK("use_block", "Use on block", false, false, true, true),
+        USE_AIR("use_air", "Use in air", false, false, false, true);
+
+        public final String id;
+        public final String label;
+        public final boolean player;
+        public final boolean entity;
+        public final boolean block;
+        /** If the normal action can be stopped. Placing and breaking have already happened. */
+        public final boolean stoppable;
+
+        Trigger(String id, String label, boolean player, boolean entity, boolean block, boolean stoppable) {
+            this.id = id;
+            this.label = label;
+            this.player = player;
+            this.entity = entity;
+            this.block = block;
+            this.stoppable = stoppable;
+        }
+
+        static @Nullable Trigger byId(String id) {
+            for (Trigger t : values()) if (t.id.equals(id)) return t;
+            return null;
+        }
+    }
+
+    public enum Needs {NOTHING, PLAYER, ENTITY, BLOCK}
+
+    public record Variable(String name, Needs needs, String help) {
+        public boolean worksWith(Trigger t) {
+            return switch (needs) {
+                case NOTHING -> true;
+                case PLAYER -> t.player;
+                case ENTITY -> t.entity;
+                case BLOCK -> t.block;
+            };
+        }
+    }
+
+    public static final List<Variable> VARIABLES = List.of(
+            new Variable("player", Needs.PLAYER, "The player you hit or used it on"),
+            new Variable("ip", Needs.PLAYER, "Their last known IP, or their name if unknown"),
+            new Variable("range24", Needs.PLAYER, "Their /24 IP range, or their name if unknown"),
+            new Variable("uuid", Needs.ENTITY, "UUID of the player or mob"),
+            new Variable("entity", Needs.ENTITY, "Its type, such as minecraft:pig"),
+            new Variable("ex", Needs.ENTITY, "Its X"),
+            new Variable("ey", Needs.ENTITY, "Its Y"),
+            new Variable("ez", Needs.ENTITY, "Its Z"),
+            new Variable("block", Needs.BLOCK, "The block, such as minecraft:stone"),
+            new Variable("bx", Needs.BLOCK, "The block's X"),
+            new Variable("by", Needs.BLOCK, "The block's Y"),
+            new Variable("bz", Needs.BLOCK, "The block's Z"),
+            new Variable("face", Needs.BLOCK, "The side you clicked, such as north"),
+            new Variable("self", Needs.NOTHING, "Your name"),
+            new Variable("x", Needs.NOTHING, "Your X"),
+            new Variable("y", Needs.NOTHING, "Your Y"),
+            new Variable("z", Needs.NOTHING, "Your Z"),
+            new Variable("world", Needs.NOTHING, "Your dimension, such as minecraft:overworld"),
+            new Variable("item", Needs.NOTHING, "The held item, such as minecraft:stick"),
+            new Variable("nearest", Needs.NOTHING, "The closest other player"),
+            new Variable("random", Needs.NOTHING, "A random other player online"),
+            new Variable("target", Needs.NOTHING, "The TFM panel's current target"),
+            new Variable("reason", Needs.NOTHING, "The TFM panel's reason"),
+            new Variable("duration", Needs.NOTHING, "The TFM panel's duration"),
+            new Variable("clip", Needs.NOTHING, "Text on your clipboard"));
+
+    /** One trigger and what it does. */
+    public static final class Bind {
+        public Trigger trigger = Trigger.HIT_PLAYER;
+        public final List<String> actions = new ArrayList<>();
+        /** Puts the first command in chat to finish by hand, instead of running it. */
+        public boolean fill;
+        /** "any", "yes" or "no". */
+        public String sneak = "any";
+        /** If hitting, using and so on still does what it normally does. */
+        public boolean normal;
+        public int cooldownMs = 600;
+
+        public Bind copy() {
+            return fromTag(toTag());
+        }
+
+        public static Bind of(Trigger trigger, String... actions) {
+            Bind bind = new Bind();
+            bind.trigger = trigger;
+            bind.actions.addAll(List.of(actions));
+            return bind;
+        }
+
+        CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("on", trigger.id);
+            ListTag list = new ListTag();
+            for (String action : actions) if (!action.isBlank()) list.add(StringTag.valueOf(action.trim()));
+            tag.put("do", list);
+            tag.putString("mode", fill ? "fill" : "run");
+            tag.putString("sneak", sneak);
+            tag.putBoolean("normal", normal);
+            tag.putInt("cooldown", cooldownMs);
+            return tag;
+        }
+
+        static @Nullable Bind fromTag(CompoundTag tag) {
+            Trigger trigger = Trigger.byId(tag.getStringOr("on", ""));
+            if (trigger == null) return null;
+            Bind bind = new Bind();
+            bind.trigger = trigger;
+            ListTag list = tag.getListOrEmpty("do");
+            for (int i = 0; i < list.size() && bind.actions.size() < MAX_ACTIONS; i++) {
+                // Control characters separate the parts of the fingerprint.
+                String action = list.getStringOr(i, "").replaceAll("\\p{Cntrl}+", " ").trim();
+                if (!action.isEmpty()) bind.actions.add(action);
+            }
+            bind.fill = tag.getStringOr("mode", "run").equals("fill");
+            String sneak = tag.getStringOr("sneak", "any");
+            bind.sneak = sneak.equals("yes") || sneak.equals("no") ? sneak : "any";
+            bind.normal = tag.getBooleanOr("normal", false);
+            bind.cooldownMs = Math.clamp(tag.getIntOr("cooldown", 600), 0, 60_000);
+            return bind;
+        }
+
+        String fingerprint() {
+            return trigger.id + "\u0001" + String.join("\u0002", actions) + "\u0001" + fill + "\u0001" + sneak + "\u0001" + normal + "\u0001" + cooldownMs;
+        }
+    }
+
+    /** What an action was done to. */
+    public record Target(@Nullable Entity entity, @Nullable BlockPos pos, @Nullable BlockState state, @Nullable Direction face) {
+        public static final Target NONE = new Target(null, null, null, null);
+
+        public static Target of(Entity entity) {
+            return new Target(entity, null, null, null);
+        }
+
+        public static Target of(BlockPos pos, BlockState state, @Nullable Direction face) {
+            return new Target(null, pos, state, face);
+        }
+
+        @Nullable String playerName() {
+            return entity instanceof Player player ? player.getGameProfile().name() : null;
+        }
+    }
+
+    private static final class MissingValue extends Exception {
+        MissingValue(String message) {
+            super(message);
+        }
+    }
+
+    private record Step(String action, long notBefore) {
+    }
+
+    private static final Deque<Step> STEPS = new ArrayDeque<>();
+    private static final Map<String, Long> LAST_FIRED = new HashMap<>();
+    private static long lastWarning;
+
+    private ItemBinds() {
+    }
+
+    // ---------------------------------------------------------------- NBT
+
+    private static CompoundTag root(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data == null ? new CompoundTag() : data.copyTag();
+    }
+
+    /** Every bind of the item, including those of the older single-command tools. */
+    public static List<Bind> read(ItemStack stack) {
+        CustomData data = stack.isEmpty() ? null : stack.get(DataComponents.CUSTOM_DATA);
+        return data == null || data.isEmpty() ? List.of() : read(data.copyTag());
+    }
+
+    public static List<Bind> read(CompoundTag root) {
+        List<Bind> out = new ArrayList<>();
+        ListTag list = root.getListOrEmpty(TAG);
+        for (int i = 0; i < list.size(); i++) {
+            Bind bind = Bind.fromTag(list.getCompoundOrEmpty(i));
+            if (bind != null) out.add(bind);
+        }
+        CompoundTag tool = root.getCompoundOrEmpty(BanHammerHandler.TAG_TOOL);
+        String cmd = tool.getStringOr("cmd", root.getStringOr(BanHammerHandler.TAG_CMD_SHORT, "")).trim();
+        if (!cmd.isEmpty()) {
+            cmd = withPlayer(cmd.replaceAll("\\p{Cntrl}+", " "));
+            String on = tool.getStringOr("trigger", "attack").toLowerCase(Locale.ROOT);
+            for (Trigger trigger : List.of(Trigger.HIT_PLAYER, Trigger.USE_PLAYER)) {
+                boolean hit = trigger == Trigger.HIT_PLAYER;
+                if (!on.equals("both") && hit == on.equals("interact")) continue;
+                Bind bind = Bind.of(trigger, cmd.startsWith("@") || cmd.startsWith("/") ? cmd : "/" + cmd);
+                bind.fill = tool.getStringOr("mode", "run").equalsIgnoreCase("prefill");
+                out.add(bind);
+            }
+        }
+        return out;
+    }
+
+    /** The older tools and /banhammer bind put the hit player last if the command doesn't mention one. */
+    static String withPlayer(String command) {
+        command = command.replace("{target}", "{player}");
+        boolean mentioned = command.startsWith("@") || command.contains("{player}") || command.contains("{ip}") || command.contains("{range");
+        return mentioned ? command : command + " {player}";
+    }
+
+    /** Replaces every bind in the tag, old ones included. */
+    public static void write(CompoundTag root, List<Bind> binds) {
+        root.remove(BanHammerHandler.TAG_TOOL);
+        root.remove(BanHammerHandler.TAG_CMD_SHORT);
+        root.remove(TAG);
+        if (binds.isEmpty()) return;
+        ListTag list = new ListTag();
+        for (Bind bind : binds) list.add(bind.toTag());
+        root.put(TAG, list);
+    }
+
+    public static CompoundTag customData(ItemStack stack) {
+        return root(stack);
+    }
+
+    /** Puts custom data on the held item and, in creative, on the server's copy too. False if the server won't get it. */
+    public static boolean saveToHand(LocalPlayer player, CompoundTag root) {
+        Minecraft mc = Minecraft.getInstance();
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty() || !player.isCreative() || mc.gameMode == null) return false;
+        ItemStack copy = held.copy();
+        if (root.isEmpty()) copy.remove(DataComponents.CUSTOM_DATA);
+        else copy.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        int slot = player.getInventory().getSelectedSlot();
+        player.getInventory().setItem(slot, copy);
+        mc.gameMode.handleCreativeModeItemAdd(copy.copy(), 36 + slot);
+        return true;
+    }
+
+    // ---------------------------------------------------------------- trust
+
+    private static String hash(List<Bind> binds) {
+        StringBuilder all = new StringBuilder();
+        for (Bind bind : binds) all.append(bind.fingerprint()).append('\u0003');
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(all.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** If exactly these binds were saved or allowed on this computer. Any change needs allowing again. */
+    public static boolean isTrusted(List<Bind> binds) {
+        return binds.isEmpty() || AdminPresets.get().trustedBinds.contains(hash(binds));
+    }
+
+    public static void trust(List<Bind> binds) {
+        if (isTrusted(binds)) return;
+        List<String> trusted = AdminPresets.get().trustedBinds;
+        trusted.add(hash(binds));
+        while (trusted.size() > 1000) trusted.removeFirst();
+        AdminPresets.save();
+    }
+
+    // ---------------------------------------------------------------- firing
+
+    /** If a bind of the held item stops this action, without running anything. */
+    public static boolean stops(Trigger trigger) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !AdminPresets.get().banHammerEnabled) return false;
+        List<Bind> binds = read(player.getMainHandItem());
+        if (binds.isEmpty() || !isTrusted(binds)) return false;
+        for (Bind bind : binds) if (matches(bind, trigger, player) && !bind.normal && trigger.stoppable) return true;
+        return false;
+    }
+
+    private static boolean matches(Bind bind, Trigger trigger, LocalPlayer player) {
+        return bind.trigger == trigger && !bind.actions.isEmpty()
+                && (bind.sneak.equals("any") || bind.sneak.equals("yes") == player.isShiftKeyDown());
+    }
+
+    /** Runs the held item's binds for this action. True if the normal action should not happen. */
+    public static boolean fire(Trigger trigger, Target target) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || !AdminPresets.get().banHammerEnabled) return false;
+        List<Bind> binds = read(player.getMainHandItem());
+        if (binds.stream().noneMatch(b -> matches(b, trigger, player))) return false;
+        if (!isTrusted(binds)) {
+            warnUntrusted(player);
+            return false;
+        }
+        boolean stop = false;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < binds.size(); i++) {
+            Bind bind = binds.get(i);
+            if (!matches(bind, trigger, player)) continue;
+            stop |= !bind.normal && trigger.stoppable;
+            String key = i + ":" + trigger.id + ":" + target.playerName();
+            Long last = LAST_FIRED.get(key);
+            if (last != null && now - last < bind.cooldownMs) continue;
+            LAST_FIRED.put(key, now);
+            run(mc, player, bind, target);
+        }
+        return stop;
+    }
+
+    private static void warnUntrusted(LocalPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now - lastWarning < 5000L) return;
+        lastWarning = now;
+        player.sendSystemMessage(Component.literal("[Item Binds] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal("This item has binds you haven't allowed, so nothing ran. Check them in the Item Binds editor (TFM panel, Extras tab) and press Allow.")
+                        .withStyle(ChatFormatting.YELLOW)));
+    }
+
+    private static void run(Minecraft mc, LocalPlayer player, Bind bind, Target target) {
+        String name = target.playerName();
+        List<String> resolved = new ArrayList<>();
+        try {
+            // All of them first: half a sequence is worse than none.
+            for (String action : bind.actions) {
+                String done = resolve(action, target);
+                // "@smartph" alone means the player this was done to.
+                if (name != null && done.startsWith("@") && !done.contains(" ")) done += " " + name;
+                resolved.add(done);
+            }
+        } catch (MissingValue e) {
+            overlay(player, e.getMessage(), ChatFormatting.RED);
+            return;
+        }
+        if (name != null) AdminPresets.targetPlayer = name;
+
+        // Shift swaps between running and filling, unless the bind already uses Shift for something.
+        boolean flip = bind.trigger.player && bind.sneak.equals("any") && player.isShiftKeyDown();
+        if (bind.fill != flip) {
+            for (String action : resolved) {
+                if (action.startsWith("@") || isWait(action) || isChat(action)) continue;
+                ChatPrefill.prefillLiteral(mc, action);
+                return;
+            }
+        }
+        if (STEPS.size() + resolved.size() > MAX_WAITING_STEPS) {
+            overlay(player, "Too many bind actions waiting", ChatFormatting.RED);
+            return;
+        }
+        long at = System.currentTimeMillis();
+        for (String action : resolved) {
+            Matcher wait = WAIT.matcher(action);
+            if (wait.matches()) {
+                long amount = Long.parseLong(wait.group(1));
+                at += "ms".equalsIgnoreCase(wait.group(2)) ? amount : amount * 1000L;
+                continue;
+            }
+            STEPS.addLast(new Step(action, at));
+            if (name != null && !action.startsWith("@") && !isChat(action)) {
+                BanHammerHandler.sendWhackReceipt(mc, "Bind", name, stripSlash(action));
+            }
+        }
+        overlay(player, bind.trigger.label + (name == null ? "" : " " + name) + ": " + resolved.getFirst(), ChatFormatting.AQUA);
+    }
+
+    private static boolean isWait(String action) {
+        return WAIT.matcher(action).matches();
+    }
+
+    private static boolean isChat(String action) {
+        return action.regionMatches(true, 0, "chat:", 0, 5);
+    }
+
+    private static String stripSlash(String command) {
+        return command.startsWith("/") ? command.substring(1).trim() : command.trim();
+    }
+
+    /** Called every client tick. */
+    static void tick(Minecraft mc) {
+        if (mc.player == null || mc.getConnection() == null) {
+            STEPS.clear();
+            return;
+        }
+        // One at a time and only once the last command is out, so chat can't overtake commands.
+        if (!STEPS.isEmpty() && AdminPresets.allSent() && STEPS.getFirst().notBefore() <= System.currentTimeMillis()) {
+            String action = STEPS.removeFirst().action();
+            if (isChat(action)) {
+                String text = action.substring(5).trim();
+                if (!text.isEmpty()) mc.getConnection().sendChat(text.length() > 256 ? text.substring(0, 256) : text);
+            } else if (action.startsWith("@")) {
+                runInternal(mc, action);
+            } else {
+                AdminPresets.enqueue(stripSlash(action));
+            }
+        }
+    }
+
+    private static void runInternal(Minecraft mc, String action) {
+        String[] parts = action.split("\\s+", 2);
+        String argument = parts.length > 1 ? parts[1] : AdminPresets.targetPlayer;
+        if (argument == null || argument.isBlank()) {
+            overlay(mc.player, parts[0] + " needs a player, such as " + parts[0] + " {player}", ChatFormatting.RED);
+            return;
+        }
+        switch (parts[0].toLowerCase(Locale.ROOT)) {
+            case "@smartph" -> SmartPhLookup.run(argument);
+            case "@smartalts" -> SmartPhLookup.runAlts(argument);
+            case "@iplookup" -> IpLookupService.lookupPlayerOrIp(argument);
+            case "@ck" -> CreativeKillCheck.check(argument);
+            case "@copy" -> {
+                mc.keyboardHandler.setClipboard(argument);
+                overlay(mc.player, "Copied " + argument, ChatFormatting.AQUA);
+            }
+            default -> overlay(mc.player, "Unknown bind action " + parts[0], ChatFormatting.RED);
+        }
+    }
+
+    private static void overlay(LocalPlayer player, String text, ChatFormatting color) {
+        player.sendOverlayMessage(Component.literal(text).withStyle(color));
+    }
+
+    // ---------------------------------------------------------------- variables
+
+    /** Fills in the variables. Unknown {words} are left alone, as JSON and SNBT use braces too. */
+    private static String resolve(String action, Target target) throws MissingValue {
+        Matcher m = VARIABLE.matcher(action);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String value = value(m.group(1), target);
+            m.appendReplacement(out, Matcher.quoteReplacement(value == null ? m.group() : value));
+        }
+        m.appendTail(out);
+        return out.toString().replaceAll("[\\r\\n]+", " ").trim();
+    }
+
+    private static @Nullable String value(String name, Target target) throws MissingValue {
+        LocalPlayer self = Minecraft.getInstance().player;
+        String player = target.playerName();
+        return switch (name) {
+            case "player" -> need(player, "a player");
+            case "ip" -> {
+                String ip = IntelStore.ipFor(need(player, "a player"));
+                yield ip.isEmpty() ? player : ip;
+            }
+            case "range24" -> AdminPresets.toRange24(need(player, "a player"));
+            case "range16" -> AdminPresets.toRange16(need(player, "a player"));
+            case "uuid" -> need(target.entity(), "a player or mob").getUUID().toString();
+            case "entity" -> BuiltInRegistries.ENTITY_TYPE.getKey(need(target.entity(), "a player or mob").getType()).toString();
+            case "ex" -> Integer.toString(need(target.entity(), "a player or mob").blockPosition().getX());
+            case "ey" -> Integer.toString(need(target.entity(), "a player or mob").blockPosition().getY());
+            case "ez" -> Integer.toString(need(target.entity(), "a player or mob").blockPosition().getZ());
+            case "block" -> BuiltInRegistries.BLOCK.getKey(need(target.state(), "a block").getBlock()).toString();
+            case "bx" -> Integer.toString(need(target.pos(), "a block").getX());
+            case "by" -> Integer.toString(need(target.pos(), "a block").getY());
+            case "bz" -> Integer.toString(need(target.pos(), "a block").getZ());
+            case "face" -> need(target.face(), "a block side").getName();
+            case "self" -> self.getGameProfile().name();
+            case "x" -> Integer.toString(self.blockPosition().getX());
+            case "y" -> Integer.toString(self.blockPosition().getY());
+            case "z" -> Integer.toString(self.blockPosition().getZ());
+            case "world" -> self.level().dimension().identifier().toString();
+            case "item" -> BuiltInRegistries.ITEM.getKey(self.getMainHandItem().getItem()).toString();
+            case "nearest" -> need(nearest(self), "another player nearby");
+            case "random" -> need(random(self), "another player online");
+            case "target" -> need(blankToNull(AdminPresets.targetPlayer), "a target picked in the TFM panel");
+            case "reason" -> AdminPresets.reason == null ? "" : AdminPresets.reason.trim();
+            case "duration" -> AdminPresets.duration == null ? "" : AdminPresets.duration.trim();
+            case "time" -> AdminPresets.coTime;
+            case "radius" -> AdminPresets.coRadius;
+            case "clip" -> need(blankToNull(Minecraft.getInstance().keyboardHandler.getClipboard()), "text on the clipboard");
+            default -> null;
+        };
+    }
+
+    private static <T> T need(@Nullable T value, String what) throws MissingValue {
+        if (value == null) throw new MissingValue("This bind needs " + what);
+        return value;
+    }
+
+    private static @Nullable String blankToNull(@Nullable String text) {
+        return text == null || text.isBlank() ? null : text.trim();
+    }
+
+    private static @Nullable String nearest(LocalPlayer self) {
+        Player best = null;
+        for (Player other : self.level().players()) {
+            if (other != self && (best == null || other.distanceToSqr(self) < best.distanceToSqr(self))) best = other;
+        }
+        return best == null ? null : best.getGameProfile().name();
+    }
+
+    private static @Nullable String random(LocalPlayer self) {
+        List<String> names = new ArrayList<>();
+        for (NameSuggester.Match match : NameSuggester.matches("")) {
+            if (!match.name().equals(self.getGameProfile().name())) names.add(match.name());
+        }
+        return names.isEmpty() ? null : names.get(ThreadLocalRandom.current().nextInt(names.size()));
+    }
+}
