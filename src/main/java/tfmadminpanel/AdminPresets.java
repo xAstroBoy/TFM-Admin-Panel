@@ -58,7 +58,7 @@ public final class AdminPresets {
         public boolean botDetectorEnabled = true;
         public boolean botAutoBan = false;
         public boolean signBookOverlayEnabled = true;
-        public boolean hideSignBookInChat = true;
+        public boolean hideSignBookInChat = false;
         public boolean passthroughFlaggedSignBook = true;
         public boolean signBookPinned = false;
         public boolean signBookExpanded = false;

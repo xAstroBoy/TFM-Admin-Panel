@@ -207,6 +207,15 @@ public final class SignBookOverlay extends CompatWidget {
         return active && visible && mx >= getX() && mx < getX() + visW && my >= getY() && my < getY() + visH;
     }
 
+    /** If the open panel can be seen right now: in chat, or pinned while no other screen is open. */
+    public static boolean isOnScreen() {
+        Data d = AdminPresets.get();
+        if (!d.signBookOverlayEnabled || !isExpanded()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() instanceof ChatScreen) return true;
+        return d.signBookPinned && mc.gui.screen() == null && !mc.gui.hud.isHidden();
+    }
+
     /** Draws the pinned dock on the HUD. The open ChatScreen draws its own interactive copy. */
     public static void renderPinned(GuiGraphicsExtractor g) {
         Data d = AdminPresets.get();
@@ -321,6 +330,10 @@ public final class SignBookOverlay extends CompatWidget {
         }
         drawPillBtn(g, font, hideX, y + 3, 46, 13, hideOn ? "Hide:ON" : "Hide:OFF",
                 hideOn ? 0xFF1E523E : 0xFF2B313B, mx, my);
+        if (hit(mx, my, hideX, y + 3, 46, 13)) {
+            hoverTooltip = List.of(Component.literal(hideOn ? "Signs and books stay out of chat while this panel is open"
+                    : "Signs and books also show in chat"), Component.literal("Always saved in config/tfmadminpanel/signspy").withStyle(ChatFormatting.GRAY));
+        }
         drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, 0xFF282E38, mx, my);
         drawPillBtn(g, font, clearX, y + 3, 29, 13, "Clear", 0xFF3E242A, mx, my);
         drawPillBtn(g, font, collapseX, y + 3, 13, 13, "-", 0xFF2B313B, mx, my);
@@ -430,13 +443,14 @@ public final class SignBookOverlay extends CompatWidget {
         int btnY = footerY + 3;
         int btnH = 15;
         int bx = x + 5;
-        int availW = w - 18;
+        int availW = w - 10;
         int gap = 3;
-        int viewW = (int) (availW * 0.24);
-        int tpoW = (int) (availW * 0.20);
-        int phW = (int) (availW * 0.18);
-        int ipW = (int) (availW * 0.18);
-        int copyW = availW - viewW - tpoW - phW - ipW - gap * 4;
+        int viewW = (int) (availW * 0.23);
+        int tpoW = (int) (availW * 0.13);
+        int phW = (int) (availW * 0.10);
+        int ipW = (int) (availW * 0.10);
+        int copyW = (int) (availW * 0.14);
+        int copyAllW = availW - viewW - tpoW - phW - ipW - copyW - gap * 5;
 
         boolean hasView = sel != null && !sel.actions.isEmpty();
         String viewLbl = hasView ? sel.actions.getLast().label() : "View";
@@ -450,6 +464,11 @@ public final class SignBookOverlay extends CompatWidget {
         drawPillBtn(g, font, bx, btnY, ipW, btnH, "IP", sel != null ? 0xFF1E4454 : 0xFF232730, mx, my);
         bx += ipW + gap;
         drawPillBtn(g, font, bx, btnY, copyW, btnH, "Copy", sel != null ? 0xFF2D333E : 0xFF232730, mx, my);
+        bx += copyW + gap;
+        drawPillBtn(g, font, bx, btnY, copyAllW, btnH, "Copy all", sel != null ? 0xFF2D333E : 0xFF232730, mx, my);
+        if (sel != null && hit(mx, my, bx, btnY, copyAllW, btnH)) {
+            hoverTooltip = List.of(Component.literal("Copies everything in this tab, oldest first"));
+        }
 
         // Resize grip in bottom-right corner
         g.fill(x + w - 8, y + h - 3, x + w - 2, y + h - 2, 0xFF4F5A6B);
@@ -620,13 +639,14 @@ public final class SignBookOverlay extends CompatWidget {
                 ? entries.get(selectedIndex) : null;
         if (sel != null && my >= footerY) {
             int bx = x + 5;
-            int availW = w - 18;
+            int availW = w - 10;
             int gap = 3;
-            int viewW = (int) (availW * 0.24);
-            int tpoW = (int) (availW * 0.20);
-            int phW = (int) (availW * 0.18);
-            int ipW = (int) (availW * 0.18);
-            int copyW = availW - viewW - tpoW - phW - ipW - gap * 4;
+            int viewW = (int) (availW * 0.23);
+            int tpoW = (int) (availW * 0.13);
+            int phW = (int) (availW * 0.10);
+            int ipW = (int) (availW * 0.10);
+            int copyW = (int) (availW * 0.14);
+            int copyAllW = availW - viewW - tpoW - phW - ipW - copyW - gap * 5;
             Minecraft mc = Minecraft.getInstance();
 
             if (hit(mx, my, bx, footerY, viewW, FOOTER_H)) {
@@ -655,6 +675,21 @@ public final class SignBookOverlay extends CompatWidget {
                 mc.keyboardHandler.setClipboard(sel.player + ": " + sel.summary);
                 if (mc.player != null) {
                     mc.player.sendOverlayMessage(Component.literal("Copied sign/book text").withStyle(ChatFormatting.AQUA));
+                }
+                return true;
+            }
+            bx += copyW + gap;
+            if (hit(mx, my, bx, footerY, copyAllW, FOOTER_H)) {
+                StringBuilder all = new StringBuilder();
+                for (Entry e : entries.reversed()) {
+                    all.append('[').append(e.time).append("] ");
+                    if (e.kind == Kind.BOOK) all.append("[BOOK] ");
+                    if (e.flagged) all.append('[').append(e.flagReason).append("] ");
+                    all.append(e.player).append(e.editCount > 1 ? " x" + e.editCount : "").append(": ").append(e.summary).append('\n');
+                }
+                mc.keyboardHandler.setClipboard(all.toString());
+                if (mc.player != null) {
+                    mc.player.sendOverlayMessage(Component.literal("Copied " + entries.size() + " signs/books").withStyle(ChatFormatting.AQUA));
                 }
                 return true;
             }

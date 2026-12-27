@@ -17,7 +17,8 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - **`Noob: <target>`** (Gold, prefill-only): compact duration dropdown (`5m`, `30m`, `1h`, `6h`, `24h`) that pastes `/noob -rb <player> <time> ` into chat without auto-sending or auto-filling a reason.
   - **`Danger: <target>`** (Red, prefill-only): `/gtfo -s`, `/noob -rb`, `/smite`, `/banname`, `/unban`, `/unban -r`, and `/banip <r24>` — always pastes into chat, never auto-sends.
 - **Sign & Book Spy Extractor Drawer:**
-  - Hides SignSpy & BookSpy from main chat by default (`Hide:ON/OFF` toggle) into a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews.
+  - Collects SignSpy & BookSpy messages in a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews. With `Hide:ON`, they stay out of main chat, but only while the panel is open on screen.
+  - Every sign and book is saved to `config/tfmadminpanel/signspy/<date>.log`, and hidden ones still go to the game's log. `Copy all` copies the whole tab.
   - Thumbtack button in the `Sign/Book` header pins it to the HUD so it stays on screen after chat is closed (display only; open chat to interact).
   - Collapses rapid consecutive edits, filters by `All` / `Signs` / `Books` / `Flagged`, and flags `NSFW`, `THREAT`, `LINK` and `IP`.
   - **Grooming detection** follows whole sign conversations instead of single words: who asks whom for their age, home, socials, photos or secrecy, and whether the other player said they're a minor. Flags are `GROOM?`, `GROOM!`, `MINOR+GROOM` (a minor just gave their age to a suspect), `PROBING`, `PII-LEAK`, `INTIMATE`, `SECRECY`, `CONTACT` and `E-DATE`. Hover a flagged row to see what led to it. A flag is a reason to look, not proof.

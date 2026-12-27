@@ -6,8 +6,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tfmadminpanel.compat.LoaderPlatform;
+import tfmadminpanel.ui.SignBookOverlay;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -77,6 +86,7 @@ public final class SignBookSpyStore {
     private static final Pattern SUS_THREAT = Pattern.compile(
             "\\b(?:i will|i can|i am (?:gonna|going to)|we will|gonna|imma) (?:\\w+ ){0,2}(?:dox|ddos|swat)\\b");
 
+    private static final Logger LOGGER = LoggerFactory.getLogger("tfmadminpanel");
     /** Follows whole conversations, so it keeps its state even when the feed is cleared. */
     private static final GroomDetector DETECTOR = new GroomDetector();
 
@@ -99,11 +109,13 @@ public final class SignBookSpyStore {
             if (captured == null) return true;
 
             AdminPresets.Data cfg = AdminPresets.get();
-            if (!cfg.hideSignBookInChat) {
-                return true;
-            }
-            // If flagged and passthrough is enabled, let it through to main chat so admins don't miss it
-            return captured.flagged && cfg.passthroughFlaggedSignBook;
+            // Only left out of chat while the panel shows it instead.
+            boolean shown = !cfg.hideSignBookInChat || !SignBookOverlay.isOnScreen()
+                    // If flagged and passthrough is enabled, let it through to main chat so admins don't miss it
+                    || captured.flagged && cfg.passthroughFlaggedSignBook;
+            // The game only logs what gets to chat.
+            if (!shown) LOGGER.info("[System] [CHAT] [{}] {}", captured.kind, message.getString());
+            return shown;
         });
 
         // 2) When shown in main chat, add a distinct [SIGN] / [BOOK] badge so it never blends in
@@ -173,6 +185,7 @@ public final class SignBookSpyStore {
         List<String> flagDetail = verdict.detail();
         boolean flagged = flagReason != null;
         String time = LocalTime.now().format(TIME_FMT);
+        log(time, kind + (flagged ? " " + flagReason : ""), clean, hoverPreview);
 
         // Only collapse exact duplicate spam (same player + same text within 10s); append all distinct edits like a chatlog
         if (!ENTRIES.isEmpty()) {
@@ -209,6 +222,19 @@ public final class SignBookSpyStore {
         unreadCount++;
         if (flagged) unreadFlaggedCount++;
         return entry;
+    }
+
+    /** Every sign and book, repeats too, in a file per day. The hover text has what the line itself cuts short. */
+    private static void log(String time, String kind, String line, String hover) {
+        Path file = LoaderPlatform.configDir().resolve("tfmadminpanel").resolve("signspy").resolve(LocalDate.now() + ".log");
+        StringBuilder out = new StringBuilder("[" + time + "] [" + kind + "] " + line.replace("\n", " | ") + "\n");
+        if (!hover.isEmpty()) hover.lines().forEach(l -> out.append("    ").append(l).append('\n'));
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, out, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            LOGGER.warn("Could not write the sign spy log: {}", out, e);
+        }
     }
 
     private static String findFlagReason(String summary, GroomDetector.Verdict verdict) {
