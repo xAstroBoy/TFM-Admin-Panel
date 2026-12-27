@@ -337,13 +337,48 @@ public final class ItemBinds {
         if (scope == Scope.ITEM && bindId(stack) == null && slot < 0 && !keptElsewhere) return null;
 
         if (!store(stack, scope, own, binds)) return null;
-        if (slot >= 0) {
-            player.getInventory().setItem(slot, after.copy());
-            // Creative slot numbers: hotbar 36-44, armor 8-5, offhand 45.
-            int menuSlot = slot < 9 ? 36 + slot : slot < 36 ? slot : slot < 40 ? 44 - slot : 45;
-            gameMode.handleCreativeModeItemAdd(after.copy(), menuSlot);
-        }
+        if (slot >= 0) give(Minecraft.getInstance(), player, slot, after);
         return new Saved(after, slot >= 0 || ItemStack.matches(stack, after));
+    }
+
+    /**
+     * Turns binds saved for a name or a type by an older version into binds for this item only, the first time a
+     * matching item is held in creative. Every matching item carried then gets the same id.
+     */
+    private static void convertOld(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.gameMode == null || !player.isCreative() || mc.gui.screen() != null) return;
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty()) return;
+        Source source = find(held).source();
+        if (source != Source.NAME && source != Source.TYPE) return;
+        String item = id(held), name = source == Source.NAME ? nameOf(held) : null;
+        BindStore.Entry old = BindStore.old(item, name);
+        if (old == null) return;
+        String own = UUID.randomUUID().toString();
+        BindStore.put("", own, old.binds);
+        old.converted = true;
+        if (!BindStore.save()) {
+            old.converted = false;
+            BindStore.put("", own, null);
+            return;
+        }
+        for (int slot = 0; slot <= 40; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.isEmpty() || bindId(stack) != null || !id(stack).equals(item)
+                    || name != null && !name.equals(nameOf(stack))) continue;
+            ItemStack after = stack.copy();
+            addBindId(after, own);
+            give(mc, player, slot, after);
+        }
+        overlay(player, "Item binds now work on this item only", ChatFormatting.AQUA);
+    }
+
+    private static void give(Minecraft mc, LocalPlayer player, int slot, ItemStack stack) {
+        player.getInventory().setItem(slot, stack.copy());
+        // Creative slot numbers: hotbar 36-44, armor 8-5, offhand 45.
+        int menuSlot = slot < 9 ? 36 + slot : slot < 36 ? slot : slot < 40 ? 44 - slot : 45;
+        mc.gameMode.handleCreativeModeItemAdd(stack.copy(), menuSlot);
     }
 
     /** Where this exact stack is, the selected slot first, or -1. */
@@ -563,6 +598,7 @@ public final class ItemBinds {
             STEPS.clear();
             return;
         }
+        convertOld(mc);
         // One at a time and only once the last command is out, so chat can't overtake commands.
         if (!STEPS.isEmpty() && AdminPresets.allSent() && STEPS.getFirst().notBefore() <= System.currentTimeMillis()) {
             String action = STEPS.removeFirst().action();

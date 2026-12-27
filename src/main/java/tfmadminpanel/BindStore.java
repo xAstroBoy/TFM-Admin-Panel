@@ -28,6 +28,11 @@ final class BindStore {
         /** Empty if binds that would otherwise apply were removed. */
         List<Bind> binds = new ArrayList<>();
 
+        /** Saved since binds could be for one item. Name and type entries without this are converted. */
+        boolean chosen;
+        /** Moved to one item. Ignored, but left in the file in case the item loses its id. */
+        boolean converted;
+
         boolean isFor(String item, @Nullable String name) {
             return this.item.equals(item) && Objects.equals(this.name, name);
         }
@@ -44,20 +49,29 @@ final class BindStore {
 
     /** The binds saved for exactly this item and name, or null if there's no entry. */
     static @Nullable List<Bind> get(String item, @Nullable String name) {
-        for (Entry entry : entries()) if (entry.isFor(item, name)) return entry.binds;
+        for (Entry entry : entries()) if (!entry.converted && entry.isFor(item, name)) return entry.binds;
         return null;
     }
 
     /** Sets the binds of an item and name; null removes the entry. Needs {@link #save} afterwards. */
     static void put(String item, @Nullable String name, @Nullable List<Bind> binds) {
         List<Entry> all = entries();
-        all.removeIf(entry -> entry.isFor(item, name));
+        all.removeIf(entry -> !entry.converted && entry.isFor(item, name));
         if (binds == null) return;
         Entry entry = new Entry();
         entry.item = item;
         entry.name = name;
+        entry.chosen = true;
         for (Bind bind : binds) entry.binds.add(bind.copy());
         all.add(entry);
+    }
+
+    /** The entry for exactly this item and name, if it's from before binds could be for one item. */
+    static @Nullable Entry old(String item, @Nullable String name) {
+        for (Entry entry : entries()) {
+            if (!entry.chosen && !entry.converted && !entry.binds.isEmpty() && entry.isFor(item, name)) return entry;
+        }
+        return null;
     }
 
     static List<Entry> snapshot() {
