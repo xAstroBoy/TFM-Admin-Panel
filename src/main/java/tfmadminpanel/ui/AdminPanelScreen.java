@@ -963,10 +963,18 @@ public class AdminPanelScreen extends CompatScreen {
                 "EXPEL: /expel and the clownfish can't push you or stop you flying.\n"
                         + "ALL: nothing pushes you, which also breaks jumppads, /orbit and the grappling hook.\n"
                         + "Works on tfreedom.org. A key can be set in Controls.")));
+        y += 22;
+
+        AdminPresets.Data data = AdminPresets.get();
+        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal("Chat Suggestions: " + (data.suggestionsOnTab ? "ON TAB" : "WHILE TYPING")), () -> {
+            data.suggestionsOnTab = !data.suggestionsOnTab;
+            AdminPresets.save();
+            rebuildWidgets();
+        }).selected(data.suggestionsOnTab)).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "ON TAB: the list in chat opens when you press Tab.\nWHILE TYPING: it pops up by itself, like in the normal game.")));
         y += 24;
 
         // Show or hide each chat panel.
-        AdminPresets.Data data = AdminPresets.get();
         // Item Binds, not a panel, at the end of the row.
         int third = (w - 92) / 3;
         panelToggle(x, y, third, "TFM Macros", data.overlayEnabled, () -> data.overlayEnabled = !data.overlayEnabled);

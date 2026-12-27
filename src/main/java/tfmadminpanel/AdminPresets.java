@@ -84,6 +84,8 @@ public final class AdminPresets {
         public String knockbackGuard = "off";
         /** Blocks /crash and /rotate, see {@link CrashGuard}. */
         public boolean crashGuard = false;
+        /** Whether suggestions in chat wait for Tab instead of showing while typing. */
+        public boolean suggestionsOnTab = false;
         /** Hashes of binds on items that were allowed before binds moved to this computer, see {@link ItemBinds#mayRun}. */
         public List<String> trustedBinds = new ArrayList<>();
 

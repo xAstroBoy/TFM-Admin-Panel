@@ -18,6 +18,7 @@
     "MultiPlayerGameModeMixin",
     "SkyRendererNullGuardMixin",
     "CommandColorMixin",
+    "SuggestionsOnTabMixin",
     "TranslatableContentsMixin",
     "BotAvatarRendererMixin",
     "BotPlayerListEntryMixin"
