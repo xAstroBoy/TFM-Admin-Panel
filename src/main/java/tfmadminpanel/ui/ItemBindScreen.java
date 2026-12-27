@@ -24,6 +24,7 @@ import tfmadminpanel.compat.CompatScreen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -70,8 +71,10 @@ public class ItemBindScreen extends CompatScreen {
     private boolean loaded;
     /** The item's own name, or null if it only has the usual one. */
     private @Nullable String name;
-    /** If the binds are for items with that name, rather than for every item of the type. */
-    private boolean byName;
+    /** Which items the binds are for. */
+    private ItemBinds.Scope scope = ItemBinds.Scope.ITEM;
+    /** Takes the saved item, for a caller that is editing its own copy of it. */
+    private @Nullable Consumer<ItemStack> onSaved;
     private List<Bind> binds = new ArrayList<>();
     private int selected;
     private boolean raw;
@@ -105,12 +108,18 @@ public class ItemBindScreen extends CompatScreen {
         load(stack);
     }
 
+    public ItemBindScreen(@Nullable Screen parent, ItemStack stack, Consumer<ItemStack> onSaved) {
+        this(parent, stack);
+        this.onSaved = onSaved;
+    }
+
     private void load(ItemStack stack) {
         loaded = true;
         item = stack.copy();
         name = item.isEmpty() ? null : ItemBinds.nameOf(item);
         ItemBinds.Found found = ItemBinds.find(item);
-        byName = name != null && found.source() != ItemBinds.Source.TYPE;
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) scope = ItemBinds.defaultScope(player, item);
         blocked = !ItemBinds.mayRun(found);
         load(found.binds());
         // Ready to type a command. Left empty, it isn't saved.
@@ -201,18 +210,34 @@ public class ItemBindScreen extends CompatScreen {
 
     /** The button that picks which items the binds are for. */
     private void buildScope(int x, int w) {
-        String every = "every " + ItemBinds.typeName(item);
-        PanelButton scope = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + (byName ? name : every)), () -> {
-            byName = !byName;
+        String type = ItemBinds.typeName(item);
+        String label = switch (scope) {
+            case ITEM -> "this item only";
+            case NAME -> name;
+            case TYPE -> "every " + type;
+        };
+        String help = switch (scope) {
+            case ITEM -> "Only this item and copies of it. It gets a hidden id; the commands stay on your computer.";
+            case NAME -> "Any " + type + " named \"" + name + "\".";
+            case TYPE -> "Every " + type + " without binds of its own.";
+        };
+        PanelButton button = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + label), () -> {
+            scope = nextScope();
             changed = true;
-            if (!byName && ItemBinds.typeHasBinds(item)) show("Saving replaces the binds " + every + " has now", false);
+            if (scope == ItemBinds.Scope.TYPE && ItemBinds.typeHasBinds(item)) show("Saving replaces the binds every " + type + " has now", false);
             rebuildWidgets();
         });
-        scope.active = name != null;
-        addRenderableWidget(scope).setTooltip(Tooltip.create(Component.literal(name == null
-                ? "These work on " + every + " without binds of its own.\nName the item to give it its own."
-                : byName ? "These work on any " + ItemBinds.typeName(item) + " named \"" + name + "\".\nClick for " + every + "."
-                : "These work on " + every + " without binds of its own.\nClick for only those named \"" + name + "\".")));
+        addRenderableWidget(button).setTooltip(Tooltip.create(Component.literal(help + "\nClick to change.")));
+    }
+
+    /** This item, then its name, then its type, skipping what isn't possible. */
+    private ItemBinds.Scope nextScope() {
+        boolean canTag = ItemBinds.bindId(item) != null || minecraft.player != null && minecraft.player.isCreative();
+        return switch (scope) {
+            case ITEM -> name != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
+            case NAME -> ItemBinds.Scope.TYPE;
+            case TYPE -> canTag ? ItemBinds.Scope.ITEM : name != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
+        };
     }
 
     private void buildRaw() {
@@ -485,13 +510,17 @@ public class ItemBindScreen extends CompatScreen {
                 }
             }
         }
-        if (!ItemBinds.save(minecraft.player, item, byName, kept())) {
-            show("Couldn't write config/tfmadminpanel/item_binds.json", false);
+        ItemBinds.Saved saved = ItemBinds.save(minecraft.player, item, scope, kept(), onSaved != null);
+        if (saved == null) {
+            show(scope == ItemBinds.Scope.ITEM ? "Couldn't save. This item only needs creative mode and the item in your inventory"
+                    : "Couldn't write config/tfmadminpanel/item_binds.json", false);
             return;
         }
+        item = saved.item().copy();
+        if (onSaved != null) onSaved.accept(saved.item().copy());
         blocked = false;
         changed = false;
-        show("Saved", true);
+        show(saved.onPlayer() ? "Saved" : "Saved. Now save the item in the editor", true);
         rebuildWidgets();
     }
 
