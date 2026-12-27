@@ -27,7 +27,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Makes the held item run actions when you hit or use it on a player, mob or block, place or break a block, or click in the air. Actions run top to bottom: `/command`, `chat: text`, `wait 1s`, `@copy text`, `@smartph`, `@smartalts`, `@iplookup` and `@ck`.
   - Variables such as `{player}`, `{uuid}`, `{block}`, `{bx}`, `{nearest}` and `{clip}` are one click to insert. The `NBT` view edits the item's whole `custom_data`.
   - Saving needs creative mode. Dropping an item removes its binds.
-  - Binds on items from other players, and on older `tfm_tool` items, don't run until you press `Allow` in the editor.
+  - Items bound with older versions (`tfm_tool` / `tfm_cmd`) keep working without asking, whoever gave them to you. New binds on items from other players don't run until you press `Allow` in the editor.
 - **Instant command suggestions:**
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).

@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
  * with the item in the main hand runs commands. Everything happens on this client.
  *
  * <p>Anyone can hand you an item with binds on it, and they'd run as you. So binds only work once you've saved
- * or allowed them in the bind editor; see {@link #isTrusted}.
+ * or allowed them in the bind editor, except for those of older tools; see {@link #isTrusted}.
  */
 public final class ItemBinds {
     public static final String TAG = "tfm_binds";
@@ -133,6 +133,8 @@ public final class ItemBinds {
         /** If hitting, using and so on still does what it normally does. */
         public boolean normal;
         public int cooldownMs = 600;
+        /** Read from an older tool's tag. Those always ran without asking, so they still do. */
+        private boolean old;
 
         public Bind copy() {
             return fromTag(toTag());
@@ -245,6 +247,7 @@ public final class ItemBinds {
                 if (!on.equals("both") && hit == on.equals("interact")) continue;
                 Bind bind = Bind.of(trigger, cmd.startsWith("@") || cmd.startsWith("/") ? cmd : "/" + cmd);
                 bind.fill = tool.getStringOr("mode", "run").equalsIgnoreCase("prefill");
+                bind.old = true;
                 out.add(bind);
             }
         }
@@ -299,15 +302,20 @@ public final class ItemBinds {
         }
     }
 
-    /** If exactly these binds were saved or allowed on this computer. Any change needs allowing again. */
+    /**
+     * If exactly these binds were saved or allowed on this computer, or all come from an older tool's tag.
+     * Any change needs allowing again.
+     */
     public static boolean isTrusted(List<Bind> binds) {
-        return binds.isEmpty() || AdminPresets.get().trustedBinds.contains(hash(binds));
+        return binds.stream().allMatch(b -> b.old) || AdminPresets.get().trustedBinds.contains(hash(binds));
     }
 
     public static void trust(List<Bind> binds) {
-        if (isTrusted(binds)) return;
         List<String> trusted = AdminPresets.get().trustedBinds;
-        trusted.add(hash(binds));
+        String hash = hash(binds);
+        // Old binds are written in the new form when saved, so they're remembered as well.
+        if (binds.isEmpty() || trusted.contains(hash)) return;
+        trusted.add(hash);
         while (trusted.size() > 1000) trusted.removeFirst();
         AdminPresets.save();
     }
