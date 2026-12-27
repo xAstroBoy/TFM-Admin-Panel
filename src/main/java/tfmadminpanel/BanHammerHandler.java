@@ -379,19 +379,24 @@ public final class BanHammerHandler {
         cmd = ItemBinds.withPlayer(cmd);
         java.util.List<ItemBinds.Bind> binds = java.util.List.of(
                 ItemBinds.Bind.of(ItemBinds.Trigger.HIT_PLAYER, cmd.startsWith("@") ? cmd : "/" + cmd));
-        boolean byName = ItemBinds.nameOf(held) != null;
-        if (!ItemBinds.save(mc.player, held, byName, binds)) return saveFailed();
-        return Component.literal("[BanHammer] Bound " + binds.getFirst().actions.getFirst() + " to " + describe(held, byName)
+        ItemBinds.Scope scope = ItemBinds.defaultScope(mc.player, held);
+        ItemBinds.Saved saved = ItemBinds.save(mc.player, held, scope, binds, false);
+        if (saved == null) return saveFailed();
+        return Component.literal("[BanHammer] Bound " + binds.getFirst().actions.getFirst() + " to " + describe(held, scope)
                         + " (whack=run, Shift+whack=prefill)")
                 .withStyle(ChatFormatting.GREEN);
     }
 
-    private static String describe(ItemStack stack, boolean byName) {
-        return byName ? "\"" + ItemBinds.nameOf(stack) + "\"" : "every " + ItemBinds.typeName(stack);
+    private static String describe(ItemStack stack, ItemBinds.Scope scope) {
+        return switch (scope) {
+            case ITEM -> "this item only";
+            case NAME -> "\"" + ItemBinds.nameOf(stack) + "\"";
+            case TYPE -> "every " + ItemBinds.typeName(stack);
+        };
     }
 
     private static Component saveFailed() {
-        return Component.literal("[BanHammer] Couldn't write item_binds.json, so nothing changed.").withStyle(ChatFormatting.RED);
+        return Component.literal("[BanHammer] Couldn't save the binds, so nothing changed.").withStyle(ChatFormatting.RED);
     }
 
     private static Component cmdUnbind() {
@@ -404,9 +409,11 @@ public final class BanHammerHandler {
         if (found.binds().isEmpty()) {
             return Component.literal("[BanHammer] Held item has no binds.").withStyle(ChatFormatting.GRAY);
         }
-        boolean byName = found.source() != ItemBinds.Source.TYPE && ItemBinds.nameOf(held) != null;
-        String what = describe(held, byName);
-        if (!ItemBinds.save(mc.player, held, byName, java.util.List.of())) return saveFailed();
+        ItemBinds.Scope scope = found.source() == ItemBinds.Source.ID ? ItemBinds.Scope.ITEM
+                : found.source() != ItemBinds.Source.TYPE && ItemBinds.nameOf(held) != null ? ItemBinds.Scope.NAME
+                : ItemBinds.Scope.TYPE;
+        String what = describe(held, scope);
+        if (ItemBinds.save(mc.player, held, scope, java.util.List.of(), false) == null) return saveFailed();
         return Component.literal("[BanHammer] Removed the binds of " + what).withStyle(ChatFormatting.YELLOW);
     }
 

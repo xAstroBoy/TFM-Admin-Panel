@@ -30,6 +30,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -44,6 +45,10 @@ import java.util.regex.Pattern;
  */
 public final class ItemBinds {
     public static final String TAG = "tfm_binds";
+    /** A random id in an item's custom_data. It holds no commands; binds saved for it run for that item alone. */
+    public static final String ID_TAG = "tfm_bind_id";
+    /** Which items saved binds are for. */
+    public enum Scope {ITEM, NAME, TYPE}
     public static final int MAX_ACTIONS = 16;
     private static final int MAX_WAITING_STEPS = 20;
     private static final Pattern VARIABLE = Pattern.compile("\\{([a-z0-9]+)}");
@@ -223,6 +228,8 @@ public final class ItemBinds {
 
     /** Where an item's binds came from. */
     public enum Source {
+        /** Saved for this item alone, found by its id. */
+        ID,
         /** Saved for this item with this name. */
         NAME,
         /** Saved for every item of this type. */
@@ -239,14 +246,42 @@ public final class ItemBinds {
     /** What the item runs. Binds for its name go before those for its type. */
     public static Found find(ItemStack stack) {
         if (stack.isEmpty()) return Found.NOTHING;
+        String own = bindId(stack);
+        List<Bind> saved = own == null ? null : BindStore.get("", own);
+        if (saved != null) return new Found(saved, Source.ID);
         String item = id(stack), name = nameOf(stack);
-        List<Bind> saved = name == null ? null : BindStore.get(item, name);
+        saved = name == null ? null : BindStore.get(item, name);
         if (saved != null) return new Found(saved, Source.NAME);
         saved = BindStore.get(item, null);
         if (saved != null) return new Found(saved, Source.TYPE);
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         List<Bind> old = data == null || data.isEmpty() ? List.of() : read(data.copyTag());
         return old.isEmpty() ? Found.NOTHING : new Found(old, Source.ITEM);
+    }
+
+    public static @Nullable String bindId(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        String own = data == null ? "" : data.copyTag().getStringOr(ID_TAG, "");
+        return own.isEmpty() ? null : own;
+    }
+
+    /** Gives the stack an id if it has none. Other custom_data is kept. */
+    public static void addBindId(ItemStack stack, String own) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        CompoundTag root = data == null ? new CompoundTag() : data.copyTag();
+        root.putString(ID_TAG, own);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    /** What the bind editor starts on: where the binds came from, otherwise this item alone if it can be tagged. */
+    public static Scope defaultScope(LocalPlayer player, ItemStack stack) {
+        return switch (find(stack).source()) {
+            case ID -> Scope.ITEM;
+            case NAME -> Scope.NAME;
+            case TYPE -> Scope.TYPE;
+            default -> player.isCreative() || bindId(stack) != null ? Scope.ITEM
+                    : nameOf(stack) != null ? Scope.NAME : Scope.TYPE;
+        };
     }
 
     private static String id(ItemStack stack) {
@@ -274,37 +309,71 @@ public final class ItemBinds {
         return saved != null && !saved.isEmpty();
     }
 
+    /** The item as it is after saving, and whether the one in the inventory was updated to match. */
+    public record Saved(ItemStack item, boolean onPlayer) {
+    }
+
     /**
-     * Saves the binds on this computer, for the item's name or for every item of its type. Also takes an older
-     * version's binds off the item if it's in the hand and the server accepts changes to it.
+     * Saves the binds on this computer. For {@link Scope#ITEM} the item gets an id in its custom_data, which needs
+     * creative mode. Also takes an older version's binds off the item if the server accepts changes to it.
      *
-     * @return false if the file couldn't be written, in which case nothing has changed
+     * @param keptElsewhere if the caller holds its own copy of the item and will take the id from the result
+     * @return null if nothing was saved
      */
-    public static boolean save(LocalPlayer player, ItemStack stack, boolean byName, List<Bind> binds) {
+    public static @Nullable Saved save(LocalPlayer player, ItemStack stack, Scope scope, List<Bind> binds,
+            boolean keptElsewhere) {
         ItemStack after = stack.copy();
         MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
-        boolean clean = gameMode != null && player.isCreative() && ItemStack.matches(player.getMainHandItem(), stack)
-                && BanHammerHandler.stripBind(after);
-
-        if (!store(after, byName, binds)) return false;
-        if (clean) {
-            int slot = player.getInventory().getSelectedSlot();
-            player.getInventory().setItem(slot, after);
-            gameMode.handleCreativeModeItemAdd(after.copy(), 36 + slot);
+        boolean creative = gameMode != null && player.isCreative();
+        if (creative) BanHammerHandler.stripBind(after);
+        String own = bindId(after);
+        if (scope == Scope.ITEM && own == null) {
+            if (!creative) return null;
+            own = UUID.randomUUID().toString();
+            addBindId(after, own);
         }
-        return true;
+        int slot = creative && !ItemStack.matches(stack, after) ? slotOf(player, stack) : -1;
+        // With nowhere to keep a new id, the binds could never run.
+        if (scope == Scope.ITEM && bindId(stack) == null && slot < 0 && !keptElsewhere) return null;
+
+        if (!store(stack, scope, own, binds)) return null;
+        if (slot >= 0) {
+            player.getInventory().setItem(slot, after.copy());
+            // Creative slot numbers: hotbar 36-44, armor 8-5, offhand 45.
+            int menuSlot = slot < 9 ? 36 + slot : slot < 36 ? slot : slot < 40 ? 44 - slot : 45;
+            gameMode.handleCreativeModeItemAdd(after.copy(), menuSlot);
+        }
+        return new Saved(after, slot >= 0 || ItemStack.matches(stack, after));
+    }
+
+    /** Where this exact stack is, the selected slot first, or -1. */
+    private static int slotOf(LocalPlayer player, ItemStack stack) {
+        int selected = player.getInventory().getSelectedSlot();
+        if (ItemStack.matches(player.getInventory().getItem(selected), stack)) return selected;
+        for (int i = 0; i <= 40; i++) {
+            if (ItemStack.matches(player.getInventory().getItem(i), stack)) return i;
+        }
+        return -1;
     }
 
     /** The part of {@link #save} that concerns the file. */
-    static boolean store(ItemStack stack, boolean byName, List<Bind> binds) {
+    static boolean store(ItemStack stack, Scope scope, @Nullable String own, List<Bind> binds) {
         List<BindStore.Entry> before = BindStore.snapshot();
         String item = id(stack), ownName = nameOf(stack);
-        String name = byName ? ownName : null;
-        // One for the name would hide the one for the type.
-        if (ownName != null) BindStore.put(item, ownName, null);
-        BindStore.put(item, name, null);
-        // Without an empty entry, less specific or older binds would come back.
-        if (!binds.isEmpty() || !find(stack).binds().isEmpty()) BindStore.put(item, name, binds);
+        if (scope == Scope.ITEM) {
+            // Moved from the name to this item: others with the name must stop running them.
+            if (find(stack).source() == Source.NAME) BindStore.put(item, ownName, null);
+            // Kept even when empty, so binds for the name or type don't apply to this item.
+            BindStore.put("", own, binds);
+        } else {
+            String name = scope == Scope.NAME ? ownName : null;
+            // Binds for this item or its name would hide the new ones.
+            if (own != null) BindStore.put("", own, null);
+            if (ownName != null) BindStore.put(item, ownName, null);
+            BindStore.put(item, name, null);
+            // Without an empty entry, less specific or older binds would come back.
+            if (!binds.isEmpty() || !find(stack).binds().isEmpty()) BindStore.put(item, name, binds);
+        }
         if (BindStore.save()) return true;
         BindStore.restore(before);
         return false;
