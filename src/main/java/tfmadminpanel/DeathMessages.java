@@ -78,6 +78,24 @@ public final class DeathMessages {
         return null;
     }
 
+    /**
+     * Whether this name in the message is a mob's. A mob can have any name, such as a player's or a single word, but
+     * the game puts what it is in the name's hover text.
+     */
+    static boolean isMob(Component message, String name) {
+        if (message.getStyle().getHoverEvent() instanceof HoverEvent.ShowEntity show && show.entity().type != EntityTypes.PLAYER
+                && IntelStore.stripNoise(message.getString()).trim().equalsIgnoreCase(name)) return true;
+        if (message.getContents() instanceof TranslatableContents translated) {
+            for (Object arg : translated.getArgs()) {
+                if (arg instanceof Component component && isMob(component, name)) return true;
+            }
+        }
+        for (Component part : message.getSiblings()) {
+            if (isMob(part, name)) return true;
+        }
+        return false;
+    }
+
     /** The account name behind a shown name, which can have a prefix. Null if it isn't a player. */
     private static @Nullable String playerName(Component shown) {
         if (shown.getStyle().getClickEvent() instanceof ClickEvent.SuggestCommand suggest && suggest.command().startsWith("/tell ")) {

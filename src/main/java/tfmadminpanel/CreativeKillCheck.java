@@ -69,7 +69,7 @@ public final class CreativeKillCheck {
             if (overlay || message == null) return message;
             KillInfo kill = DeathMessages.kill(message);
             message = DeathMessages.complete(message);
-            if (kill == null) kill = extractKill(IntelStore.stripNoise(message.getString()).trim());
+            if (kill == null) kill = extractKill(message, message.getString());
             if (kill == null) return message;
 
             RECENT_KILLERS.put(kill.killer().toLowerCase(Locale.ROOT), System.currentTimeMillis());
@@ -123,6 +123,13 @@ public final class CreativeKillCheck {
         if (victim.equalsIgnoreCase(killer)) return null;
         if (NON_PLAYERS.contains(killer.toLowerCase(Locale.ROOT))) return null;
         return new KillInfo(victim, killer);
+    }
+
+    /** As {@link #extractKill(String)}, but not when the message shows that the killer or the victim is a mob with a name. */
+    public static KillInfo extractKill(Component message, String rawLine) {
+        KillInfo kill = extractKill(rawLine);
+        if (kill == null || message == null) return kill;
+        return DeathMessages.isMob(message, kill.killer()) || DeathMessages.isMob(message, kill.victim()) ? null : kill;
     }
 
     /** Returns true if this /whois line should be swallowed (suppressed from chat flood). */

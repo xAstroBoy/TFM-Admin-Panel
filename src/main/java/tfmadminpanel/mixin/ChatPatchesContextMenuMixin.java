@@ -203,7 +203,7 @@ public abstract class ChatPatchesContextMenuMixin {
         if (target == null || target.isBlank()) return;
 
         // 2) TFM Smart Lookups (no ban prefill clutter!)
-        boolean isKillLine = CreativeKillCheck.extractKill(rawLine) != null;
+        boolean isKillLine = CreativeKillCheck.extractKill(selectedLine != null ? selectedLine.content() : null, rawLine) != null;
         Component proxyLabel = Component.literal("TFM: " + target).withStyle(ChatFormatting.GOLD);
         Component smartPhLabel = Component.literal("Smart PH (User+IPs)");
         Component ckLabel = Component.literal("Check Creative Kill (/whois)");
@@ -536,7 +536,7 @@ public abstract class ChatPatchesContextMenuMixin {
 
     @Unique
     private String tfm$resolveTarget(String rawLine, String ip, String uuid) {
-        CreativeKillCheck.KillInfo kill = CreativeKillCheck.extractKill(rawLine);
+        CreativeKillCheck.KillInfo kill = CreativeKillCheck.extractKill(selectedLine != null ? selectedLine.content() : null, rawLine);
         if (kill != null) {
             return IntelStore.cleanTarget(kill.killer());
         }
