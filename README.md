@@ -36,7 +36,6 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - They're found by the item's type and name. The `For` button picks between items with this name and every item of the type.
   - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you. Saving one in the editor moves its binds to your computer. Items with the newer `tfm_binds` tag don't run anything until you save them.
 - **Instant command suggestions:**
-  - Press `Tab` in chat to open the list. It doesn't pop up while you type.
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
   - Player names also match on the middle of a name or a nickname.
