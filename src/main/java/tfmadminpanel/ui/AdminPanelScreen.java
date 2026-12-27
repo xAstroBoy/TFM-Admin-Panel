@@ -957,6 +957,15 @@ public class AdminPanelScreen extends CompatScreen {
                         + "Works on tfreedom.org. A key can be set in Controls.")));
         y += 24;
 
+        // Show or hide each chat panel.
+        AdminPresets.Data data = AdminPresets.get();
+        int third = (w - 8) / 3;
+        panelToggle(x, y, third, "TFM Macros", data.overlayEnabled, () -> data.overlayEnabled = !data.overlayEnabled);
+        panelToggle(x + third + 4, y, third, "PH", data.phHudEnabled, () -> data.phHudEnabled = !data.phHudEnabled);
+        panelToggle(x + (third + 4) * 2, y, third, "Sign Spy", data.signBookOverlayEnabled,
+                () -> data.signBookOverlayEnabled = !data.signBookOverlayEnabled);
+        y += 24;
+
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Shush (toggle)", false, () -> runPlayerCmd("shush {player}")),
                 new ActionBtn("Report List", false, () -> runCmd("report list")),
@@ -999,6 +1008,14 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Orbit Target", false, () -> runPlayerCmd("orbit {player}"))
         );
         layoutGrid(x, y, w, h - (y - 44), 4, actions);
+    }
+
+    private void panelToggle(int x, int y, int w, String name, boolean on, Runnable flip) {
+        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal(name + ": " + (on ? "SHOWN" : "HIDDEN")), () -> {
+            flip.run();
+            AdminPresets.save();
+            rebuildWidgets();
+        }).selected(on));
     }
 
     // ---------------------------------------------------------------- Grid & execution

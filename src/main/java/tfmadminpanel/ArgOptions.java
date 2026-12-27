@@ -156,7 +156,12 @@ final class ArgOptions {
         at += words[0].length() + 1;
         int index = 0;
         for (int i = 1; i < words.length; i++) {
-            if (!words[i].startsWith("-") && ++index == reason) return at;
+            if (!words[i].startsWith("-")) {
+                if (++index == reason) return at;
+                // The duration can be left out, as in /noob -rb name grief.
+                boolean timed = reason == 3 && index == 2;
+                if (timed && !words[i].isEmpty() && !Character.isDigit(words[i].charAt(0))) return at;
+            }
             at += words[i].length() + 1;
         }
         return -1;

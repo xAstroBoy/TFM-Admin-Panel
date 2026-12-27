@@ -228,6 +228,10 @@ public final class NameSuggester {
         String typed = input.substring(reasonAt).toLowerCase(Locale.ROOT);
         StringRange reasonRange = StringRange.between(reasonAt, input.length());
         List<Suggestion> reasons = new ArrayList<>();
+        for (AdminPresets.PolicyReason rule : AdminPresets.POLICY_REASONS) {
+            String text = rule.reasonText();
+            if (rule.matches(typed) && !text.equalsIgnoreCase(typed)) reasons.add(new Suggestion(reasonRange, text, Component.literal(rule.shortLabel())));
+        }
         for (String reason : AdminPresets.get().reasons) {
             if (reason.toLowerCase(Locale.ROOT).contains(typed) && !reason.equalsIgnoreCase(typed)) reasons.add(new Suggestion(reasonRange, reason));
         }
