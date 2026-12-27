@@ -39,6 +39,8 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Player names also match on the middle of a name or a nickname.
 - **Hidden killers in death messages:**
   - Weapons with another damage type (such as starve swords) show as `death.attack.starve.item` or "starved to death". These now name the killer and the weapon: "X starved to death, killed by Y using [ISOH]". Hover the weapon to see it.
+- **Clear all reports:**
+  - `Clear All Reports` (`Extras` tab), `/clearreports`, or `[Handle all]` next to `/report list` reads every page and marks each report as handled. Reports made against other players meanwhile stay open. `/clearreports` again stops it. The reports are kept in the game's log.
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**

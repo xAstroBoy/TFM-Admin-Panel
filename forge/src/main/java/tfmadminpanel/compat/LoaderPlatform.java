@@ -183,6 +183,15 @@ public final class LoaderPlatform {
         RELEASERS.computeIfAbsent(screen, s -> new ArrayList<>()).add(handler);
     }
 
+    public static void registerClearReportsCommand(Supplier<Component> toggle) {
+        RegisterClientCommandsEvent.BUS.addListener(e ->
+                e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal("clearreports")
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(toggle, false);
+                            return 1;
+                        })));
+    }
+
     public static void registerEaglerBotCommand(Supplier<Component> toggleAutoBan, Supplier<Component> toggleDetector) {
         RegisterClientCommandsEvent.BUS.addListener(e ->
                 e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal("eaglerbot")

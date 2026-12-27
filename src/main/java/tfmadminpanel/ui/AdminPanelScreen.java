@@ -15,6 +15,7 @@ import tfmadminpanel.ChatPrefill;
 import tfmadminpanel.ExpelGuard;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.PunishmentHistoryStore;
+import tfmadminpanel.ReportCleaner;
 import tfmadminpanel.ServerFeed;
 import tfmadminpanel.TfmCommands;
 import tfmadminpanel.TfmCommands.CmdEntry;
@@ -968,6 +969,8 @@ public class AdminPanelScreen extends CompatScreen {
 
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Shush (toggle)", false, () -> runPlayerCmd("shush {player}")),
+                // Always asks twice: it can't be undone, and there is nothing to type into chat first.
+                new ActionBtn("Clear All Reports", false, () -> runConfirmed(activeTab + ":Clear All Reports", () -> showOk(ReportCleaner.toggle()))),
                 new ActionBtn("Report List", false, () -> runCmd("report list")),
                 new ActionBtn("Reports: Target", false, () -> runPlayerCmd("report list {player}")),
                 new ActionBtn("Handle Report", false, () -> runPlayerCmd("report handle {player}")),
