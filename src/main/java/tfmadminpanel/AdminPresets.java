@@ -82,7 +82,7 @@ public final class AdminPresets {
         public boolean whackPrefill = true;
         /** One of {@link ExpelGuard#MODES}. */
         public String knockbackGuard = "off";
-        /** Hashes of the item binds that may run, see {@link ItemBinds#isTrusted}. */
+        /** Hashes of binds on items that were allowed before binds moved to this computer, see {@link ItemBinds#mayRun}. */
         public List<String> trustedBinds = new ArrayList<>();
 
         public String getRankFilter() {

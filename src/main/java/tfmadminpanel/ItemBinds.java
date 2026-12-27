@@ -2,6 +2,7 @@ package tfmadminpanel;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,11 +35,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Actions bound to an item, stored in its {@code custom_data.tfm_binds}: hitting, using, placing or breaking
- * with the item in the main hand runs commands. Everything happens on this client.
+ * Actions bound to an item: hitting, using, placing or breaking with the item in the main hand runs commands.
+ * The binds are saved on this computer (see {@link BindStore}) and found by the item's type and name, so the item
+ * itself never changes and the server and other players can't see them.
  *
- * <p>Anyone can hand you an item with binds on it, and they'd run as you. So binds only work once you've saved
- * or allowed them in the bind editor, except for those of older tools; see {@link #isTrusted}.
+ * <p>Older versions kept them in the item's custom_data. Those are still read, but anyone can hand you such an item
+ * and they'd run as you, so newer ones only work once saved in the bind editor; see {@link #mayRun}.
  */
 public final class ItemBinds {
     public static final String TAG = "tfm_binds";
@@ -134,7 +136,7 @@ public final class ItemBinds {
         public boolean normal;
         public int cooldownMs = 600;
         /** Read from an older tool's tag. Those always ran without asking, so they still do. */
-        private boolean old;
+        private transient boolean old;
 
         public Bind copy() {
             return fromTag(toTag());
@@ -217,19 +219,100 @@ public final class ItemBinds {
     private ItemBinds() {
     }
 
+    // ---------------------------------------------------------------- finding and saving
+
+    /** Where an item's binds came from. */
+    public enum Source {
+        /** Saved for this item with this name. */
+        NAME,
+        /** Saved for every item of this type. */
+        TYPE,
+        /** Still in the item's custom_data, from an older version. */
+        ITEM,
+        NONE
+    }
+
+    public record Found(List<Bind> binds, Source source) {
+        private static final Found NOTHING = new Found(List.of(), Source.NONE);
+    }
+
+    /** What the item runs. Binds for its name go before those for its type. */
+    public static Found find(ItemStack stack) {
+        if (stack.isEmpty()) return Found.NOTHING;
+        String item = id(stack), name = nameOf(stack);
+        List<Bind> saved = name == null ? null : BindStore.get(item, name);
+        if (saved != null) return new Found(saved, Source.NAME);
+        saved = BindStore.get(item, null);
+        if (saved != null) return new Found(saved, Source.TYPE);
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        List<Bind> old = data == null || data.isEmpty() ? List.of() : read(data.copyTag());
+        return old.isEmpty() ? Found.NOTHING : new Found(old, Source.ITEM);
+    }
+
+    private static String id(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    }
+
+    /** The item's name without formatting, or null if it's just the usual one of its type. */
+    public static @Nullable String nameOf(ItemStack stack) {
+        String name = plain(stack);
+        return name.isEmpty() || name.equals(typeName(stack)) ? null : name;
+    }
+
+    public static String typeName(ItemStack stack) {
+        return plain(new ItemStack(stack.getItem()));
+    }
+
+    private static String plain(ItemStack stack) {
+        String name = ChatFormatting.stripFormatting(stack.getHoverName().getString());
+        return name == null ? "" : name.trim();
+    }
+
+    /** If saving for every item of the type would replace binds that are there already. */
+    public static boolean typeHasBinds(ItemStack stack) {
+        List<Bind> saved = BindStore.get(id(stack), null);
+        return saved != null && !saved.isEmpty();
+    }
+
+    /**
+     * Saves the binds on this computer, for the item's name or for every item of its type. Also takes an older
+     * version's binds off the item if it's in the hand and the server accepts changes to it.
+     *
+     * @return false if the file couldn't be written, in which case nothing has changed
+     */
+    public static boolean save(LocalPlayer player, ItemStack stack, boolean byName, List<Bind> binds) {
+        ItemStack after = stack.copy();
+        MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
+        boolean clean = gameMode != null && player.isCreative() && ItemStack.matches(player.getMainHandItem(), stack)
+                && BanHammerHandler.stripBind(after);
+
+        if (!store(after, byName, binds)) return false;
+        if (clean) {
+            int slot = player.getInventory().getSelectedSlot();
+            player.getInventory().setItem(slot, after);
+            gameMode.handleCreativeModeItemAdd(after.copy(), 36 + slot);
+        }
+        return true;
+    }
+
+    /** The part of {@link #save} that concerns the file. */
+    static boolean store(ItemStack stack, boolean byName, List<Bind> binds) {
+        List<BindStore.Entry> before = BindStore.snapshot();
+        String item = id(stack), ownName = nameOf(stack);
+        String name = byName ? ownName : null;
+        // One for the name would hide the one for the type.
+        if (ownName != null) BindStore.put(item, ownName, null);
+        BindStore.put(item, name, null);
+        // Without an empty entry, less specific or older binds would come back.
+        if (!binds.isEmpty() || !find(stack).binds().isEmpty()) BindStore.put(item, name, binds);
+        if (BindStore.save()) return true;
+        BindStore.restore(before);
+        return false;
+    }
+
     // ---------------------------------------------------------------- NBT
 
-    private static CompoundTag root(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? new CompoundTag() : data.copyTag();
-    }
-
-    /** Every bind of the item, including those of the older single-command tools. */
-    public static List<Bind> read(ItemStack stack) {
-        CustomData data = stack.isEmpty() ? null : stack.get(DataComponents.CUSTOM_DATA);
-        return data == null || data.isEmpty() ? List.of() : read(data.copyTag());
-    }
-
+    /** Binds from a tag, including those of the older single-command tools. */
     public static List<Bind> read(CompoundTag root) {
         List<Bind> out = new ArrayList<>();
         ListTag list = root.getListOrEmpty(TAG);
@@ -272,24 +355,6 @@ public final class ItemBinds {
         root.put(TAG, list);
     }
 
-    public static CompoundTag customData(ItemStack stack) {
-        return root(stack);
-    }
-
-    /** Puts custom data on the held item and, in creative, on the server's copy too. False if the server won't get it. */
-    public static boolean saveToHand(LocalPlayer player, CompoundTag root) {
-        Minecraft mc = Minecraft.getInstance();
-        ItemStack held = player.getMainHandItem();
-        if (held.isEmpty() || !player.isCreative() || mc.gameMode == null) return false;
-        ItemStack copy = held.copy();
-        if (root.isEmpty()) copy.remove(DataComponents.CUSTOM_DATA);
-        else copy.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-        int slot = player.getInventory().getSelectedSlot();
-        player.getInventory().setItem(slot, copy);
-        mc.gameMode.handleCreativeModeItemAdd(copy.copy(), 36 + slot);
-        return true;
-    }
-
     // ---------------------------------------------------------------- trust
 
     private static String hash(List<Bind> binds) {
@@ -303,21 +368,12 @@ public final class ItemBinds {
     }
 
     /**
-     * If exactly these binds were saved or allowed on this computer, or all come from an older tool's tag.
-     * Any change needs allowing again.
+     * Binds saved on this computer always run. Those still on an item only do if they all come from an older tool's
+     * tag, or were allowed back when items carried them.
      */
-    public static boolean isTrusted(List<Bind> binds) {
-        return binds.stream().allMatch(b -> b.old) || AdminPresets.get().trustedBinds.contains(hash(binds));
-    }
-
-    public static void trust(List<Bind> binds) {
-        List<String> trusted = AdminPresets.get().trustedBinds;
-        String hash = hash(binds);
-        // Old binds are written in the new form when saved, so they're remembered as well.
-        if (binds.isEmpty() || trusted.contains(hash)) return;
-        trusted.add(hash);
-        while (trusted.size() > 1000) trusted.removeFirst();
-        AdminPresets.save();
+    public static boolean mayRun(Found found) {
+        return found.source() != Source.ITEM || found.binds().stream().allMatch(b -> b.old)
+                || AdminPresets.get().trustedBinds.contains(hash(found.binds()));
     }
 
     // ---------------------------------------------------------------- firing
@@ -326,9 +382,9 @@ public final class ItemBinds {
     public static boolean stops(Trigger trigger) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || !AdminPresets.get().banHammerEnabled) return false;
-        List<Bind> binds = read(player.getMainHandItem());
-        if (binds.isEmpty() || !isTrusted(binds)) return false;
-        for (Bind bind : binds) if (matches(bind, trigger, player) && !bind.normal && trigger.stoppable) return true;
+        Found found = find(player.getMainHandItem());
+        if (found.binds().isEmpty() || !mayRun(found)) return false;
+        for (Bind bind : found.binds()) if (matches(bind, trigger, player) && !bind.normal && trigger.stoppable) return true;
         return false;
     }
 
@@ -342,9 +398,10 @@ public final class ItemBinds {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || !AdminPresets.get().banHammerEnabled) return false;
-        List<Bind> binds = read(player.getMainHandItem());
+        Found found = find(player.getMainHandItem());
+        List<Bind> binds = found.binds();
         if (binds.stream().noneMatch(b -> matches(b, trigger, player))) return false;
-        if (!isTrusted(binds)) {
+        if (!mayRun(found)) {
             warnUntrusted(player);
             return false;
         }
@@ -368,7 +425,7 @@ public final class ItemBinds {
         if (now - lastWarning < 5000L) return;
         lastWarning = now;
         player.sendSystemMessage(Component.literal("[Item Binds] ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("This item has binds you haven't allowed, so nothing ran. Check them in the Item Binds editor (TFM panel, Extras tab) and press Allow.")
+                .append(Component.literal("This item came with binds you haven't saved, so nothing ran. Check them in the Item Binds editor (TFM panel, Extras tab) and press Save if you want them.")
                         .withStyle(ChatFormatting.YELLOW)));
     }
 

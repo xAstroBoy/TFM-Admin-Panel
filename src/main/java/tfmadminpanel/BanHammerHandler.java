@@ -31,14 +31,14 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Supports two ways to run commands on a hit player:
  * <ol>
- *   <li><b>NBT-bound items</b>: see {@link ItemBinds}, which also reads the older {@code custom_data.tfm_tool} and
- *       {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit).</li>
+ *   <li><b>Bound items</b>: see {@link ItemBinds}. The binds are saved on this computer; {@code custom_data.tfm_tool}
+ *       and {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit) are read as well.</li>
  *   <li><b>Client-side Whack Mode</b> ({@code /banhammer whack} + {@code /banhammer cmd <cmd>}):
  *       whacking any player runs/prefills the configured command on the hit player.</li>
  * </ol>
  *
  * <p>Holding Shift while whacking flips {@code run} &harr; {@code prefill}.
- * Dropping any bound item deletes its binds before the drop packet is sent.
+ * Binds that an older version put on the item itself are taken off before it's dropped, so nobody else gets them.
  */
 public final class BanHammerHandler {
     public static final String TAG_TOOL = "tfm_tool";
@@ -84,7 +84,7 @@ public final class BanHammerHandler {
 
         AdminPresets.Data data = AdminPresets.get();
         // An item with its own binds keeps the general whack command out of it.
-        if (data.banHammerEnabled && !ItemBinds.read(player.getMainHandItem()).isEmpty()) return false;
+        if (data.banHammerEnabled && !ItemBinds.find(player.getMainHandItem()).binds().isEmpty()) return false;
 
         // Generic client-side Whack-to-Command option (left-click only)
         if (isAttack && data.whackCommandEnabled && data.whackCommand != null && !data.whackCommand.isBlank()) {
@@ -300,9 +300,9 @@ public final class BanHammerHandler {
         Minecraft mc = Minecraft.getInstance();
         String heldInfo = "none";
         if (mc.player != null) {
-            java.util.List<ItemBinds.Bind> binds = ItemBinds.read(mc.player.getMainHandItem());
-            if (!binds.isEmpty()) {
-                heldInfo = binds.size() + " bind(s)" + (ItemBinds.isTrusted(binds) ? "" : ", not allowed yet");
+            ItemBinds.Found found = ItemBinds.find(mc.player.getMainHandItem());
+            if (!found.binds().isEmpty()) {
+                heldInfo = found.binds().size() + " bind(s)" + (ItemBinds.mayRun(found) ? "" : ", not saved yet");
             }
         }
         return Component.literal("[BanHammer] ")
@@ -317,7 +317,7 @@ public final class BanHammerHandler {
         AdminPresets.Data d = AdminPresets.get();
         d.banHammerEnabled = !d.banHammerEnabled;
         AdminPresets.save();
-        return Component.literal("[BanHammer] NBT Tools " + (d.banHammerEnabled ? "ENABLED" : "DISABLED"))
+        return Component.literal("[BanHammer] Item Binds " + (d.banHammerEnabled ? "ENABLED" : "DISABLED"))
                 .withStyle(d.banHammerEnabled ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 
@@ -379,15 +379,19 @@ public final class BanHammerHandler {
         cmd = ItemBinds.withPlayer(cmd);
         java.util.List<ItemBinds.Bind> binds = java.util.List.of(
                 ItemBinds.Bind.of(ItemBinds.Trigger.HIT_PLAYER, cmd.startsWith("@") ? cmd : "/" + cmd));
-        CompoundTag root = ItemBinds.customData(held);
-        ItemBinds.write(root, binds);
-        if (!ItemBinds.saveToHand(mc.player, root)) {
-            return Component.literal("[BanHammer] Binding needs creative mode.").withStyle(ChatFormatting.RED);
-        }
-        ItemBinds.trust(binds);
-        return Component.literal("[BanHammer] Bound /" + cmd + " to " + held.getHoverName().getString()
-                        + " (whack=run, Shift+whack=prefill, drop=deletes bind)")
+        boolean byName = ItemBinds.nameOf(held) != null;
+        if (!ItemBinds.save(mc.player, held, byName, binds)) return saveFailed();
+        return Component.literal("[BanHammer] Bound " + binds.getFirst().actions.getFirst() + " to " + describe(held, byName)
+                        + " (whack=run, Shift+whack=prefill)")
                 .withStyle(ChatFormatting.GREEN);
+    }
+
+    private static String describe(ItemStack stack, boolean byName) {
+        return byName ? "\"" + ItemBinds.nameOf(stack) + "\"" : "every " + ItemBinds.typeName(stack);
+    }
+
+    private static Component saveFailed() {
+        return Component.literal("[BanHammer] Couldn't write item_binds.json, so nothing changed.").withStyle(ChatFormatting.RED);
     }
 
     private static Component cmdUnbind() {
@@ -396,14 +400,14 @@ public final class BanHammerHandler {
             return Component.literal("[BanHammer] Not in-game.").withStyle(ChatFormatting.RED);
         }
         ItemStack held = mc.player.getMainHandItem();
-        if (stripBind(held)) {
-            if (mc.player.isCreative() && mc.gameMode != null) {
-                int creativeSlot = 36 + mc.player.getInventory().getSelectedSlot();
-                mc.gameMode.handleCreativeModeItemAdd(held.copy(), creativeSlot);
-            }
-            return Component.literal("[BanHammer] Removed bind from " + held.getHoverName().getString()).withStyle(ChatFormatting.YELLOW);
+        ItemBinds.Found found = ItemBinds.find(held);
+        if (found.binds().isEmpty()) {
+            return Component.literal("[BanHammer] Held item has no binds.").withStyle(ChatFormatting.GRAY);
         }
-        return Component.literal("[BanHammer] Held item has no TF tool bind.").withStyle(ChatFormatting.GRAY);
+        boolean byName = found.source() != ItemBinds.Source.TYPE && ItemBinds.nameOf(held) != null;
+        String what = describe(held, byName);
+        if (!ItemBinds.save(mc.player, held, byName, java.util.List.of())) return saveFailed();
+        return Component.literal("[BanHammer] Removed the binds of " + what).withStyle(ChatFormatting.YELLOW);
     }
 
     private static void notifyOverlay(Minecraft mc, String text, ChatFormatting color) {

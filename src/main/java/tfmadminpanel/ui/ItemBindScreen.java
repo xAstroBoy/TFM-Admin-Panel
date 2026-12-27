@@ -28,8 +28,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Edits what the held item does when you hit, use, place or break with it, or its whole custom_data as text.
- * Nothing touches the item until Save.
+ * Edits what the held item does when you hit, use, place or break with it, with buttons or as text.
+ * Nothing changes until Save, which keeps the binds on this computer.
  */
 public class ItemBindScreen extends CompatScreen {
     private static final int[] COOLDOWNS = {0, 250, 600, 1000, 2000, 5000};
@@ -58,14 +58,17 @@ public class ItemBindScreen extends CompatScreen {
 
     private final @Nullable Screen parent;
     private ItemStack item = ItemStack.EMPTY;
-    private int slot = -1;
-    /** The custom data being edited, without the binds, which are in {@link #binds} until saving. */
-    private CompoundTag root = new CompoundTag();
+    private boolean loaded;
+    /** The item's own name, or null if it only has the usual one. */
+    private @Nullable String name;
+    /** If the binds are for items with that name, rather than for every item of the type. */
+    private boolean byName;
     private List<Bind> binds = new ArrayList<>();
     private int selected;
     private boolean raw;
     private Pane pane = Pane.BINDS;
-    private boolean trusted;
+    /** If the item came with binds that don't run until they're saved here. */
+    private boolean blocked;
     private boolean changed;
     private String rawText = "";
 
@@ -101,19 +104,23 @@ public class ItemBindScreen extends CompatScreen {
         statusUntil = System.currentTimeMillis() + 5000L;
     }
 
-    private void load(CompoundTag tag) {
-        binds = new ArrayList<>(ItemBinds.read(tag));
-        root = tag.copy();
-        ItemBinds.write(root, List.of());
+    private void load(List<Bind> from) {
+        binds = new ArrayList<>();
+        for (Bind bind : from) binds.add(bind.copy());
         selected = 0;
     }
 
-    /** The custom data with the edited binds in it. */
-    private CompoundTag result() {
-        CompoundTag tag = root.copy();
+    /** The binds that do something. */
+    private List<Bind> kept() {
         List<Bind> kept = new ArrayList<>();
         for (Bind bind : binds) if (bind.actions.stream().anyMatch(a -> !a.isBlank())) kept.add(bind);
-        ItemBinds.write(tag, kept);
+        return kept;
+    }
+
+    /** The binds as text, in the form older versions put on items, so either can be pasted. */
+    private CompoundTag asTag() {
+        CompoundTag tag = new CompoundTag();
+        ItemBinds.write(tag, kept());
         return tag;
     }
 
@@ -121,35 +128,40 @@ public class ItemBindScreen extends CompatScreen {
 
     @Override
     protected void init() {
-        if (slot < 0 && minecraft.player != null) {
-            slot = minecraft.player.getInventory().getSelectedSlot();
+        if (!loaded && minecraft.player != null) {
+            loaded = true;
             item = minecraft.player.getMainHandItem().copy();
-            load(ItemBinds.customData(item));
-            trusted = ItemBinds.isTrusted(ItemBinds.read(item));
+            name = item.isEmpty() ? null : ItemBinds.nameOf(item);
+            ItemBinds.Found found = ItemBinds.find(item);
+            byName = name != null && found.source() != ItemBinds.Source.TYPE;
+            blocked = !ItemBinds.mayRun(found);
+            load(found.binds());
         }
         actionBoxes.clear();
-        addRenderableWidget(PanelButton.of(width - 66, height - 22, 60, 18, Component.literal("Close"), this::onClose));
+        addRenderableWidget(PanelButton.of(width - 52, height - 22, 46, 18, Component.literal("Close"), this::onClose));
         if (item.isEmpty()) return;
 
         addRenderableWidget(PanelButton.of(width - 142, 4, 66, 16, Component.literal("Binds"), () -> setRaw(false)).selected(!raw));
-        addRenderableWidget(PanelButton.of(width - 72, 4, 66, 16, Component.literal("NBT"), () -> setRaw(true)).selected(raw));
+        addRenderableWidget(PanelButton.of(width - 72, 4, 66, 16, Component.literal("Text"), () -> setRaw(true)).selected(raw));
 
-        PanelButton save = addRenderableWidget(PanelButton.of(6, height - 22, 80, 18, Component.literal("Save to item"), this::save)).selected(changed);
-        save.setTooltip(Tooltip.create(Component.literal("Puts this on the item you're holding and allows it to run")));
-        if (!trusted && !binds.isEmpty()) {
-            PanelButton allow = addRenderableWidget(PanelButton.of(90, height - 22, 60, 18, Component.literal("Allow"), this::allow)).danger(true);
-            allow.setTooltip(Tooltip.create(Component.literal("Lets the binds already on this item run as you. Read their actions first!")));
-        }
-        addRenderableWidget(PanelButton.of(width - 206, height - 22, 66, 18, Component.literal("Copy NBT"), () -> {
+        PanelButton save = addRenderableWidget(PanelButton.of(6, height - 22, 46, 18, Component.literal("Save"), this::save)).selected(changed || blocked);
+        save.setTooltip(Tooltip.create(Component.literal("Saves these on your computer. The item isn't changed, and nobody else can see them.")));
+        buildScope(56, Math.min(200, width - 148 - 56));
+        addRenderableWidget(PanelButton.of(width - 144, height - 22, 42, 18, Component.literal("Copy"), () -> {
             if (!commitRaw()) return;
-            minecraft.keyboardHandler.setClipboard(result().toString());
-            show("Copied", true);
+            minecraft.keyboardHandler.setClipboard(asTag().toString());
+            show("Copied all binds", true);
         }));
-        addRenderableWidget(PanelButton.of(width - 136, height - 22, 66, 18, Component.literal("Paste NBT"), () -> {
+        addRenderableWidget(PanelButton.of(width - 98, height - 22, 42, 18, Component.literal("Paste"), () -> {
             CompoundTag pasted = parse(minecraft.keyboardHandler.getClipboard());
             if (pasted == null) return;
-            load(pasted);
-            rawText = pretty(result());
+            List<Bind> read = ItemBinds.read(pasted);
+            if (read.isEmpty()) {
+                show("There are no binds on your clipboard", false);
+                return;
+            }
+            load(read);
+            rawText = pretty(asTag());
             changed = true;
             rebuildWidgets();
         }));
@@ -158,8 +170,24 @@ public class ItemBindScreen extends CompatScreen {
         else buildBinds();
     }
 
+    /** The button that picks which items the binds are for. */
+    private void buildScope(int x, int w) {
+        String every = "every " + ItemBinds.typeName(item);
+        PanelButton scope = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + (byName ? name : every)), () -> {
+            byName = !byName;
+            changed = true;
+            if (!byName && ItemBinds.typeHasBinds(item)) show("Saving replaces the binds " + every + " has now", false);
+            rebuildWidgets();
+        });
+        scope.active = name != null;
+        addRenderableWidget(scope).setTooltip(Tooltip.create(Component.literal(name == null
+                ? "These work on " + every + " without binds of its own.\nName the item to give it its own."
+                : byName ? "These work on any " + ItemBinds.typeName(item) + " named \"" + name + "\".\nClick for " + every + "."
+                : "These work on " + every + " without binds of its own.\nClick for only those named \"" + name + "\".")));
+    }
+
     private void buildRaw() {
-        MultiLineEditBox box = addRenderableWidget(MultiLineEditBox.builder().setX(6).setY(38).build(font, width - 12, height - 38 - 28, Component.literal("custom_data")));
+        MultiLineEditBox box = addRenderableWidget(MultiLineEditBox.builder().setX(6).setY(38).build(font, width - 12, height - 38 - 28, Component.literal("Binds as text")));
         box.setCharacterLimit(65536);
         box.setValue(rawText);
         box.setValueListener(text -> {
@@ -377,7 +405,7 @@ public class ItemBindScreen extends CompatScreen {
         return (bind.sneak.equals("yes") ? "Shift: " : "") + first + (count > 1 ? " +" + (count - 1) : "");
     }
 
-    // ---------------------------------------------------------------- NBT and saving
+    // ---------------------------------------------------------------- text and saving
 
     private static String pretty(CompoundTag tag) {
         return tag.isEmpty() ? "{}" : new SnbtPrinterTagVisitor().visit(tag);
@@ -388,26 +416,31 @@ public class ItemBindScreen extends CompatScreen {
         try {
             Tag tag = TagParser.create(NbtOps.INSTANCE).parseFully(text.trim());
             if (tag instanceof CompoundTag compound) return compound;
-            show("NBT must start with { and end with }", false);
+            show("The text must start with { and end with }", false);
         } catch (CommandSyntaxException | RuntimeException e) {
-            show("Invalid NBT: " + e.getMessage(), false);
+            show("Can't read that: " + e.getMessage(), false);
         }
         return null;
     }
 
-    /** Takes over what was typed in the NBT view. False if it isn't valid. */
+    /** Takes over what was typed in the text view. False if it isn't valid. */
     private boolean commitRaw() {
         if (!raw) return true;
         CompoundTag tag = parse(rawText);
         if (tag == null) return false;
-        load(tag);
+        List<Bind> read = ItemBinds.read(tag);
+        if (read.isEmpty() && !tag.isEmpty()) {
+            show("There are no valid binds in this text. Leave only {} to remove them all.", false);
+            return false;
+        }
+        load(read);
         return true;
     }
 
     private void setRaw(boolean value) {
         if (raw == value || !commitRaw()) return;
         raw = value;
-        if (raw) rawText = pretty(result());
+        if (raw) rawText = pretty(asTag());
         rebuildWidgets();
     }
 
@@ -422,32 +455,13 @@ public class ItemBindScreen extends CompatScreen {
                 }
             }
         }
-        if (minecraft.player.getInventory().getSelectedSlot() != slot || !ItemStack.isSameItem(minecraft.player.getMainHandItem(), item)) {
-            show("You're no longer holding that item", false);
+        if (!ItemBinds.save(minecraft.player, item, byName, kept())) {
+            show("Couldn't write config/tfmadminpanel/item_binds.json", false);
             return;
         }
-        CompoundTag tag = result();
-        if (!ItemBinds.saveToHand(minecraft.player, tag)) {
-            show("Saving needs creative mode: the server ignores item changes otherwise", false);
-            return;
-        }
-        ItemBinds.trust(ItemBinds.read(tag));
-        trusted = true;
+        blocked = false;
         changed = false;
-        item = minecraft.player.getMainHandItem().copy();
-        show("Saved. Dropping the item removes its binds.", true);
-        rebuildWidgets();
-    }
-
-    private void allow() {
-        if (changed) {
-            // What's on the item is no longer what's on screen.
-            show("You changed them, so use Save instead", false);
-            return;
-        }
-        ItemBinds.trust(ItemBinds.read(item));
-        trusted = true;
-        show("Allowed", true);
+        show("Saved", true);
         rebuildWidgets();
     }
 
@@ -462,12 +476,11 @@ public class ItemBindScreen extends CompatScreen {
             return;
         }
         g.item(item, 6, 4);
-        String name = item.getHoverName().getString() + (changed ? " (unsaved)" : "");
-        boolean blocked = !trusted && !binds.isEmpty();
-        g.text(font, PanelButton.ellipsize(font, blocked ? "These don't run until you Allow or Save them" : title.getString() + ": " + name, width - 176),
+        String heading = title.getString() + ": " + item.getHoverName().getString() + (changed ? " (unsaved)" : "");
+        g.text(font, PanelButton.ellipsize(font, blocked ? "These came with the item. Save to use them" : heading, width - 176),
                 26, 8, blocked ? PanelButton.DANGER : PanelButton.ACCENT);
         if (raw) {
-            g.text(font, "Everything in the item's custom_data", 6, 27, PanelButton.TEXT_MUTED);
+            g.text(font, "All binds as text, to edit or share", 6, 27, PanelButton.TEXT_MUTED);
         } else if (selected < binds.size()) {
             g.text(font, actionsLabel, labelX, actionsLabelY, PanelButton.TEXT_MUTED);
             g.text(font, "Click to insert", labelX, variablesLabelY, PanelButton.TEXT_MUTED);
