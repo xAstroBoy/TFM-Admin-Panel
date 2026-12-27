@@ -213,6 +213,7 @@ public final class SignBookOverlay extends CompatWidget {
         if (!d.signBookPinned || !d.signBookOverlayEnabled) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.screen() instanceof ChatScreen) return;
+        if (mc.gui.hud.isHidden()) return; // respect the Hide GUI key (F1 or rebound)
         new SignBookOverlay(g.guiWidth(), g.guiHeight()).extractOverlay(g, -99999, -99999, 0.0F);
     }
 
