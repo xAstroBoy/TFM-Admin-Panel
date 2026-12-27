@@ -94,38 +94,48 @@ public final class AdminPresets {
         }
     }
 
-    public record PolicyReason(int category, String shortLabel, String reasonText) {
+    public record PolicyReason(int category, String shortLabel, String reasonText, String keywords) {
+        /** A keyword being typed ("grief"), or any part of the rule itself. */
+        public boolean matches(String typed) {
+            String t = typed.toLowerCase(java.util.Locale.ROOT).strip();
+            if (t.isEmpty() || reasonText.toLowerCase(java.util.Locale.ROOT).contains(t)) return true;
+            for (String word : (keywords + " " + shortLabel.toLowerCase(java.util.Locale.ROOT)).split(" ")) {
+                if (word.startsWith(t)) return true;
+            }
+            return false;
+        }
+
     }
 
-    /** Official TotalFreedom Server Conduct Policy (2 July 2026). */
+    /** Official TotalFreedom Server Conduct Policy (22 Dec 2026). */
     public static final List<PolicyReason> POLICY_REASONS = List.of(
             // Category I — Permanent Bannable Offenses
-            new PolicyReason(1, "Crash / Harm Server", "Cat I: Attempts at harming or crashing the server"),
-            new PolicyReason(1, "Repeated / Bypassing", "Cat I: Repeated rule breaking / punishment bypassing"),
-            new PolicyReason(1, "DDoS / DOX / SWAT", "Cat I: Attempting to DDoS, DOX, SWAT, or invoke serious harm"),
-            new PolicyReason(1, "Illegal / Fed Crime", "Cat I: Committing or threatening a federal/international crime"),
-            new PolicyReason(1, "Illicit / NSFW Links", "Cat I: Posting explicit, illicit, or malicious links"),
+            new PolicyReason(1, "Crash / Harm Server", "Category I. Rule 1. Attempts at harming (or crashing) the server", "crash lag server attack"),
+            new PolicyReason(1, "Repeated / Bypassing", "Category I. Rule 2. Repeated acts of rule breaking (recurring category 2-3 offenses or punishment bypassing)", "bypass evade evasion repeat"),
+            new PolicyReason(1, "DDoS / DOX / SWAT", "Category I. Rule 3. Attempting to DDoS, DOX, SWAT or otherwise invoke serious harm upon an [ex]member of the community", "ddos dox swat"),
+            new PolicyReason(1, "Illegal / Fed Crime", "Category I. Rule 4. Committing or threatening to commit a crime that violates any United States federal or International law", "crime illegal law"),
+            new PolicyReason(1, "Illicit / NSFW Links", "Category I. Rule 5. Posting links to explicit, illicit or malicious content", "link porn gore nsfw malicious"),
 
             // Category II — Temporary Bannable Offenses (3s to 24h)
-            new PolicyReason(2, "Griefing", "Cat II: Modifying other players' builds without permission"),
-            new PolicyReason(2, "Tricking Players", "Cat II: Tricking players into breaking a rule"),
-            new PolicyReason(2, "Spam / Filter Evasion", "Cat II: Spamming or evading spam filters"),
-            new PolicyReason(2, "Harm / Self-Harm Threat", "Cat II: Making threats of harm or self-harm"),
-            new PolicyReason(2, "E-Dating / PDA", "Cat II: Public affection / e-dating"),
-            new PolicyReason(2, "Impersonation", "Cat II: Impersonating other players or administrators"),
-            new PolicyReason(2, "Harassment / Grooming", "Cat II: Sexual harassment, grooming, or exploitation"),
-            new PolicyReason(2, "Repeated Cat III", "Cat II: Repeated Category III (Minor) offenses"),
+            new PolicyReason(2, "Griefing", "Category II. Rule 1. Modifying other players' builds without the permission of the original builder", "grief griefing build"),
+            new PolicyReason(2, "Tricking Players", "Category II. Rule 2. Tricking or otherwise attempting to trick players into breaking a rule", "trick tricking"),
+            new PolicyReason(2, "Spam / Filter Evasion", "Category II. Rule 3. Trying to evade spam filters or using commands (such as /broadcast) to spam", "spam filter broadcast"),
+            new PolicyReason(2, "Harm / Self-Harm Threat", "Category II. Rule 4. (In earnest) making threats to self-harm or to harm another individual", "threat selfharm self-harm"),
+            new PolicyReason(2, "E-Dating / PDA", "Category II. Rule 5. Using the server to display public affection / e-dating", "edating e-dating pda dating"),
+            new PolicyReason(2, "Impersonation", "Category II. Rule 6. Impersonating other players or administrators", "impersonate impersonation imposter"),
+            new PolicyReason(2, "Harassment / Grooming", "Category II. Rule 7. Sexually charged attitudes towards other players, grooming, social manipulation, exploitation or sexual harassment", "harass harassment groom grooming sexual"),
+            new PolicyReason(2, "Repeated Cat III", "Category II. Rule 8. Repeated offenses from Category III (Minor Offenses)", "repeat minor"),
 
             // Category III — Minor Offenses (Warn / Smite / Mute / BlockCmd)
-            new PolicyReason(3, "Trolling / Nuisance", "Cat III: Going out of your way to be a nuisance (trolling)"),
-            new PolicyReason(3, "Slurs", "Cat III: Use of racial, ethnic, or other slurs"),
-            new PolicyReason(3, "Interfering w/ Admin", "Cat III: Interfering with an administrator"),
-            new PolicyReason(3, "Fake Admin Tag", "Cat III: Nickname/tag falsely implying admin affiliation"),
-            new PolicyReason(3, "Excessive Advertising", "Cat III: Excessive advertising"),
-            new PolicyReason(3, "Explicit Chat / RP", "Cat III: Excessively explicit chat or roleplay"),
-            new PolicyReason(3, "Inappropriate Build", "Cat III: Creating inappropriate / NSFW builds"),
-            new PolicyReason(3, "Unsafe Personal Info", "Cat III: Posting unsafe personal information"),
-            new PolicyReason(3, "Rule-Breaking Bot", "Cat III: Bot violating the conduct policy")
+            new PolicyReason(3, "Trolling / Nuisance", "Category III. Rule 1. Going out of your way to be a nuisance to other players (trolling)", "troll trolling nuisance annoying"),
+            new PolicyReason(3, "Slurs", "Category III. Rule 2. Going out of your way to use racial/ethnic/other forms of slurs", "slur slurs racism racist"),
+            new PolicyReason(3, "Interfering w/ Admin", "Category III. Rule 3. Interfering with an administrator trying to do their job", "interfere interfering admin"),
+            new PolicyReason(3, "Fake Admin Tag", "Category III. Rule 4. Having a nickname or tag that (falsely) implies some affiliation with the administration team", "tag nickname nick fake"),
+            new PolicyReason(3, "Excessive Advertising", "Category III. Rule 5. Using the server as a platform to advertise your own in excessive fashion", "advertise advertising ad"),
+            new PolicyReason(3, "Explicit Chat / RP", "Category III. Rule 6. Excessively explicit lines of conversation and/or roleplay", "explicit erp roleplay"),
+            new PolicyReason(3, "Inappropriate Build", "Category III. Rule 7. Creating builds that resemble genitalia or similar", "genital penis inappropriate"),
+            new PolicyReason(3, "Unsafe Personal Info", "Category III. Rule 8. Posting information that threatens the safety of yourself or others", "doxx info address personal"),
+            new PolicyReason(3, "Rule-Breaking Bot", "Category III. Rule 9. Bot breaking the conduct policy", "bot bots")
     );
 
     public static List<PolicyReason> reasonsForCategory(int category) {
@@ -221,7 +231,9 @@ public final class AdminPresets {
                 if (loaded != null) {
                     data = loaded;
                     if (data.macros == null) data.macros = new ArrayList<>();
-                    if (data.reasons == null || data.reasons.isEmpty()) data.reasons = defaultReasons();
+                    if (data.reasons == null) data.reasons = defaultReasons();
+                    // Drop the old built-in "Cat II: ..." wording, replaced by the policy rules.
+                    data.reasons.removeIf(r -> r == null || r.matches("Cat I{1,3}: .*"));
                     if (data.durations == null || data.durations.isEmpty()) data.durations = defaultDurations();
                     if (data.overlayPrefillMode == null) data.overlayPrefillMode = true;
                     if (data.trustedBinds == null) data.trustedBinds = new ArrayList<>();
@@ -270,14 +282,8 @@ public final class AdminPresets {
     }
 
     private static List<String> defaultReasons() {
-        return new ArrayList<>(List.of(
-                "Cat II: Modifying other players' builds without permission",
-                "Cat II: Spamming or evading spam filters",
-                "Cat I: Attempts at harming or crashing the server",
-                "Cat III: Going out of your way to be a nuisance (trolling)",
-                "Cat I: Repeated rule breaking / punishment bypassing",
-                "Cat III: Creating inappropriate / NSFW builds"
-        ));
+        // The policy rules are suggested on their own; this list is for reasons the admin saves.
+        return new ArrayList<>();
     }
 
     private static List<String> defaultDurations() {
