@@ -172,8 +172,12 @@ public final class NameSuggester {
         if (start == 0) return server;
         String word = input.substring(start);
         int inner = innerCommand(input);
+        CommandArgs.Spot args = args(input);
+        if (args != null) return completeKnown(input, args, server);
         String spot = inner > 0 ? null : ArgOptions.spot(serverName(), input, literals(context));
-        boolean guess = inner == 0 && !word.isEmpty() && !word.contains(":") && (spot == null || !ArgOptions.known(spot));
+        // Only the first argument of a command nobody knows. WorldEdit's // commands don't take players.
+        boolean guess = inner == 0 && !word.isEmpty() && !word.contains(":") && !input.startsWith("//") && input.indexOf(' ') == start - 1
+                && (spot == null || !ArgOptions.known(spot));
 
         Suggestions local = local(context, inner, spot,false);
         server.whenComplete((answer, error) -> {
@@ -198,6 +202,94 @@ public final class NameSuggester {
         return CompletableFuture.completedFuture(local);
     }
 
+    /** The argument being typed, if it belongs to one of TotalFreedom's commands on their server. */
+    private static CommandArgs.@Nullable Spot args(String input) {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+        if (server == null || !ExpelGuard.isTotalFreedom(server.ip)) return null;
+        int inner = innerCommand(input);
+        return CommandArgs.at(inner > 0 ? input.substring(inner) : input);
+    }
+
+    /** For {@link CommandArgs}: the server's answer only counts where the mod can't know the options. */
+    private static CompletableFuture<Suggestions> completeKnown(String input, CommandArgs.Spot args, CompletableFuture<Suggestions> server) {
+        int start = input.lastIndexOf(' ') + 1;
+        Suggestions local = known(input, args, null);
+        server.whenComplete((answer, error) -> {
+            if (error != null || answer == null) return; // replaced by a newer request
+            if (args.has(CommandArgs.Kind.LIVE)) ArgOptions.learn(serverName() + "|=" + args.key(), input.substring(start), start, answer, knownPlayers());
+            Suggestions all = known(input, args, answer);
+            Suggestions shown = cached(input);
+            remember(input, all);
+            if (!texts(all).equals(texts(shown == null ? local : shown))) Minecraft.getInstance().execute(() -> refresh(input));
+        });
+        return CompletableFuture.completedFuture(local);
+    }
+
+    /**
+     * The last word on what's shown, after the game has collected everything. Numbers and true or false never
+     * get to {@link #complete}, and the game sorts by name what comes from more than one place.
+     *
+     * @param input the text up to the cursor
+     */
+    public static CompletableFuture<Suggestions> finish(String input, CompletableFuture<Suggestions> game) {
+        if (!input.startsWith("/") || input.indexOf(' ') < 0) return game;
+        CommandArgs.Spot args = args(input);
+        return args == null ? game : game.thenApply(found -> known(input, args, found));
+    }
+
+    /** What fits an argument of {@link CommandArgs}, best first. */
+    private static Suggestions known(String input, CommandArgs.Spot args, @Nullable Suggestions found) {
+        int start = input.lastIndexOf(' ') + 1;
+        String word = input.substring(start);
+        String lower = word.toLowerCase(Locale.ROOT);
+        StringRange range = StringRange.between(start, input.length());
+        Map<String, Suggestion> out = new LinkedHashMap<>();
+        boolean words = true;
+        for (CommandArgs.Token token : args.tokens()) {
+            words &= token.exact();
+            for (String option : token.words()) {
+                if (option.toLowerCase(Locale.ROOT).startsWith(lower)) add(out, range, option, CommandArgs.note(args, option));
+            }
+            if (token.kind() == null) continue;
+            switch (token.kind()) {
+                case PLAYER -> {
+                    for (Match match : matches(word)) add(out, range, match.name(), match.note());
+                }
+                case TEXT, REASON -> {
+                    // A name in a sentence, once it's clear that it is one.
+                    if (word.length() >= 3) {
+                        for (Match match : matches(word)) if (match.name().toLowerCase(Locale.ROOT).startsWith(lower)) add(out, range, match.name(), match.note());
+                    }
+                }
+                case LIVE -> {
+                    for (String option : ArgOptions.matching(serverName() + "|=" + args.key(), word)) add(out, range, option, null);
+                }
+                default -> ArgValues.matching(token.kind(), args.before(), word).forEach((value, note) -> add(out, range, value, note));
+            }
+        }
+        if (word.startsWith("-") || word.isEmpty() && args.before().isEmpty()) {
+            for (String flag : args.flags()) if (flag.startsWith(lower)) add(out, range, flag, null);
+        }
+        if (found != null && found.getRange().equals(range)) {
+            boolean live = args.has(CommandArgs.Kind.LIVE) || args.has(CommandArgs.Kind.FRESH);
+            boolean player = args.has(CommandArgs.Kind.PLAYER);
+            for (Suggestion suggestion : found.getList()) {
+                String text = suggestion.getText();
+                boolean fits = text.startsWith("@") ? player && word.startsWith("@")
+                        // Offered next to on and off, which mean the same.
+                        : live || !text.equals("true") && !text.equals("false") && (words && !text.startsWith("-") || player && USERNAME.matcher(text).matches());
+                if (fits && !text.equalsIgnoreCase(word)) out.putIfAbsent(text, suggestion);
+            }
+        }
+        out.values().removeIf(suggestion -> suggestion.getText().equalsIgnoreCase(word));
+        Suggestions suggestions = new Suggestions(range, new ArrayList<>(out.values()));
+        return args.has(CommandArgs.Kind.REASON) ? withReasons(input, suggestions) : suggestions;
+    }
+
+    private static void add(Map<String, Suggestion> out, StringRange range, String text, @Nullable String note) {
+        out.putIfAbsent(text, note == null || note.isEmpty() ? new Suggestion(range, text) : new Suggestion(range, text, Component.literal(note)));
+    }
+
     /** Everything that can be suggested without the server. */
     private static Suggestions local(CommandContext<?> context, int inner, @Nullable String spot, boolean guessPlayer) {
         String input = context.getInput();
@@ -220,8 +312,13 @@ public final class NameSuggester {
                 out.add(match.note().isEmpty() ? new Suggestion(range, text) : new Suggestion(range, text, Component.literal(match.note())));
             }
         }
-        Suggestions suggestions = new Suggestions(range, out);
+        return withReasons(input, new Suggestions(range, out));
+    }
 
+    /** Adds the rules and saved reasons if a reason is being typed. They replace all of it, not just the last word. */
+    private static Suggestions withReasons(String input, Suggestions suggestions) {
+        int inner = innerCommand(input);
+        String line = inner > 0 ? "/" + input.substring(inner) : input;
         int reasonAt = ArgOptions.reasonStart(line);
         if (reasonAt < 0) return suggestions;
         if (inner > 0) reasonAt += inner - 1;

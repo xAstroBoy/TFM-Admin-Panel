@@ -35,6 +35,7 @@ public final class ServerFeed {
     private static synchronized void push(Component message, boolean playerChat) {
         String plain = message.getString();
         if (plain == null || plain.isBlank()) return;
+        if (!playerChat) MobLimits.read(plain);
         ENTRIES.addFirst(new Entry(LocalTime.now().format(FMT), message, playerChat));
         while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeLast();
     }

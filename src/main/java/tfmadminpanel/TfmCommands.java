@@ -47,13 +47,13 @@ public final class TfmCommands {
                 case "blockcmd" -> "/blockcmd <-a | purge | <player>>";
                 case "strikes" -> "/strikes <add | remove | clear> <player>";
                 case "punishmenthistory" -> "/ph <player|ip> [page] | /ph revoke <id>";
-                case "ro" -> "/ro <blocks> [radius] [players]";
+                case "ro" -> "/ro <block> [radius] [player]";
                 case "whohas" -> "/whohas [-clear] <item>";
                 case "restrictblock" -> "/rb [on | off | block <blk> | remove <blk> | clear]";
                 case "protectarea" -> "/protect <list | clear | create|info|update|delete <r>>";
                 case "settings" -> "/settings [toggle | set] <setting> [value...]";
                 case "whitelist" -> "/whitelist <on|off|list|count|add|remove|addall|purge>";
-                case "moblimiter" -> "/moblimiter [on|off|limit|allow|block|global|chunk|clearglobal|clearchunk]";
+                case "moblimiter" -> "/moblimiter [true | false | limit <n> | block <mob> | allow <mob> | chunk <entity> <n> | global <entity> <n> | clearchunk <entity> | clearglobal <entity>]";
                 case "saconfig" -> "/saconfig <list|clean|reload|setrank|rekey <old> <player>|add|remove|info>";
                 case "myadmin" -> "/myadmin <clearips|clearip|setlogin|clearlogin|display>";
                 case "manageworld" -> "/mw <guest|time|weather|wipe> <world> [args...]";
@@ -167,9 +167,9 @@ public final class TfmCommands {
                         "revoke <id> : (SrA) Revoke punishment on appeal (removes points)"
                 );
                 case "ro" -> List.of(
-                        "<blocks> : Block id(s) to remove (e.g. tnt,lava)",
-                        "[radius] : Search radius around player(s)",
-                        "[players] : Target player(s) (omit = all)"
+                        "<block> : Block to remove, e.g. tnt",
+                        "[radius] : Blocks around each player (default 50, at most 100)",
+                        "[player] : Only around this player (omit = everyone)"
                 );
                 case "whohas" -> List.of(
                         "-clear : Also delete the item from their inventories",
@@ -195,10 +195,15 @@ public final class TfmCommands {
                         "list | count | purge : View or clear whitelist"
                 );
                 case "moblimiter" -> List.of(
-                        "on | off : Toggle mob limiter",
-                        "limit <n> : Global mob cap | allow/block <mob>",
-                        "global/chunk <entity> <n> : Per-entity limits"
+                        "(no args) : Show the limits and blocked mobs",
+                        "true | false : Turn the limiter on or off",
+                        "limit <n> : Most mobs in each world (1 to 2000)",
+                        "block <mob> | allow <mob> : Stop a mob from spawning, or let it again",
+                        "chunk <entity> <n> | clearchunk <entity> : Limit one type per chunk",
+                        "global <entity> <n> | clearglobal <entity> : Limit one type on the server"
                 );
+                case "vanish" -> List.of("-s : Silent, without the fake leave or join message");
+                case "tppos" -> List.of("<x> <y> <z> : Coordinates in this world");
                 case "cmdspy", "signspy", "bookspy", "potionspy" -> List.of(
                         "ops : Spy on non-admin OPs only",
                         "admins : Spy on admins | all : Everyone | off : Disable"
@@ -301,7 +306,7 @@ public final class TfmCommands {
             new CmdEntry("punishmenthistory", "ph", "Punish", Rank.SA, "punishmenthistory {player}", "Open punishment history book GUI (or: /ph revoke <id>)"),
             new CmdEntry("findip", "ips, ip", "Punish", Rank.SA, "findip {player}", "Show all IPs registered to a player"),
             new CmdEntry("seen", "", "Punish", Rank.SA, "seen {player}", "Check last seen time, IP, and alt accounts for a player/IP"),
-            new CmdEntry("alts", "dupeip", "Punish", Rank.SA, "alts player {player}", "TFM 7.0 fast alt check by player (/alts player <player>)"),
+            new CmdEntry("alts", "", "Punish", Rank.SA, "alts player {player}", "TFM 7.0 fast alt check by player (/alts player <player>)"),
             new CmdEntry("alts ip", "", "Punish", Rank.SA, "alts ip {player}", "TFM 7.0 fast alt check by IP (/alts ip <ip>)"),
             new CmdEntry("whois", "", "Punish", Rank.SA, "whois {player}", "Show player info, nickname, IP, location, and status"),
             new CmdEntry("premium", "prem", "Punish", Rank.SA, "premium {player}", "Validate if an account is premium"),
@@ -337,7 +342,7 @@ public final class TfmCommands {
             new CmdEntry("mobpurge", "mp", "Server", Rank.SA, "mobpurge", "Purge all mobs in all worlds [world]"),
             new CmdEntry("aeclear", "aec", "Server", Rank.SA, "aeclear", "Remove all area-of-effect clouds"),
             new CmdEntry("purgeall", "", "Server", Rank.SA, "purgeall", "Purge everything (entities, mutes, freezes, lockups, cages)"),
-            new CmdEntry("moblimiter", "", "Server", Rank.SA, "moblimiter", "Control mob/entity spawn limits (on|off|limit|allow|block|global|chunk)"),
+            new CmdEntry("moblimiter", "", "Server", Rank.SA, "moblimiter", "Control which mobs and how many entities can spawn"),
             new CmdEntry("ro", "", "Server", Rank.SA, "ro tnt 50 {player}", "Remove blocks of a type in radius of players"),
             new CmdEntry("whohas", "wh", "Server", Rank.SA, "whohas tnt", "See who has an item (add -clear to remove)"),
             new CmdEntry("restrictblock", "rb", "Server", Rank.SA, "restrictblock", "Control restricted blocks: on | off | block | remove | clear"),
@@ -419,19 +424,44 @@ public final class TfmCommands {
             new CmdEntry("searchinv", "si", "Plugins", Rank.SA, "searchinv tnt", "[OpenInv] Search all player inventories for an item"),
             new CmdEntry("searchender", "se", "Plugins", Rank.SA, "searchender tnt", "[OpenInv] Search all ender chests for an item"),
             new CmdEntry("anychest", "ac", "Plugins", Rank.SA, "anychest", "[OpenInv] Toggle opening blocked chests silently"),
-            new CmdEntry("vanish", "v", "Spy", Rank.SA, "vanish", "Toggle vanish (TFM removed its own; only works if another plugin adds it)"),
-            new CmdEntry("vanish player", "", "Spy", Rank.SA, "vanish {player}", "Toggle vanish for another player (needs another plugin, see /vanish)"),
+            new CmdEntry("vanish", "v", "Spy", Rank.SA, "vanish", "Turn invisible to other players, or visible again (flag: -s)"),
             new CmdEntry("socialspy", "", "Plugins", Rank.SA, "socialspy", "[Essentials] Toggle spying on private messages"),
             new CmdEntry("invsee", "", "Plugins", Rank.SA, "invsee {player}", "[Essentials] Inspect a player's inventory"),
-            new CmdEntry("tpo", "", "Plugins", Rank.SA, "tpo {player}", "[Essentials] Force-teleport to a player (bypasses tptoggle)"),
-            new CmdEntry("tpohere", "", "Plugins", Rank.SA, "tpohere {player}", "[Essentials] Force-teleport a player to you"),
             new CmdEntry("clearinventory", "ci", "Plugins", Rank.SA, "clearinventory {player}", "[Essentials] Clear a player's inventory"),
             new CmdEntry("sudo", "", "Plugins", Rank.SA, "sudo {player} ", "[Essentials] Force a player to run a command or chat"),
-            new CmdEntry("back", "", "Plugins", Rank.OP, "back", "[Essentials] Return to your previous teleport location"),
-            new CmdEntry("top", "", "Plugins", Rank.OP, "top", "[Essentials] Teleport to the highest block above you"),
-            new CmdEntry("god", "", "Plugins", Rank.OP, "god", "[Essentials] Toggle invulnerability"),
-            new CmdEntry("fly", "", "Plugins", Rank.OP, "fly {player}", "[Essentials] Toggle flight"),
-            new CmdEntry("speed", "", "Plugins", Rank.OP, "speed 2", "[Essentials] Set walk or fly speed"),
+            // Sundries, the server's own replacement for most of Essentials
+            new CmdEntry("tp", "teleport, tp2p, tpo", "World", Rank.PLAYER, "tp {player}", "Teleport to a player, or one player to another: <player> [target]"),
+            new CmdEntry("tphere", "s, tpohere", "World", Rank.SA, "tphere {player}", "Teleport a player to you"),
+            new CmdEntry("tpoffline", "otp, offlinetp, tpoff", "World", Rank.SA, "tpoffline {player}", "Teleport to where a player logged out"),
+            new CmdEntry("tppos", "", "World", Rank.SA, "tppos ", "Teleport to coordinates: <x> <y> <z>"),
+            new CmdEntry("tpa", "call, tpask", "World", Rank.PLAYER, "tpa {player}", "Ask to teleport to a player"),
+            new CmdEntry("tpahere", "", "World", Rank.PLAYER, "tpahere {player}", "Ask a player to teleport to you"),
+            new CmdEntry("tpaccept", "tpyes", "World", Rank.PLAYER, "tpaccept", "Accept a teleport request [player]"),
+            new CmdEntry("tpdeny", "tpno", "World", Rank.PLAYER, "tpdeny", "Refuse a teleport request [player]"),
+            new CmdEntry("tptoggle", "", "World", Rank.PLAYER, "tptoggle", "Turn being teleported to on or off"),
+            new CmdEntry("tpr", "tprandom", "World", Rank.PLAYER, "tpr", "Teleport to a random place"),
+            new CmdEntry("back", "return", "World", Rank.PLAYER, "back", "Return to where you were before the last teleport"),
+            new CmdEntry("top", "", "World", Rank.PLAYER, "top", "Teleport to the highest block above you"),
+            new CmdEntry("home", "", "World", Rank.PLAYER, "home ", "Teleport to a home: [name] | <player> <name>"),
+            new CmdEntry("homes", "", "World", Rank.PLAYER, "homes", "List your homes, or a player's"),
+            new CmdEntry("sethome", "createhome", "World", Rank.PLAYER, "sethome ", "Save a home where you are [name]"),
+            new CmdEntry("delhome", "remhome, rmhome", "World", Rank.PLAYER, "delhome ", "Delete a home"),
+            new CmdEntry("warp", "warps", "World", Rank.PLAYER, "warp ", "Teleport to a warp, or list them"),
+            new CmdEntry("setwarp", "createwarp", "World", Rank.PLAYER, "setwarp ", "Create a warp where you are"),
+            new CmdEntry("delwarp", "remwarp, rmwarp", "World", Rank.PLAYER, "delwarp ", "Delete a warp"),
+            new CmdEntry("kit", "", "Player", Rank.PLAYER, "kit ", "Get a kit: [name] [player]"),
+            new CmdEntry("kits", "", "Player", Rank.PLAYER, "kits", "List the kits [page]"),
+            new CmdEntry("createkit", "kitcreate, createk, kc, ck", "Player", Rank.PLAYER, "createkit ", "Save your inventory as a kit"),
+            new CmdEntry("god", "godmode, tgm", "Player", Rank.PLAYER, "god", "Toggle invulnerability [player]"),
+            new CmdEntry("fly", "", "Player", Rank.PLAYER, "fly", "Toggle flight [player]"),
+            new CmdEntry("heal", "", "Player", Rank.PLAYER, "heal", "Heal yourself, or a player"),
+            new CmdEntry("feed", "eat", "Player", Rank.PLAYER, "feed", "Fill your hunger bar, or a player's"),
+            new CmdEntry("speed", "speednt", "Player", Rank.PLAYER, "speed 2", "Set walk or fly speed: 0 to 10 [player]"),
+            new CmdEntry("ptime", "playertime", "Player", Rank.PLAYER, "ptime day", "Change the time only for you: day, noon, sunset, midnight, reset"),
+            new CmdEntry("pweather", "playerweather", "Player", Rank.PLAYER, "pweather sun", "Change the weather only for you: sun, storm, reset"),
+            new CmdEntry("afk", "away", "Player", Rank.PLAYER, "afk", "Mark yourself as away"),
+            new CmdEntry("msg", "tell, t, w, m, pm, whisper", "Player", Rank.PLAYER, "msg {player} ", "Send a private message (/r to reply)"),
+            new CmdEntry("mail", "email", "Player", Rank.PLAYER, "mail read", "Messages for offline players: read | send <player> <message> | clear"),
             new CmdEntry("/undo", "", "Plugins", Rank.OP, "/undo", "[FAWE] Undo your last WorldEdit action"),
             new CmdEntry("/redo", "", "Plugins", Rank.OP, "/redo", "[FAWE] Redo your last WorldEdit action"),
             new CmdEntry("/drain", "", "Plugins", Rank.OP, "/drain 30", "[FAWE] Drain nearby water/lava pools"),

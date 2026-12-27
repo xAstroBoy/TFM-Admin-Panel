@@ -12,6 +12,7 @@
     "ClientPacketListenerKnockbackMixin",
     "ClientPacketListenerSoundMixin",
     "FastNameSuggestionsMixin",
+    "FittingSuggestionsMixin",
     "ItemBindBlocksMixin",
     "ItemBindSwingMixin",
     "MultiPlayerGameModeMixin",

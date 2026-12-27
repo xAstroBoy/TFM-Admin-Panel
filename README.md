@@ -37,6 +37,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you. Saving one in the editor moves its binds to your computer. Items with the newer `tfm_binds` tag don't run anything until you save them.
 - **Instant command suggestions:**
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
+  - For TotalFreedom's own commands only what fits is listed: `/moblimiter allow` lists the blocked mobs, `/moblimiter block` only mobs, `/enchant add` what fits the held item, and numbers have useful values. The blocked mobs and limits are read from what `/moblimiter` prints, so run it once after joining.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
   - Player names also match on the middle of a name or a nickname.
 - **Hidden killers in death messages:**
