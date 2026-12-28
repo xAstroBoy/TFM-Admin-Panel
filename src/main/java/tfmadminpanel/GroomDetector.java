@@ -32,6 +32,9 @@ public final class GroomDetector {
     /** Two signs this close together may be a reply. */
     static final long REPLY_MS = 120_000L;
     private static final long ANSWER_MS = 180_000L;
+    /** Signs of one player this close together may be one sentence. */
+    private static final long RUN_MS = 20_000L;
+    private static final int RUN_SIGNS = 4;
 
     enum Signal {
         // Finding out who someone is
@@ -92,6 +95,9 @@ public final class GroomDetector {
         boolean schoolDevice;
         long refusedAt;
         long askedAgeAt;
+        /** Their last few signs, while they keep writing without a longer break. */
+        final Deque<String> run = new ArrayDeque<>();
+        long runAt;
 
         Player(String name) {
             this.name = name;
@@ -121,17 +127,17 @@ public final class GroomDetector {
             rule(Signal.GAVE_CONTACT, "my " + SOCIAL + "(?: (?:is|acc|account|name|user|username|id))*|(?:discord|insta|instagram|snap) (?:name|user|username|acc)"),
             rule(Signal.PHOTO, "(?:send|show) (?:me )?(?:a |an |some |your )*(?:pic|pics|picture|photo|photos|selfie|face|body|feet)|face reveal|what do " + YOU + " look like|hear your voice|(?:join|get on|go on) (?:a )?(?:vc|voice chat|call) with me|manda (?:foto|una foto)"),
             rule(Signal.ROMANCE, "(?:be|want|need|wanna be|looking for|find|have) (?:to be )?(?:my|a|your) (?:gf|bf|girlfriend|boyfriend|girl friend|boy friend|wife|husband|valentine)|^(?:gf|bf|girlfriend|boyfriend)(?: please| now)*$|(?:wanna|want to|will you|can we|lets|let us) (?:e ?date|date|get marr(?:y|ied)|marry|kiss)"
-                    + "|marry me|i (?:love|like) you(?! (?:are )?(?:skin|house|build|base|bed|head|name|idea|pet|cat|dog|sign|plan|work))|(?<!god |he |she |they |who |not )love you(?! (?:are )?(?:guys|all|skin|house|build|base|bed|head|name|idea|pet|cat|dog|sign|plan|work))|have a crush on you|(?:kiss|hug|cuddle) me|abc for a? ?(?:gf|bf)|(?:hey|hi|hello|thank you|thnk you|no|yes|ok|my) (?:baby|babe|sexy|babygirl)$|babygirl"
+                    + "|(?:lets|let us|can we|could we|wanna|want to|will you) (?:please )?be (?:a couple|together)|marry me|i (?:only |really |just )?(?:love|like) you(?! (?:are )?(?:skin|house|build|base|bed|head|name|idea|pet|cat|dog|sign|plan|work))|(?<!god |he |she |they |who |not )love you(?! (?:are )?(?:guys|all|skin|house|build|base|bed|head|name|idea|pet|cat|dog|sign|plan|work))|have a crush on you|(?:kiss|hug|cuddle) me|abc for a? ?(?:gf|bf)|(?:hey|hi|hello|thank you|thnk you|no|yes|ok|my) (?:baby|babe|sexy|babygirl)$|babygirl"
                     // "babe" is only ever said to someone, "baby" also names baby animals.
                     + "|babe(?! ruth)|bae|bbg|(?:where (?:are |did )?you(?: go| at)?|come (?:here|back)|miss you|you there|hello|sorry|good ?night|gn|bye) baby$|te amo|ti amo|vuoi essere (?:la mia|il mio)|quieres ser mi (?:novia|novio)"),
             rule(Signal.INTIMATE, "sit on my (?:lap|face)|sleep (?:with|next to) me|(?:come|get) (?:to|in|into|on) my bed|in my bed with|share a bed|take (?:off )?your (?:clothes|shirt|pants)(?: off)?|(?:are you |i am |im )(?:horny|naked)|(?:send|show) (?:me )?(?:your )?nudes?|have sex|wanna (?:erp|sex)|good girl|my kitten|touch (?:you|your|me)|(?:call|be) (?:me |my )(?:daddy|mommy)"),
             rule(Signal.SECRECY, "(?:do not|dont|never) tell (?:any ?one|any ?body|your (?:mom|mum|dad|parents|friends)|(?:the |an )?(?:admins?|mods?|staff))|our (?:little )?secret|secret between us|keep (?:it|this) (?:a )?secret|between (?:us|you and me)|(?:delete|break|remove) (?:the|this|these|your) signs?(?: after| so| before| when)|(?:he|she|admin|admins|mod|staff|they|someone) (?:is |bis |are )?(?:watching|spectating)(?: us)?|where no ?(?:one|body) (?:can )?(?:sees?|find)|somewhere private|(?:just|only) (?:us|the two of us|you and me)|be careful (?:of |with )?(?:the )?(?:admins?|mods?|staff)"),
             rule(Signal.MEETUP, "meet (?:up )?(?:me |you )?(?:irl|in real life|in person)|(?:wanna|want to|can we|lets) meet(?: up)? (?:irl|in real|in person|somewhere|outside)|(?:come|go) (?:to|over to) (?:my|your) (?:real )?house irl|pick you up (?:from|after|at) (?:school|home|your)"),
             rule(Signal.FRIEND, "be (?:my|your) (?:best )?friends?|can we be (?:best )?(?:friends?|frends)|be friends?(?: with me)?"),
-            rule(Signal.FLATTERY, "(?:you|your|you are|you re) (?:are |so |very |really |such )*(?:beautiful|pretty|cute|sexy|hot|gorgeous|mature)|mature for your age|not like other"),
+            rule(Signal.FLATTERY, "(?:you|your|you are|you re) (?:are |just |so |very |really |such )*(?:beautiful|pretty|cute|sexy|hot|gorgeous|mature)|mature for your age|not like other"),
             rule(Signal.PRESSURE, "just (?:answer|answer me|tell me|say it|do it)|(?:please )?answer (?:me|please|where|what|how)|why (?:wont|will not|not) you|if you (?:love|like|trust) me|(?:do you )?(?:not )?trust me|if you are comfortable|come on (?:please|tell)"));
 
-    private static final Pattern REFUSAL = Pattern.compile("\\b(?:(?:it is |its )?private|none (?:of )?your (?:business|binnis|buisness|bizness)|why (?:are )?you (?:asking|want to know)|(?:i )?(?:can not|cant|will not|wont|dont want to) (?:tell|say|share|give)|(?:my )?(?:mom|mum|dad|parents) (?:say|said|says)[\\w ]*(?:cant|can not|not)|(?:not|no) (?:telling|comfortable)|not sure|maybe later|leave me alone|stop asking|dont ask)\\b");
+    private static final Pattern REFUSAL = Pattern.compile("\\b(?:(?:it is |its )?private|none (?:of )?your (?:business|binnis|buisness|bizness)|why (?:are )?you (?:asking|want to know)|(?:i )?(?:can not|cant|will not|wont|dont want to) (?:tell|say|share|give)|(?:my )?(?:mom|mum|dad|parents) (?:say|said|says)[\\w ]*(?:cant|can not|not)|(?:not|no) (?:telling|comfortable)|not sure|maybe later|(?:just|only|rather)(?: be| stay)? friends|be friends instead|leave me alone|stop asking|dont ask)\\b");
     private static final Pattern ACCUSATION = Pattern.compile("\\b(?:you|your|he|she|hes|shes|you are|he is|she is) (?:are |is )?(?:a |such a )?(?:kidnapper|creep|creepy|pedo|pedophile|groomer|predator|stalker)\\b");
     /** Someone warning others uses the same words as the person they warn about. */
     private static final Pattern WARNING = Pattern.compile("\\b(?:(?:not|no|dont|do not|stop|never|against) (?:into )?(?:e ?dat\\w*|date|dating|groom\\w*)|no (?:e ?daters|groomers|creeps)|warn(?:ing)? you|not safe|isnt safe|dont (?:share|give|trust|send|tell (?:him|her|them|people|strangers))|be safe|stay safe|who it is behind|he can (?:dox|ddos|get your)|report (?:him|her|them))\\b");
@@ -148,6 +154,8 @@ public final class GroomDetector {
             Map.entry("im", "i am"), Map.entry("ill", "i will"), Map.entry("gurl", "girl"), Map.entry("grl", "girl"), Map.entry("luv", "love"),
             Map.entry("anwser", "answer"), Map.entry("awnser", "answer"), Map.entry("rel", "real"), Map.entry("naem", "name"),
             Map.entry("ages", "age"), Map.entry("oldd", "old"), Map.entry("frend", "friend"), Map.entry("frends", "friends"), Map.entry("freind", "friend"),
+            Map.entry("freinds", "friends"), Map.entry("insed", "instead"), Map.entry("insted", "instead"), Map.entry("cupl", "couple"), Map.entry("cuple", "couple"),
+            Map.entry("pritty", "pretty"), Map.entry("haw", "how"), Map.entry("whut", "what"), Map.entry("whuts", "what is"), Map.entry("cen", "can"), Map.entry("bee", "be"),
             Map.entry("firend", "friend"), Map.entry("snapchats", "snapchat"), Map.entry("wana", "wanna"), Map.entry("discrod", "discord"),
             Map.entry("dischord", "discord"), Map.entry("cord", "discord"), Map.entry("nd", "and"), Map.entry("rn", "right now"));
 
@@ -212,12 +220,25 @@ public final class GroomDetector {
         recent.addLast(new Line(me.name, now));
         if (text.isEmpty()) return Verdict.NONE;
 
+        // Some write one sentence over several signs ("i", "love", "you").
+        me.run.removeIf(s -> now - me.runAt > RUN_MS);
+        String before = String.join(" ", me.run);
+        String run = before.isEmpty() ? text : before + " " + text;
+        me.run.addLast(text);
+        me.runAt = now;
+        if (me.run.size() > RUN_SIGNS) me.run.removeFirst();
+
         List<Player> partners = partners(me, now);
         boolean warning = WARNING.matcher(text).find();
+        boolean runWarning = warning || WARNING.matcher(run).find();
         Set<Signal> found = EnumSet.noneOf(Signal.class);
         if (!warning) {
             for (Rule rule : RULES) {
                 if (rule.pattern().matcher(text).find() || rule.pattern().matcher(joined).find()) found.add(rule.signal());
+                else if (!runWarning && spans(rule.pattern(), run, before.length())) {
+                    found.add(rule.signal());
+                    raw = run;
+                }
             }
         }
         // "where are you from" is the milder form of the same question.
@@ -264,6 +285,13 @@ public final class GroomDetector {
             return new Verdict("PII-LEAK", List.of(me.name + " may be sharing their own private details"));
         }
         return verdict;
+    }
+
+    /** Whether the phrase starts before {@code border} and is finished after it. */
+    private static boolean spans(Pattern pattern, String text, int border) {
+        Matcher m = pattern.matcher(text);
+        while (m.find()) if (m.start() < border && m.end() > border) return true;
+        return false;
     }
 
     private Verdict judge(Player who, List<Player> partners, long now) {
