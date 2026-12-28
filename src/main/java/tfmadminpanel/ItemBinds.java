@@ -2,7 +2,6 @@ package tfmadminpanel;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,7 +10,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -26,29 +28,32 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Actions bound to an item: hitting, using, placing or breaking with the item in the main hand runs commands.
- * The binds are saved on this computer (see {@link BindStore}) and found by the item's type and name, so the item
- * itself never changes and the server and other players can't see them.
+ * The binds are either on the item itself, in its custom_data, so they go wherever it goes and work for everyone with
+ * this mod, or saved on this computer (see {@link BindStore}) and found by an id on the item or by its type and name.
  *
- * <p>Older versions kept them in the item's custom_data. Those are still read, but anyone can hand you such an item
- * and they'd run as you, so newer ones only work once saved in the bind editor; see {@link #mayRun}.
+ * <p>Anyone can hand you an item with binds and they'd run as you, so those of others only work once allowed; see
+ * {@link #mayRun}.
  */
 public final class ItemBinds {
     public static final String TAG = "tfm_binds";
-    /** A random id in an item's custom_data. It holds no commands; binds saved for it run for that item alone. */
+    /** Marks binds that were put on the item to stay there: they go first, and dropping the item keeps them. */
+    public static final String TAG_ON_ITEM = "tfm_item";
+    /** A random id in an item's custom_data. It holds no commands; binds saved for it on this computer run for that item alone. */
     public static final String ID_TAG = "tfm_bind_id";
-    /** Which items saved binds are for. */
-    public enum Scope {ITEM, NAME, TYPE}
     public static final int MAX_ACTIONS = 16;
     private static final int MAX_WAITING_STEPS = 20;
     private static final Pattern VARIABLE = Pattern.compile("\\{([a-z0-9]+)}");
@@ -234,18 +239,41 @@ public final class ItemBinds {
         NAME,
         /** Saved for every item of this type. */
         TYPE,
-        /** Still in the item's custom_data, from an older version. */
+        /** In the item's custom_data. */
         ITEM,
         NONE
+    }
+
+    /** What binds are saved for. */
+    public enum Scope {
+        /** This very item, in its custom_data, for everyone. */
+        ITEM,
+        /** This very item and copies of it, on this computer. The item only gets an id. */
+        ID,
+        /** Items of the type with the same name, on this computer. */
+        NAME,
+        /** Every item of the type, on this computer. */
+        TYPE
+    }
+
+    /**
+     * @param message what to tell the player
+     * @param item    the item as it is now
+     */
+    public record Saved(boolean ok, String message, ItemStack item) {
     }
 
     public record Found(List<Bind> binds, Source source) {
         private static final Found NOTHING = new Found(List.of(), Source.NONE);
     }
 
-    /** What the item runs. Binds for its name go before those for its type. */
+    /** What the item runs. Its own binds go first, then those for its name, those for its type and an older version's. */
     public static Found find(ItemStack stack) {
         if (stack.isEmpty()) return Found.NOTHING;
+        if (keepsBinds(stack)) {
+            List<Bind> own = read(stack.get(DataComponents.CUSTOM_DATA).copyTag());
+            if (!own.isEmpty()) return new Found(own, Source.ITEM);
+        }
         String own = bindId(stack);
         List<Bind> saved = own == null ? null : BindStore.get("", own);
         if (saved != null) return new Found(saved, Source.ID);
@@ -265,23 +293,14 @@ public final class ItemBinds {
         return own.isEmpty() ? null : own;
     }
 
-    /** Gives the stack an id if it has none. Other custom_data is kept. */
-    public static void addBindId(ItemStack stack, String own) {
+    /** Sets the item's id, or takes it off with null. Other custom_data is kept. */
+    private static void setBindId(ItemStack stack, @Nullable String own) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         CompoundTag root = data == null ? new CompoundTag() : data.copyTag();
-        root.putString(ID_TAG, own);
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
-    }
-
-    /** What the bind editor starts on: where the binds came from, otherwise this item alone if it can be tagged. */
-    public static Scope defaultScope(LocalPlayer player, ItemStack stack) {
-        return switch (find(stack).source()) {
-            case ID -> Scope.ITEM;
-            case NAME -> Scope.NAME;
-            case TYPE -> Scope.TYPE;
-            default -> player.isCreative() || bindId(stack) != null ? Scope.ITEM
-                    : nameOf(stack) != null ? Scope.NAME : Scope.TYPE;
-        };
+        if (own == null) root.remove(ID_TAG);
+        else root.putString(ID_TAG, own);
+        if (root.isEmpty()) stack.remove(DataComponents.CUSTOM_DATA);
+        else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
     }
 
     private static String id(ItemStack stack) {
@@ -309,36 +328,72 @@ public final class ItemBinds {
         return saved != null && !saved.isEmpty();
     }
 
-    /** The item as it is after saving, and whether the one in the inventory was updated to match. */
-    public record Saved(ItemStack item, boolean onPlayer) {
+    /** If the binds were put on the item to stay there. */
+    static boolean keepsBinds(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && !data.isEmpty() && data.copyTag().getBooleanOr(TAG_ON_ITEM, false);
+    }
+
+    /** The item with these binds on it instead of the ones it has. */
+    private static ItemStack withBinds(ItemStack stack, List<Bind> binds) {
+        ItemStack after = stack.copy();
+        CustomData data = after.get(DataComponents.CUSTOM_DATA);
+        CompoundTag root = data == null ? new CompoundTag() : data.copyTag();
+        write(root, binds);
+        if (!binds.isEmpty()) root.putBoolean(TAG_ON_ITEM, true);
+        if (root.isEmpty()) after.remove(DataComponents.CUSTOM_DATA);
+        else after.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        return after;
+    }
+
+    /** If the server lets the player change the item in their hand. */
+    public static boolean canChangeHeld() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.gameMode != null && mc.player.isCreative();
     }
 
     /**
-     * Saves the binds on this computer. For {@link Scope#ITEM} the item gets an id in its custom_data, which needs
-     * creative mode. Also takes an older version's binds off the item if the server accepts changes to it.
+     * Saves the binds on the item or on this computer. Saving them on this computer also takes those on the item off
+     * it, if it can be changed.
      *
-     * @param keptElsewhere if the caller holds its own copy of the item and will take the id from the result
-     * @return null if nothing was saved
+     * @param editor takes the changed item, or null if it's the one in the hand
      */
-    public static @Nullable Saved save(LocalPlayer player, ItemStack stack, Scope scope, List<Bind> binds,
-            boolean keptElsewhere) {
-        ItemStack after = stack.copy();
-        MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
-        boolean creative = gameMode != null && player.isCreative();
-        if (creative) BanHammerHandler.stripBind(after);
-        String own = bindId(after);
-        if (scope == Scope.ITEM && own == null) {
-            if (!creative) return null;
-            own = UUID.randomUUID().toString();
-            addBindId(after, own);
+    public static Saved save(LocalPlayer player, ItemStack stack, Scope scope, List<Bind> binds, @Nullable Consumer<ItemStack> editor) {
+        boolean canChange = editor != null || canChangeHeld() && ItemStack.matches(player.getMainHandItem(), stack);
+        boolean onItem = scope == Scope.ITEM;
+        String own = bindId(stack);
+        if ((onItem || scope == Scope.ID && own == null) && !canChange) {
+            return new Saved(false, canChangeHeld() ? "Hold the item you're binding, then save again" : "The item can only be changed in creative mode", stack);
         }
-        int slot = creative && !ItemStack.matches(stack, after) ? slotOf(player, stack) : -1;
-        // With nowhere to keep a new id, the binds could never run.
-        if (scope == Scope.ITEM && bindId(stack) == null && slot < 0 && !keptElsewhere) return null;
-
-        if (!store(stack, scope, own, binds)) return null;
-        if (slot >= 0) give(Minecraft.getInstance(), player, slot, after);
-        return new Saved(after, slot >= 0 || ItemStack.matches(stack, after));
+        ItemStack after = canChange ? withBinds(stack, onItem ? binds : List.of()) : stack;
+        if (onItem) {
+            setBindId(after, null);
+            if (!binds.isEmpty()) allow(hash(read(after.get(DataComponents.CUSTOM_DATA).copyTag())));
+        } else if (scope == Scope.ID && own == null) {
+            own = UUID.randomUUID().toString();
+            setBindId(after, own);
+        }
+        if (!onItem && !store(after, scope, own, binds)) {
+            return new Saved(false, "Couldn't write config/tfmadminpanel/item_binds.json", stack);
+        }
+        if (!ItemStack.matches(after, stack)) {
+            if (editor != null) {
+                editor.accept(after.copy());
+            } else {
+                give(Minecraft.getInstance(), player, player.getInventory().getSelectedSlot(), after);
+            }
+        }
+        String message = "Saved";
+        if (onItem) {
+            if (binds.isEmpty() && !find(after).binds().isEmpty()) message = "Taken off the item, but the binds on your computer for it still work";
+            else if (editor != null) message = "Now press Save in the item editor too";
+            else if (!binds.isEmpty()) message = "Saved on the item, so you can share it";
+        } else if (keepsBinds(after)) {
+            message = "Saved, but this one keeps its own binds until you save it in creative mode";
+        } else if (editor != null && !ItemStack.matches(after, stack)) {
+            message = "Now press Save in the item editor too";
+        }
+        return new Saved(true, message, after);
     }
 
     /**
@@ -365,10 +420,10 @@ public final class ItemBinds {
         }
         for (int slot = 0; slot <= 40; slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.isEmpty() || bindId(stack) != null || !id(stack).equals(item)
+            if (stack.isEmpty() || bindId(stack) != null || keepsBinds(stack) || !id(stack).equals(item)
                     || name != null && !name.equals(nameOf(stack))) continue;
             ItemStack after = stack.copy();
-            addBindId(after, own);
+            setBindId(after, own);
             give(mc, player, slot, after);
         }
         overlay(player, "Item binds now work on this item only", ChatFormatting.AQUA);
@@ -381,21 +436,11 @@ public final class ItemBinds {
         mc.gameMode.handleCreativeModeItemAdd(stack.copy(), menuSlot);
     }
 
-    /** Where this exact stack is, the selected slot first, or -1. */
-    private static int slotOf(LocalPlayer player, ItemStack stack) {
-        int selected = player.getInventory().getSelectedSlot();
-        if (ItemStack.matches(player.getInventory().getItem(selected), stack)) return selected;
-        for (int i = 0; i <= 40; i++) {
-            if (ItemStack.matches(player.getInventory().getItem(i), stack)) return i;
-        }
-        return -1;
-    }
-
     /** The part of {@link #save} that concerns the file. */
     static boolean store(ItemStack stack, Scope scope, @Nullable String own, List<Bind> binds) {
         List<BindStore.Entry> before = BindStore.snapshot();
         String item = id(stack), ownName = nameOf(stack);
-        if (scope == Scope.ITEM) {
+        if (scope == Scope.ID) {
             // Moved from the name to this item: others with the name must stop running them.
             if (find(stack).source() == Source.NAME) BindStore.put(item, ownName, null);
             // Kept even when empty, so binds for the name or type don't apply to this item.
@@ -453,6 +498,7 @@ public final class ItemBinds {
         root.remove(BanHammerHandler.TAG_TOOL);
         root.remove(BanHammerHandler.TAG_CMD_SHORT);
         root.remove(TAG);
+        root.remove(TAG_ON_ITEM);
         if (binds.isEmpty()) return;
         ListTag list = new ListTag();
         for (Bind bind : binds) list.add(bind.toTag());
@@ -471,13 +517,39 @@ public final class ItemBinds {
         }
     }
 
+    /** Binds of ready-made tools, such as those in Infinity Item Editor's toolkit tab. */
+    private static final Set<String> READY_MADE = new HashSet<>();
+    /** The binds the last warning was about. */
+    private static @Nullable String waiting;
+
     /**
-     * Binds saved on this computer always run. Those still on an item only do if they all come from an older tool's
-     * tag, or were allowed back when items carried them.
+     * Binds saved on this computer always run. Those on an item do if they were made or allowed here, are ready-made,
+     * or all come from an older tool's tag. The same binds only need to be allowed once, whatever item they're on.
      */
     public static boolean mayRun(Found found) {
-        return found.source() != Source.ITEM || found.binds().stream().allMatch(b -> b.old)
-                || AdminPresets.get().trustedBinds.contains(hash(found.binds()));
+        if (found.source() != Source.ITEM || found.binds().stream().allMatch(b -> b.old)) return true;
+        String hash = hash(found.binds());
+        return READY_MADE.contains(hash) || AdminPresets.get().trustedBinds.contains(hash);
+    }
+
+    /** Lets the binds in this custom_data run without asking. Infinity Item Editor calls this for its own tools. */
+    public static void addReadyMade(CompoundTag customData) {
+        READY_MADE.add(hash(read(customData)));
+    }
+
+    private static void allow(String hash) {
+        List<String> allowed = AdminPresets.get().trustedBinds;
+        if (allowed.contains(hash)) return;
+        allowed.add(hash);
+        AdminPresets.save();
+    }
+
+    /** Allows the binds that were last listed in chat, which may not be those of the item in the hand now. */
+    static Component allowWaiting() {
+        if (waiting == null) return Component.literal("[Item Binds] There's nothing to allow.").withStyle(ChatFormatting.GRAY);
+        allow(waiting);
+        waiting = null;
+        return Component.literal("[Item Binds] Allowed. Items with these binds work from now on.").withStyle(ChatFormatting.GREEN);
     }
 
     // ---------------------------------------------------------------- firing
@@ -506,7 +578,7 @@ public final class ItemBinds {
         List<Bind> binds = found.binds();
         if (binds.stream().noneMatch(b -> matches(b, trigger, player))) return false;
         if (!mayRun(found)) {
-            warnUntrusted(player);
+            askToAllow(player, found.binds());
             return false;
         }
         boolean stop = false;
@@ -524,13 +596,31 @@ public final class ItemBinds {
         return stop;
     }
 
-    private static void warnUntrusted(LocalPlayer player) {
+    /** Lists everything someone else's item would run, with a button to allow it. */
+    private static void askToAllow(LocalPlayer player, List<Bind> binds) {
         long now = System.currentTimeMillis();
-        if (now - lastWarning < 5000L) return;
+        String hash = hash(binds);
+        if (hash.equals(waiting) && now - lastWarning < 5000L) return;
         lastWarning = now;
-        player.sendSystemMessage(Component.literal("[Item Binds] ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("This item came with binds you haven't saved, so nothing ran. Check them in the Item Binds editor (TFM panel, Extras tab) and press Save if you want them.")
-                        .withStyle(ChatFormatting.YELLOW)));
+        waiting = hash;
+        MutableComponent message = Component.literal("[Item Binds] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal("Someone else bound this item. It would run, as you:").withStyle(ChatFormatting.YELLOW));
+        for (Bind bind : binds) {
+            message.append(Component.literal("\n" + bind.trigger.label + (bind.sneak.equals("yes") ? " + Shift" : "") + ": ").withStyle(ChatFormatting.GRAY));
+            for (int i = 0; i < bind.actions.size(); i++) {
+                // Color codes and invisible characters could hide what it does.
+                String action = bind.actions.get(i).replace('§', '&').replaceAll("\\p{Cf}", "?");
+                if (i > 0) message.append(Component.literal(", ").withStyle(ChatFormatting.GRAY));
+                // The whole action stays readable on hover.
+                String shown = action.length() > 100 ? action.substring(0, 100) + "… (hover for all " + action.length() + " letters)" : action;
+                message.append(Component.literal(shown).withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(action)))));
+            }
+        }
+        message.append(Component.literal("\n[Allow]").withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand("/banhammer allow"))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Lets every item with exactly these binds run them")))));
+        player.sendSystemMessage(message);
     }
 
     private static void run(Minecraft mc, LocalPlayer player, Bind bind, Target target) {

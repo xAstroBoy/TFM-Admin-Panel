@@ -32,9 +32,12 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Variables such as `{player}`, `{uuid}`, `{block}`, `{bx}`, `{nearest}` and `{clip}` are one click to insert. The `Text` view shows all binds as text to edit or share.
   - Each bind either runs, or with `Prefill chat` only types its command or `chat:` text into chat for you to finish.
   - Infinity Item Editor opens the same editor for the item you're working on, with `Bind Command`.
-  - Binds are saved on your computer (`config/tfmadminpanel/item_binds.json`), not on the item. The server and other players can't see them, saving works in survival, and dropping the item doesn't lose them.
-  - They're found by the item's type and name. The `For` button picks between items with this name and every item of the type.
-  - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you. Saving one in the editor moves its binds to your computer. Items with the newer `tfm_binds` tag don't run anything until you save them.
+  - The `For` button picks where the binds are saved:
+    - `this item (shareable)`, the default in creative mode: on the item, in its `custom_data`. Drop it, hand it over or put it in a chest, and it works for everyone with this mod.
+    - `this item (only you)`: on your computer, for this item and copies of it. The item only gets a hidden id. Binds older versions saved for a name or type become these the first time you hold such an item in creative mode.
+    - Items with this name, or every item of the type: on your computer (`config/tfmadminpanel/item_binds.json`). Only you can see and use these, and saving them works in survival.
+  - An item bound by someone else first lists what it would run, with one click on `[Allow]`. The same binds are only asked about once.
+  - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you, and lose their bind when dropped.
 - **Instant command suggestions:**
   - `Chat Suggestions` (`Extras` tab) chooses if the list pops up while you type (default) or only when you press `Tab`.
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.

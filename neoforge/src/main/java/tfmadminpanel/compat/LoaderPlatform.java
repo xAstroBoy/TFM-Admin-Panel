@@ -237,7 +237,8 @@ public final class LoaderPlatform {
             Function<String, Component> whack,
             Function<String, Component> setCmd,
             Function<String, Component> bind,
-            Supplier<Component> unbind) {
+            Supplier<Component> unbind,
+            Supplier<Component> allow) {
         NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent e) ->
                 e.getDispatcher().register(LiteralArgumentBuilder.<CommandSourceStack>literal("banhammer")
                         .executes(ctx -> {
@@ -279,6 +280,11 @@ public final class LoaderPlatform {
                                             ctx.getSource().sendSuccess(() -> bind.apply(command), false);
                                             return 1;
                                         })))
+                        .then(LiteralArgumentBuilder.<CommandSourceStack>literal("allow")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(allow, false);
+                                    return 1;
+                                }))
                         .then(LiteralArgumentBuilder.<CommandSourceStack>literal("unbind")
                                 .executes(ctx -> {
                                     ctx.getSource().sendSuccess(unbind, false);

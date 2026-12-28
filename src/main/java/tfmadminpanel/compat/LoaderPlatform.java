@@ -168,7 +168,8 @@ public final class LoaderPlatform {
             Function<String, Component> whack,
             Function<String, Component> setCmd,
             Function<String, Component> bind,
-            Supplier<Component> unbind) {
+            Supplier<Component> unbind,
+            Supplier<Component> allow) {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(LiteralArgumentBuilder.<FabricClientCommandSource>literal("banhammer")
                         .executes(ctx -> {
@@ -207,6 +208,11 @@ public final class LoaderPlatform {
                                             ctx.getSource().sendFeedback(bind.apply(StringArgumentType.getString(ctx, "command")));
                                             return 1;
                                         })))
+                        .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("allow")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendFeedback(allow.get());
+                                    return 1;
+                                }))
                         .then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("unbind")
                                 .executes(ctx -> {
                                     ctx.getSource().sendFeedback(unbind.get());

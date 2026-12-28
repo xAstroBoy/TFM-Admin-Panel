@@ -31,14 +31,15 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Supports two ways to run commands on a hit player:
  * <ol>
- *   <li><b>Bound items</b>: see {@link ItemBinds}. The binds are saved on this computer; {@code custom_data.tfm_tool}
- *       and {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit) are read as well.</li>
+ *   <li><b>Bound items</b>: see {@link ItemBinds}. The older {@code custom_data.tfm_tool} and
+ *       {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit) are read as well.</li>
  *   <li><b>Client-side Whack Mode</b> ({@code /banhammer whack} + {@code /banhammer cmd <cmd>}):
  *       whacking any player runs/prefills the configured command on the hit player.</li>
  * </ol>
  *
  * <p>Holding Shift while whacking flips {@code run} &harr; {@code prefill}.
- * Binds that an older version put on the item itself are taken off before it's dropped, so nobody else gets them.
+ * The older tags are taken off an item before it's dropped, so nobody else gets them. Binds saved on an item in the
+ * bind editor stay on it: that's how they're shared.
  */
 public final class BanHammerHandler {
     public static final String TAG_TOOL = "tfm_tool";
@@ -57,7 +58,8 @@ public final class BanHammerHandler {
                 BanHammerHandler::cmdWhack,
                 BanHammerHandler::cmdSetWhackCmd,
                 BanHammerHandler::cmdBind,
-                BanHammerHandler::cmdUnbind
+                BanHammerHandler::cmdUnbind,
+                ItemBinds::allowWaiting
         );
     }
 
@@ -232,9 +234,12 @@ public final class BanHammerHandler {
         return out.replaceAll("\\s+", " ").trim();
     }
 
-    /** Strips tfm_binds / tfm_tool / tfm_cmd from the stack's CUSTOM_DATA. Returns true if a bind was removed. */
-    public static boolean stripBind(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
+    /**
+     * Strips tfm_binds / tfm_tool / tfm_cmd from the CUSTOM_DATA of a stack that is dropped, unless its binds were
+     * saved on it to stay. Returns true if a bind was removed.
+     */
+    private static boolean stripBind(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || ItemBinds.keepsBinds(stack)) return false;
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
         if (cd == null || cd.isEmpty()) return false;
         CompoundTag root = cd.copyTag();
@@ -302,7 +307,7 @@ public final class BanHammerHandler {
         if (mc.player != null) {
             ItemBinds.Found found = ItemBinds.find(mc.player.getMainHandItem());
             if (!found.binds().isEmpty()) {
-                heldInfo = found.binds().size() + " bind(s)" + (ItemBinds.mayRun(found) ? "" : ", not saved yet");
+                heldInfo = found.binds().size() + " bind(s)" + (ItemBinds.mayRun(found) ? "" : ", not allowed yet");
             }
         }
         return Component.literal("[BanHammer] ")
@@ -379,9 +384,10 @@ public final class BanHammerHandler {
         cmd = ItemBinds.withPlayer(cmd);
         java.util.List<ItemBinds.Bind> binds = java.util.List.of(
                 ItemBinds.Bind.of(ItemBinds.Trigger.HIT_PLAYER, cmd.startsWith("@") ? cmd : "/" + cmd));
-        ItemBinds.Scope scope = ItemBinds.defaultScope(mc.player, held);
-        ItemBinds.Saved saved = ItemBinds.save(mc.player, held, scope, binds, false);
-        if (saved == null) return saveFailed();
+        ItemBinds.Scope scope = ItemBinds.canChangeHeld() ? ItemBinds.Scope.ITEM
+                : ItemBinds.nameOf(held) != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
+        ItemBinds.Saved saved = ItemBinds.save(mc.player, held, scope, binds, null);
+        if (!saved.ok()) return saveFailed(saved);
         return Component.literal("[BanHammer] Bound " + binds.getFirst().actions.getFirst() + " to " + describe(held, scope)
                         + " (whack=run, Shift+whack=prefill)")
                 .withStyle(ChatFormatting.GREEN);
@@ -389,14 +395,15 @@ public final class BanHammerHandler {
 
     private static String describe(ItemStack stack, ItemBinds.Scope scope) {
         return switch (scope) {
-            case ITEM -> "this item only";
+            case ITEM -> "this item";
+            case ID -> "this item, only for you";
             case NAME -> "\"" + ItemBinds.nameOf(stack) + "\"";
             case TYPE -> "every " + ItemBinds.typeName(stack);
         };
     }
 
-    private static Component saveFailed() {
-        return Component.literal("[BanHammer] Couldn't save the binds, so nothing changed.").withStyle(ChatFormatting.RED);
+    private static Component saveFailed(ItemBinds.Saved saved) {
+        return Component.literal("[BanHammer] Nothing changed: " + saved.message()).withStyle(ChatFormatting.RED);
     }
 
     private static Component cmdUnbind() {
@@ -409,11 +416,13 @@ public final class BanHammerHandler {
         if (found.binds().isEmpty()) {
             return Component.literal("[BanHammer] Held item has no binds.").withStyle(ChatFormatting.GRAY);
         }
-        ItemBinds.Scope scope = found.source() == ItemBinds.Source.ID ? ItemBinds.Scope.ITEM
-                : found.source() != ItemBinds.Source.TYPE && ItemBinds.nameOf(held) != null ? ItemBinds.Scope.NAME
-                : ItemBinds.Scope.TYPE;
+        ItemBinds.Scope scope = found.source() == ItemBinds.Source.ITEM && ItemBinds.canChangeHeld() ? ItemBinds.Scope.ITEM
+                : found.source() == ItemBinds.Source.ID ? ItemBinds.Scope.ID
+                : found.source() != ItemBinds.Source.TYPE && ItemBinds.nameOf(held) != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
         String what = describe(held, scope);
-        if (ItemBinds.save(mc.player, held, scope, java.util.List.of(), false) == null) return saveFailed();
+        ItemBinds.Saved saved = ItemBinds.save(mc.player, held, scope, java.util.List.of(), null);
+        if (!saved.ok()) return saveFailed(saved);
+        if (!saved.message().equals("Saved")) return Component.literal("[BanHammer] " + saved.message()).withStyle(ChatFormatting.YELLOW);
         return Component.literal("[BanHammer] Removed the binds of " + what).withStyle(ChatFormatting.YELLOW);
     }
 

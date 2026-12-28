@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import tfmadminpanel.ItemBinds;
 import tfmadminpanel.ItemBinds.Bind;
+import tfmadminpanel.ItemBinds.Scope;
 import tfmadminpanel.ItemBinds.Trigger;
 import tfmadminpanel.ItemBinds.Variable;
 import tfmadminpanel.compat.CompatScreen;
@@ -30,7 +31,7 @@ import java.util.regex.Pattern;
 
 /**
  * Edits what the held item does when you hit, use, place or break with it, with buttons or as text.
- * Nothing changes until Save, which keeps the binds on this computer.
+ * Nothing changes until Save, which puts the binds on the item or keeps them on this computer.
  */
 public class ItemBindScreen extends CompatScreen {
     private static final int[] COOLDOWNS = {0, 250, 600, 1000, 2000, 5000};
@@ -71,10 +72,11 @@ public class ItemBindScreen extends CompatScreen {
     private boolean loaded;
     /** The item's own name, or null if it only has the usual one. */
     private @Nullable String name;
-    /** Which items the binds are for. */
-    private ItemBinds.Scope scope = ItemBinds.Scope.ITEM;
-    /** Takes the saved item, for a caller that is editing its own copy of it. */
-    private @Nullable Consumer<ItemStack> onSaved;
+    private Scope scope = Scope.TYPE;
+    /** Takes the item with its binds, when it isn't the one in the hand. */
+    private @Nullable Consumer<ItemStack> editor;
+    /** If the item isn't in the hand and nothing takes it back, so only this computer can keep the binds. */
+    private boolean fixedItem;
     private List<Bind> binds = new ArrayList<>();
     private int selected;
     private boolean raw;
@@ -102,15 +104,23 @@ public class ItemBindScreen extends CompatScreen {
         this.parent = parent;
     }
 
-    /** For an item that isn't in the hand. Infinity Item Editor opens the item being edited with this. */
+    /** For an item that isn't in the hand. Older versions of Infinity Item Editor open the item being edited with this. */
     public ItemBindScreen(@Nullable Screen parent, ItemStack stack) {
         this(parent);
+        fixedItem = true;
         load(stack);
     }
 
-    public ItemBindScreen(@Nullable Screen parent, ItemStack stack, Consumer<ItemStack> onSaved) {
-        this(parent, stack);
-        this.onSaved = onSaved;
+    /** For an item being edited somewhere else, such as in Infinity Item Editor, which gets the bound item back. */
+    public ItemBindScreen(@Nullable Screen parent, ItemStack stack, Consumer<ItemStack> editor) {
+        this(parent);
+        this.editor = editor;
+        load(stack);
+    }
+
+    /** If the binds can go on the item itself. */
+    private boolean canBeOnItem() {
+        return editor != null || !fixedItem && ItemBinds.canChangeHeld();
     }
 
     private void load(ItemStack stack) {
@@ -118,8 +128,13 @@ public class ItemBindScreen extends CompatScreen {
         item = stack.copy();
         name = item.isEmpty() ? null : ItemBinds.nameOf(item);
         ItemBinds.Found found = ItemBinds.find(item);
-        var player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player != null) scope = ItemBinds.defaultScope(player, item);
+        Scope usual = canBeOnItem() ? Scope.ITEM : name != null ? Scope.NAME : Scope.TYPE;
+        scope = switch (found.source()) {
+            case ID -> Scope.ID;
+            case NAME -> Scope.NAME;
+            case TYPE -> Scope.TYPE;
+            case ITEM, NONE -> usual;
+        };
         blocked = !ItemBinds.mayRun(found);
         load(found.binds());
         // Ready to type a command. Left empty, it isn't saved.
@@ -178,7 +193,8 @@ public class ItemBindScreen extends CompatScreen {
         addRenderableWidget(PanelButton.of(width - 72, 4, 66, 16, Component.literal("Text"), () -> setRaw(true)).selected(raw));
 
         PanelButton save = addRenderableWidget(PanelButton.of(6, height - 22, 46, 18, Component.literal("Save"), this::save)).selected(changed || blocked);
-        save.setTooltip(Tooltip.create(Component.literal("Saves these on your computer. The item isn't changed, and nobody else can see them.")));
+        save.setTooltip(Tooltip.create(Component.literal(scope == Scope.ITEM ? "Saves these on the item. Anyone with this mod can use it."
+                : "Saves these on your computer. Nobody else can see or use them.")));
         buildScope(56, Math.min(200, width - 148 - 56));
         addRenderableWidget(PanelButton.of(width - 144, height - 22, 42, 18, Component.literal("Copy"), () -> {
             if (!commitRaw()) return;
@@ -211,33 +227,29 @@ public class ItemBindScreen extends CompatScreen {
     /** The button that picks which items the binds are for. */
     private void buildScope(int x, int w) {
         String type = ItemBinds.typeName(item);
-        String label = switch (scope) {
-            case ITEM -> "this item only";
+        List<Scope> scopes = new ArrayList<>();
+        if (canBeOnItem()) scopes.add(Scope.ITEM);
+        if (canBeOnItem() || ItemBinds.bindId(item) != null) scopes.add(Scope.ID);
+        if (name != null) scopes.add(Scope.NAME);
+        scopes.add(Scope.TYPE);
+        PanelButton button = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + switch (scope) {
+            case ITEM -> "this item (shareable)";
+            case ID -> "this item (only you)";
             case NAME -> name;
             case TYPE -> "every " + type;
-        };
-        String help = switch (scope) {
-            case ITEM -> "Only this item and copies of it. It gets a hidden id; the commands stay on your computer.";
-            case NAME -> "Any " + type + " named \"" + name + "\".";
-            case TYPE -> "Every " + type + " without binds of its own.";
-        };
-        PanelButton button = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + label), () -> {
-            scope = nextScope();
+        }), () -> {
+            scope = scopes.get((scopes.indexOf(scope) + 1) % scopes.size());
             changed = true;
-            if (scope == ItemBinds.Scope.TYPE && ItemBinds.typeHasBinds(item)) show("Saving replaces the binds every " + type + " has now", false);
+            if (scope == Scope.TYPE && ItemBinds.typeHasBinds(item)) show("Saving replaces the binds every " + type + " has now", false);
             rebuildWidgets();
         });
-        addRenderableWidget(button).setTooltip(Tooltip.create(Component.literal(help + "\nClick to change.")));
-    }
-
-    /** This item, then its name, then its type, skipping what isn't possible. */
-    private ItemBinds.Scope nextScope() {
-        boolean canTag = ItemBinds.bindId(item) != null || minecraft.player != null && minecraft.player.isCreative();
-        return switch (scope) {
-            case ITEM -> name != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
-            case NAME -> ItemBinds.Scope.TYPE;
-            case TYPE -> canTag ? ItemBinds.Scope.ITEM : name != null ? ItemBinds.Scope.NAME : ItemBinds.Scope.TYPE;
-        };
+        button.active = scopes.size() > 1;
+        addRenderableWidget(button).setTooltip(Tooltip.create(Component.literal(switch (scope) {
+            case ITEM -> "The binds are on the item. Give it to someone with this mod and it works for them too.";
+            case ID -> "Only for you: works on this item and copies of it. It gets a hidden id; the commands stay on your computer.";
+            case NAME -> "Only for you: works on any " + type + " named \"" + name + "\".";
+            case TYPE -> "Only for you: works on every " + type + " without binds of its own.";
+        } + (canBeOnItem() ? "" : "\nIn creative mode the binds can go on the item, to share it.") + (button.active ? "\nClick to change." : ""))));
     }
 
     private void buildRaw() {
@@ -510,17 +522,12 @@ public class ItemBindScreen extends CompatScreen {
                 }
             }
         }
-        ItemBinds.Saved saved = ItemBinds.save(minecraft.player, item, scope, kept(), onSaved != null);
-        if (saved == null) {
-            show(scope == ItemBinds.Scope.ITEM ? "Couldn't save. This item only needs creative mode and the item in your inventory"
-                    : "Couldn't write config/tfmadminpanel/item_binds.json", false);
-            return;
-        }
+        ItemBinds.Saved saved = ItemBinds.save(minecraft.player, item, scope, kept(), editor);
+        show(saved.message(), saved.ok());
+        if (!saved.ok()) return;
         item = saved.item().copy();
-        if (onSaved != null) onSaved.accept(saved.item().copy());
         blocked = false;
         changed = false;
-        show(saved.onPlayer() ? "Saved" : "Saved. Now save the item in the editor", true);
         rebuildWidgets();
     }
 
@@ -536,7 +543,7 @@ public class ItemBindScreen extends CompatScreen {
         }
         g.item(item, 6, 4);
         String heading = title.getString() + ": " + item.getHoverName().getString() + (changed ? " (unsaved)" : "");
-        g.text(font, PanelButton.ellipsize(font, blocked ? "These came with the item. Save to use them" : heading, width - 176),
+        g.text(font, PanelButton.ellipsize(font, blocked ? "Someone else bound this. Save to use it" : heading, width - 176),
                 26, 8, blocked ? PanelButton.DANGER : PanelButton.ACCENT);
         if (raw) {
             g.text(font, "All binds as text, to edit or share", 6, 27, PanelButton.TEXT_MUTED);
