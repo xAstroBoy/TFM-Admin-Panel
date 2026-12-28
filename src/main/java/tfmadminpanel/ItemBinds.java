@@ -16,8 +16,19 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -78,6 +89,8 @@ public final class ItemBinds {
         public final boolean block;
         /** If the normal action can be stopped. Placing and breaking have already happened. */
         public final boolean stoppable;
+        /** If it's a click of the use button. */
+        final boolean use;
 
         Trigger(String id, String label, boolean player, boolean entity, boolean block, boolean stoppable) {
             this.id = id;
@@ -86,6 +99,7 @@ public final class ItemBinds {
             this.entity = entity;
             this.block = block;
             this.stoppable = stoppable;
+            this.use = id.startsWith("use_");
         }
 
         static @Nullable Trigger byId(String id) {
@@ -564,6 +578,56 @@ public final class ItemBinds {
         return false;
     }
 
+    /** If a bind already took this press of the use button. Until it's let go, the item does nothing else. */
+    private static boolean useTaken;
+
+    /**
+     * If the held item must not do its normal thing on a right-click that ran no bind. Ready-made and older tools never
+     * do it, so a click without the Shift they need doesn't place, throw or eat them. Other bound items only don't
+     * while the button that ran a bind is still held.
+     */
+    public static boolean blocksUse(Trigger trigger) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !AdminPresets.get().banHammerEnabled) return false;
+        if (useTaken) return true;
+        List<Bind> binds = find(player.getMainHandItem()).binds();
+        if (!isTool(binds)) return false;
+        boolean wantsShift = !player.isShiftKeyDown() && binds.stream().anyMatch(b -> b.trigger == trigger && b.sneak.equals("yes"));
+        if (wantsShift) overlay(player, "Hold Shift to use this", ChatFormatting.YELLOW);
+        return true;
+    }
+
+    /** As {@link #blocksUse}, but doors, chests and the like still open with a tool in the hand. */
+    public static boolean blocksUseOn(Level level, BlockPos pos, BlockState state) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!useTaken && player != null && !player.isShiftKeyDown() && opens(level, pos, state)) return false;
+        return blocksUse(Trigger.USE_BLOCK);
+    }
+
+    /** If the block takes the click itself, before the item gets it. */
+    private static boolean opens(Level level, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof DoorBlock || block instanceof TrapDoorBlock) return !state.is(Blocks.IRON_DOOR) && !state.is(Blocks.IRON_TRAPDOOR);
+        return block instanceof FenceGateBlock || block instanceof ButtonBlock || block instanceof LeverBlock || block instanceof BedBlock
+                || block instanceof EnderChestBlock || state.getMenuProvider(level, pos) != null;
+    }
+
+    /** If these are the binds of a ready-made or older tool, an item that's only there to run them. */
+    private static boolean isTool(List<Bind> binds) {
+        return !binds.isEmpty() && (binds.stream().allMatch(b -> b.old) || READY_MADE.contains(hash(binds)));
+    }
+
+    /** Right-clicking a mob or player with a tool that has no bind for that counts as using it in the air. */
+    static boolean useToolOn(Entity target, Trigger trigger) {
+        if (useTaken) return true;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !AdminPresets.get().banHammerEnabled || !isTool(find(player.getMainHandItem()).binds())) return false;
+        // Boats and minecarts take no items, so getting in is fine.
+        if (target instanceof VehicleEntity && !player.isShiftKeyDown()) return false;
+        if (find(player.getMainHandItem()).binds().stream().anyMatch(b -> b.trigger == trigger)) return true;
+        return fire(Trigger.USE_AIR, Target.NONE) || blocksUse(Trigger.USE_AIR);
+    }
+
     private static boolean matches(Bind bind, Trigger trigger, LocalPlayer player) {
         return bind.trigger == trigger && !bind.actions.isEmpty()
                 && (bind.sneak.equals("any") || bind.sneak.equals("yes") == player.isShiftKeyDown());
@@ -593,6 +657,7 @@ public final class ItemBinds {
             LAST_FIRED.put(key, now);
             run(mc, player, bind, target);
         }
+        if (stop && trigger.use) useTaken = true;
         return stop;
     }
 
@@ -684,6 +749,7 @@ public final class ItemBinds {
 
     /** Called every client tick. */
     static void tick(Minecraft mc) {
+        if (!mc.options.keyUse.isDown()) useTaken = false;
         if (mc.player == null || mc.getConnection() == null) {
             STEPS.clear();
             return;

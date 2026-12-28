@@ -71,6 +71,11 @@ public abstract class ItemBindBlocksMixin {
             cir.setReturnValue(InteractionResult.SUCCESS);
             return;
         }
+        if (ItemBinds.blocksUseOn(mc.level, hit.getBlockPos(), mc.level.getBlockState(hit.getBlockPos()))) {
+            // Ends the click without swinging or trying the other hand.
+            cir.setReturnValue(InteractionResult.CONSUME);
+            return;
+        }
         ItemStack held = player.getItemInHand(hand);
         if (held.getItem() instanceof BlockItem) {
             tfm$placingAt = new BlockPlaceContext(player, hand, held, hit).getClickedPos();
@@ -93,7 +98,9 @@ public abstract class ItemBindBlocksMixin {
     private void tfm$useInAir(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         HitResult hit = Minecraft.getInstance().hitResult;
         // Also called after a block or mob ignored the click; those have their own triggers.
-        if (hand != InteractionHand.MAIN_HAND || hit != null && hit.getType() != HitResult.Type.MISS) return;
-        if (ItemBinds.fire(Trigger.USE_AIR, Target.NONE)) cir.setReturnValue(InteractionResult.SUCCESS);
+        if (hand != InteractionHand.MAIN_HAND) return;
+        boolean air = hit == null || hit.getType() == HitResult.Type.MISS;
+        if (air && ItemBinds.fire(Trigger.USE_AIR, Target.NONE)) cir.setReturnValue(InteractionResult.SUCCESS);
+        else if (ItemBinds.blocksUse(Trigger.USE_AIR)) cir.setReturnValue(InteractionResult.CONSUME);
     }
 }

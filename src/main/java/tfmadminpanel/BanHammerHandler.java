@@ -82,6 +82,7 @@ public final class BanHammerHandler {
                 ? (isPlayer ? ItemBinds.Trigger.HIT_PLAYER : ItemBinds.Trigger.HIT_ENTITY)
                 : (isPlayer ? ItemBinds.Trigger.USE_PLAYER : ItemBinds.Trigger.USE_ENTITY);
         if (ItemBinds.fire(trigger, ItemBinds.Target.of(target))) return true;
+        if (!isAttack && ItemBinds.useToolOn(target, trigger)) return true;
         if (!(target instanceof Player hitPlayer) || hitPlayer == mc.player) return false;
 
         AdminPresets.Data data = AdminPresets.get();
