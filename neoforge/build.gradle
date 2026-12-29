@@ -5,8 +5,10 @@ plugins {
 
 def mcVersion = findProperty('mc_version') ?: '26.3'
 def nfVersion = findProperty('neoforge_version') ?: '26.3.0.119'
-def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
 def mcParts = mcVersion.tokenize('.')
+// 26.4 and 26.4.1 share src/mc26_4
+def compatName = "mc${mcParts[0]}_${mcParts[1]}"
+def compatDir = "../src/${compatName}"
 def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
 
 version = "1.0.0+${mcVersion}-neoforge"
@@ -41,7 +43,7 @@ sourceSets {
         java {
             srcDir 'src/main/java'
             srcDir sharedJavaDir
-            srcDir "src/mc${mcVersion.replace('.', '_')}/java"
+            srcDir "src/${compatName}/java"
         }
         resources {
             srcDir 'src/main/resources'

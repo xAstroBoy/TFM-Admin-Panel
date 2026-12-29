@@ -1,6 +1,6 @@
 # TFM Admin Panel
 
-Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pipeline, and chat utilities for **TotalFreedom** on **Minecraft 26.3 & 26.4**.
+Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pipeline, and chat utilities for **TotalFreedom** on **Minecraft 26.3, 26.4 & 26.4.1**.
 
 > **ChatPatches is optional** — `TFM Admin Panel` works standalone and does not replace ChatPatches. When ChatPatches is installed, right-click submenus are automatically added to its context menu.
 
@@ -77,15 +77,18 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 Requires **Java 25**.
 
 ```bash
-# Fabric 26.3 / 26.4
+# Fabric 26.3 / 26.4 / 26.4.1
 ./gradlew build
 ./gradlew build -Pminecraft_version=26.4 -Pminecraft_dep=~26.4 -Pfabric_api_version=0.169.4+26.4 -Pversion=1.0.0+26.4
+./gradlew build -Pminecraft_version=26.4.1 -Pminecraft_dep=~26.4.1 -Pfabric_api_version=0.170.1+26.4.1 -Pversion=1.0.0+26.4.1
 
-# NeoForge 26.3 / 26.4
+# NeoForge 26.3 / 26.4 / 26.4.1
 ./gradlew -p neoforge jar -Pmc_version=26.3 -Pneoforge_version=26.3.0.119
 ./gradlew -p neoforge jar -Pmc_version=26.4 -Pneoforge_version=26.4.0.34-beta
+./gradlew -p neoforge jar -Pmc_version=26.4.1 -Pneoforge_version=26.4.1.7-beta
 
-# Forge 26.3 / 26.4
+# Forge 26.3 / 26.4 / 26.4.1
 ./gradlew -p forge jar -Pmc_version=26.3 -Pforge_version=26.3-66.1.13
 ./gradlew -p forge jar -Pmc_version=26.4 -Pforge_version=26.4-67.0.8
+./gradlew -p forge jar -Pmc_version=26.4.1 -Pforge_version=26.4.1-68.0.2
 ```

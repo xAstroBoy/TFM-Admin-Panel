@@ -469,8 +469,12 @@ public final class SafetySigns {
 
     /** Names whoever puts the wall up. A name too wide for a sign in bold is written without it. */
     private static Sign builtBy(String builder) {
-        boolean fits = Minecraft.getInstance().font.width(Component.literal(builder).withStyle(ChatFormatting.BOLD)) <= 90;
-        return sign("BUILT BY", DyeColor.BLUE, ICE, ICE, (fits ? "&#40C4FF&l" : "&#40C4FF") + builder, "Thanks for", "reading it!");
+        return builtBy(builder, Minecraft.getInstance().font.width(Component.literal(builder).withStyle(ChatFormatting.BOLD)) <= 90);
+    }
+
+    /** Under the builder's name stands who designed the wall. */
+    static Sign builtBy(String builder, boolean bold) {
+        return sign("BUILT BY", DyeColor.BLUE, ICE, ICE, (bold ? "&#40C4FF&l" : "&#40C4FF") + builder, "Wall design:", "&#40C4FF&lxAstroBoy");
     }
 
     private static String id(ItemStack held) {

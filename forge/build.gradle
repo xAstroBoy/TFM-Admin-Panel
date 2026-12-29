@@ -5,8 +5,9 @@ plugins {
 
 def mcVersion = findProperty('mc_version') ?: '26.3'
 def forgeVersion = findProperty('forge_version') ?: '26.3-66.1.13'
-def compatDir = "../src/mc${mcVersion.replace('.', '_')}"
 def mcParts = mcVersion.tokenize('.')
+// 26.4 and 26.4.1 share src/mc26_4
+def compatDir = "../src/mc${mcParts[0]}_${mcParts[1]}"
 def mcNext = "${mcParts[0]}.${Integer.parseInt(mcParts[1]) + 1}"
 def forgeMajor = forgeVersion.tokenize('-')[1].tokenize('.')[0]
 

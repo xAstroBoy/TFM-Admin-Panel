@@ -36,17 +36,26 @@ jobs:
       - name: Build Fabric 26.4
         run: ./gradlew build -Pminecraft_version=26.4 -Pminecraft_dep=~26.4 -Pfabric_api_version=0.169.4+26.4 -Pversion=1.0.0+26.4 --no-daemon --console=plain
 
+      - name: Build Fabric 26.4.1
+        run: ./gradlew build -Pminecraft_version=26.4.1 -Pminecraft_dep=~26.4.1 -Pfabric_api_version=0.170.1+26.4.1 -Pversion=1.0.0+26.4.1 --no-daemon --console=plain
+
       - name: Build NeoForge 26.3
         run: ./gradlew -p neoforge jar -Pmc_version=26.3 -Pneoforge_version=26.3.0.119 --no-daemon --console=plain
 
       - name: Build NeoForge 26.4
         run: ./gradlew -p neoforge jar -Pmc_version=26.4 -Pneoforge_version=26.4.0.34-beta --no-daemon --console=plain
 
+      - name: Build NeoForge 26.4.1
+        run: ./gradlew -p neoforge jar -Pmc_version=26.4.1 -Pneoforge_version=26.4.1.7-beta --no-daemon --console=plain
+
       - name: Build Forge 26.3
         run: ./gradlew -p forge jar -Pmc_version=26.3 -Pforge_version=26.3-66.1.13 --no-daemon --console=plain
 
       - name: Build Forge 26.4
         run: ./gradlew -p forge jar -Pmc_version=26.4 -Pforge_version=26.4-67.0.8 --no-daemon --console=plain
+
+      - name: Build Forge 26.4.1
+        run: ./gradlew -p forge jar -Pmc_version=26.4.1 -Pforge_version=26.4.1-68.0.2 --no-daemon --console=plain
 
       - name: Collect Jars
         run: |
@@ -77,7 +86,7 @@ jobs:
           name: Latest Build
           make_latest: true
           files: dist/*.jar
-          body: "Automated build from `main` (`${{ github.sha }}`) — Fabric, NeoForge & Forge for Minecraft 26.3 & 26.4."
+          body: "Automated build from `main` (`${{ github.sha }}`) — Fabric, NeoForge & Forge for Minecraft 26.3, 26.4 & 26.4.1."
 
       # Without this the release keeps the date and the source code of the day it was first made.
       - name: Give the Latest Release Today's Date and Code
