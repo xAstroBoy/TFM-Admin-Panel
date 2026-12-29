@@ -61,7 +61,7 @@ public final class SafetySigns {
             stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
             stack.set(DataComponents.LORE, new ItemLore(List.of(
                     lore("Builds a wall with all " + signs + " signs at once", ChatFormatting.GRAY),
-                    lore("Right-click the ground: a new wall, signs on both sides", ChatFormatting.DARK_GRAY),
+                    lore("Right-click the ground: a new wall" + (id.equals("rules") ? ", signs on both sides" : ""), ChatFormatting.DARK_GRAY),
                     lore("Right-click a wall: the signs go on that wall", ChatFormatting.DARK_GRAY),
                     lore("Breaks what's in the way, but never chests and the like", ChatFormatting.DARK_GRAY))));
             return stack;

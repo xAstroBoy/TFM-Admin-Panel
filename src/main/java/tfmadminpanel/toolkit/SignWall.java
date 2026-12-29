@@ -161,7 +161,7 @@ public final class SignWall {
 
     /**
      * What to place, in order: the wall from the middle of its lowest row up, then the signs from the top left. A new wall
-     * has the signs on both sides, so it can be read from anywhere.
+     * with a header has the signs on both sides, any other only on the front.
      *
      * @param written the signs in reading order
      * @param at     the middle of the wall: its lowest block on the ground, or the clicked block of a wall that's there
@@ -200,12 +200,12 @@ public final class SignWall {
             steps.add(new Step(row.relative(right, side).relative(face), top.get(i), face));
             steps.add(new Step(row.relative(right, -side).relative(face.getOpposite()), top.get(i), face.getOpposite()));
         }
-        // Both sides read from the left, so each sign is at the other end on the back.
+        // Both sides of a wall with a header read from the left, so each sign is at the other end on the back.
         for (int i = 0; i < signs.size(); i++) {
             BlockPos row = lowest.above(rows - 1 - i / columns);
             int side = i % columns - columns / 2;
             steps.add(new Step(row.relative(right, side).relative(face), signs.get(i), face));
-            if (!onWall) steps.add(new Step(row.relative(right, -side).relative(face.getOpposite()), signs.get(i), face.getOpposite()));
+            if (frame) steps.add(new Step(row.relative(right, -side).relative(face.getOpposite()), signs.get(i), face.getOpposite()));
         }
         return steps;
     }

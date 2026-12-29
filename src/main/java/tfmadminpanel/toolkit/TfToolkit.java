@@ -163,6 +163,9 @@ final class TfToolkit {
 
     // ---------------------------------------------------------------- the sections
 
+    /** Near you is WorldEdit's command, as the server can't undo /ro. */
+    private static final String REMOVER = "Near you (//undo brings it back), or near everyone (can't be undone)";
+
     static final List<Section> SECTIONS = withSigns(
             section("Bans", 0xE53935, "red",
                     old("gtfo {player}"), old("gtfo -s {player}"), old("gtfo -nrb {player}"),
@@ -234,14 +237,13 @@ final class TfToolkit {
                     tool("ender_pearl", "Roll Back Last Target", "For the last player you used a tool on, even if they left", clickType("/co rb u:{target} t:1h r:50")),
                     tool("snowball", "Roll Back This Area", "Everyone's last 30 minutes around you", clickType("/co rb t:30m r:20")),
                     tool("slime_ball", "Put It Back", "Undoes a rollback", type("/co rs u:{player} t:1h r:50")),
-                    tool("flint_and_steel", "TNT Remover", "Around you, or around everyone", click("/ro tnt 50 {self}").noShift(), click("/ro tnt 50").shift()),
-                    tool("lava_bucket", "Lava Remover", "Around you, or around everyone", click("/ro lava 50 {self}").noShift(), click("/ro lava 50").shift()),
-                    tool("water_bucket", "Water Remover", "Around you, or around everyone", click("/ro water 50 {self}").noShift(), click("/ro water 50").shift()),
-                    tool("campfire", "Fire Extinguisher", "Around you, or around everyone", click("/ro fire 50 {self}").noShift(), click("/ro fire 50").shift()),
-                    tool("observer", "Remove Any Block", "You type which one", clickType("/ro")),
+                    tool("flint_and_steel", "TNT Remover", REMOVER, click("//removenear tnt 50").noShift(), click("/ro tnt 50").shift()),
+                    tool("lava_bucket", "Lava Remover", REMOVER, click("//removenear lava 50").noShift(), click("/ro lava 50").shift()),
+                    tool("water_bucket", "Water Remover", REMOVER, click("//removenear water 50").noShift(), click("/ro water 50").shift()),
+                    tool("campfire", "Fire Extinguisher", REMOVER, click("//removenear fire 50").noShift(), click("/ro fire 50").shift()),
+                    tool("observer", "Remove Any Block", REMOVER, clickType("//removenear").noShift(), clickType("/ro").shift()),
                     tool("wooden_axe", "WorldEdit Undo", "Your last edit, or redo it", click("//undo").noShift(), click("//redo").shift()),
                     tool("sponge", "Drain", "Takes away the water or lava you're in", click("//drain 30")),
-                    tool("gunpowder", "Near TNT Remover", "With WorldEdit, so //undo works", click("//removenear tnt 30")),
                     tool("redstone", "Redstone Switch", "On or off for the whole server", click("/settings toggle redstone").shift()),
                     tool("creeper_head", "Explosives Switch", "On or off for the whole server", click("/settings toggle explosives").shift()),
                     tool("blaze_powder", "Fire Spread Switch", "On or off for the whole server", click("/settings toggle firespread").shift()),
@@ -331,7 +333,7 @@ final class TfToolkit {
             new Kit("Event Host Kit", 0xEC407A, "light_gray", "For parties, contests and shows", List.of("Announcement", "Countdown", "Bring Here...", "Freeze Everyone", "Unfreeze Everyone",
                     "Cake for Everyone", "Cookies for Everyone", "Personal Space", "Rainbow Trail", "To the Moon", "High Five", "Welcome", "Entity Broom", "Warning", "Pink Cage",
                     "Cut Loose", "Heal & Feed")),
-            new Kit("Builder Kit", 0x26A69A, "shulker_box", "Handy while building", List.of("WorldEdit Undo", "Drain", "Near TNT Remover", "To the Top", "Speed", "Flight",
+            new Kit("Builder Kit", 0x26A69A, "shulker_box", "Handy while building", List.of("WorldEdit Undo", "Drain", "TNT Remover", "To the Top", "Speed", "Flight",
                     "Your Own Time", "Your Own Weather", "Creative or Spectator", "Back", "Inspector", "Mob Zapper")));
 
     // ---------------------------------------------------------------- the words above
@@ -472,8 +474,15 @@ final class TfToolkit {
         for (Section section : SECTIONS) {
             for (Entry entry : section.tools()) if (entry instanceof Tool tool) ItemBinds.addReadyMade(tool.data());
         }
-        // Undo Last Ban as it was before, for those who still carry it.
-        ItemBinds.addReadyMade(tool("totem_of_undying", "Undo Last Ban", "", clickType("/unban -r {target}")).data());
+        // Tools as they were before, for those who still carry them.
+        before(clickType("/unban -r {target}"));
+        for (String block : List.of("tnt", "lava", "water", "fire")) before(click("/ro " + block + " 50 {self}").noShift(), click("/ro " + block + " 50").shift());
+        before(clickType("/ro"));
+        before(click("//removenear tnt 30"));
+    }
+
+    private static void before(Does... does) {
+        ItemBinds.addReadyMade(tool("", "", "", does).data());
     }
 
     private TfToolkit() {
