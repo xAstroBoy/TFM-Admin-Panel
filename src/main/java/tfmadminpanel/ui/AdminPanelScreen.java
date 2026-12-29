@@ -350,12 +350,9 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Unban", false, () -> runPlayerCmd("unban " + (AdminPresets.silentFlag ? "-s " : "") + "{player}")),
                 new ActionBtn("Unban -r", false, () -> runPlayerCmd("unban " + (AdminPresets.silentFlag ? "-s " : "") + "-r {player}")),
                 new ActionBtn("Ban IP", true, () -> runPlayerCmd("banip {player} {reason}")),
-                new ActionBtn("Range /24", true, () -> runPlayerCmd("banip {range24} {reason}")),
-                new ActionBtn("Range /16", true, () -> runPlayerCmd("banip {range16} {reason}")),
-                new ActionBtn("Unban Range", false, () -> runPlayerCmd("unbanip {range16}")),
+                new ActionBtn("Unban IP", false, () -> runPlayerCmd("unbanip {ip}")),
 
                 new ActionBtn("Ban Name", true, () -> runPlayerCmd("banname {player} {reason}")),
-                new ActionBtn("Unban IP", false, () -> runPlayerCmd("unbanip {player}")),
                 new ActionBtn("Mute (stfu)", false, () -> runPlayerCmd("stfu {player} {reason}")),
                 new ActionBtn("Seen", false, () -> runPlayerCmd("seen {player}")),
 
@@ -591,7 +588,7 @@ public class AdminPanelScreen extends CompatScreen {
     private void buildCommandsTab(int x, int y, int w, int h) {
         int rankBtnW = 86;
         EditBox search = addRenderableWidget(new EditBox(font, x, y, w - rankBtnW - 4, 16, Component.literal("Search commands")));
-        search.setHint(Component.literal("Search all " + TfmCommands.ALL.size() + " commands, aliases, or ranks...").withStyle(ChatFormatting.DARK_GRAY));
+        search.setHint(Component.literal("Search all " + TfmCommands.filter("", "All", "All").size() + " commands, aliases, or ranks...").withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(cmdSearch);
         search.setResponder(v -> {
             cmdSearch = v;
@@ -1080,6 +1077,10 @@ public class AdminPanelScreen extends CompatScreen {
         }
         if (AdminPresets.targetPlayer.isBlank()) {
             showError("Select a player or enter a name/IP first");
+            return;
+        }
+        if (AdminPresets.missesIp(script)) {
+            showError("Their IP isn't known yet. Use Find IP first");
             return;
         }
         runCmdDirect(script);

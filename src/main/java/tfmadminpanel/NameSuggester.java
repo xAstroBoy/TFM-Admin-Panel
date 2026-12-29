@@ -46,13 +46,14 @@ public final class NameSuggester {
 
     /** Commands from other plugins whose first argument is a player. */
     private static final List<String> OTHER_COMMANDS = List.of("msg", "tell", "w", "m", "t", "whisper", "pm", "emsg", "tpa", "tpahere",
-            "tp", "teleport", "tphere", "tpaccept", "tpdeny", "ignore", "unignore", "kill", "heal", "feed", "give", "ec", "enderchest",
+            "tp", "teleport", "tphere", "tpaccept", "tpdeny", "ignore", "unignore", "kill", "heal", "feed", "give",
             "burn", "ext", "clear", "gmsp", "god");
 
     public record Match(String name, String note) {
     }
 
-    private record Cached(Suggestions suggestions, long time) {
+    /** @param online who was online, see {@link #onlineNames} */
+    private record Cached(Suggestions suggestions, long time, Set<String> online) {
     }
 
     private static final Map<String, Cached> CACHE = new LinkedHashMap<>() {
@@ -68,11 +69,13 @@ public final class NameSuggester {
 
     // ---------------------------------------------------------------- matching
 
-    /**
-     * Players matching what was typed, best first: names starting with it, names containing it, nicknames
-     * containing it, then players who left recently.
-     */
+    /** Online players matching what was typed, best first: names starting with it, names containing it, nicknames containing it. */
     public static List<Match> matches(String typed) {
+        return matches(typed, false);
+    }
+
+    /** @param offline if players who left recently are added at the end */
+    public static List<Match> matches(String typed, boolean offline) {
         String q = typed.toLowerCase(Locale.ROOT);
         Minecraft mc = Minecraft.getInstance();
         List<List<Match>> ranked = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
@@ -96,7 +99,7 @@ public final class NameSuggester {
                 }
             }
         }
-        if (!q.isEmpty()) {
+        if (offline && !q.isEmpty()) {
             for (String name : IntelStore.recentPlayers()) {
                 if (name.toLowerCase(Locale.ROOT).startsWith(q) && seen.add(name.toLowerCase(Locale.ROOT))) {
                     ranked.get(3).add(new Match(name, "offline"));
@@ -115,7 +118,8 @@ public final class NameSuggester {
     static boolean expectsPlayer(String input) {
         String[] words = (input.startsWith("/") ? input.substring(1) : input).split(" ", -1);
         String command = words[0].toLowerCase(Locale.ROOT);
-        command = command.substring(command.indexOf(':') + 1);
+        if (ServerCommands.missing(command)) return false;
+        command =command.substring(command.indexOf(':') + 1);
         int index = 0;
         for (int i = 1; i < words.length; i++) {
             // Flags such as -s don't count, unless one is being typed right now.
@@ -149,7 +153,8 @@ public final class NameSuggester {
     public static synchronized @Nullable Suggestions cached(String input) {
         Cached cached = CACHE.get(input);
         if (cached == null) return null;
-        if (System.currentTimeMillis() - cached.time() > CACHE_MS) {
+        // Bots join and leave within seconds, and nobody can teleport to one that's gone.
+        if (System.currentTimeMillis() - cached.time() > CACHE_MS || !cached.online().equals(onlineNames())) {
             CACHE.remove(input);
             return null;
         }
@@ -157,7 +162,7 @@ public final class NameSuggester {
     }
 
     private static synchronized void remember(String input, Suggestions suggestions) {
-        CACHE.put(input, new Cached(suggestions, System.currentTimeMillis()));
+        CACHE.put(input, new Cached(suggestions, System.currentTimeMillis(), onlineNames()));
     }
 
     /**
@@ -244,9 +249,10 @@ public final class NameSuggester {
         String lower = word.toLowerCase(Locale.ROOT);
         StringRange range = StringRange.between(start, input.length());
         Map<String, Suggestion> out = new LinkedHashMap<>();
-        boolean words = true;
+        boolean words = !args.tokens().isEmpty();
         for (CommandArgs.Token token : args.tokens()) {
             words &= token.exact();
+            if (token.console()) continue;
             for (String option : token.words()) {
                 if (option.toLowerCase(Locale.ROOT).startsWith(lower)) add(out, range, option, CommandArgs.note(args, option));
             }
@@ -254,6 +260,13 @@ public final class NameSuggester {
             switch (token.kind()) {
                 case PLAYER -> {
                     for (Match match : matches(word)) add(out, range, match.name(), match.note());
+                }
+                case OFFLINE -> {
+                    Set<String> online = onlineNames();
+                    for (String name : IntelStore.recentPlayers()) {
+                        String known = name.toLowerCase(Locale.ROOT);
+                        if (known.startsWith(lower) && !online.contains(known)) add(out, range, name, "offline");
+                    }
                 }
                 case TEXT, REASON -> {
                     // A name in a sentence, once it's clear that it is one.
@@ -273,12 +286,20 @@ public final class NameSuggester {
         if (found != null && found.getRange().equals(range)) {
             boolean live = args.has(CommandArgs.Kind.LIVE) || args.has(CommandArgs.Kind.FRESH);
             boolean player = args.has(CommandArgs.Kind.PLAYER);
+            Set<String> online = args.has(CommandArgs.Kind.ADMIN) ? onlineNames() : Set.of();
             for (Suggestion suggestion : found.getList()) {
                 String text = suggestion.getText();
                 boolean fits = text.startsWith("@") ? player && word.startsWith("@")
                         // Offered next to on and off, which mean the same.
-                        : live || !text.equals("true") && !text.equals("false") && (words && !text.startsWith("-") || player && USERNAME.matcher(text).matches());
-                if (fits && !text.equalsIgnoreCase(word)) out.putIfAbsent(text, suggestion);
+                        : live || !text.equals("true") && !text.equals("false") && (words && !text.startsWith("-") || player && USERNAME.matcher(text).matches())
+                        || online.contains(text.toLowerCase(Locale.ROOT));
+                if (fits && !args.refused(text)) out.putIfAbsent(text, suggestion);
+            }
+        }
+        // A name typed where a word has to come first, as in /reaction blacklist name: the word is put in front.
+        if (out.isEmpty() && words && word.length() >= 2) {
+            for (Match match : matches(word)) {
+                for (String lead : args.leads()) add(out, range, lead + " " + match.name(), match.note());
             }
         }
         out.values().removeIf(suggestion -> suggestion.getText().equalsIgnoreCase(word));
@@ -374,11 +395,16 @@ public final class NameSuggester {
         return server == null ? "local" : server.ip.toLowerCase(Locale.ROOT);
     }
 
-    private static Set<String> knownPlayers() {
+    private static Set<String> onlineNames() {
         Set<String> out = new HashSet<>();
         if (Minecraft.getInstance().getConnection() != null) {
             for (PlayerInfo info : Minecraft.getInstance().getConnection().getOnlinePlayers()) out.add(info.getProfile().name().toLowerCase(Locale.ROOT));
         }
+        return out;
+    }
+
+    private static Set<String> knownPlayers() {
+        Set<String> out = onlineNames();
         for (String name : IntelStore.recentPlayers()) out.add(name.toLowerCase(Locale.ROOT));
         return out;
     }

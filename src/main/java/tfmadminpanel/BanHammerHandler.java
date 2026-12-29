@@ -174,11 +174,7 @@ public final class BanHammerHandler {
             }
             case "banip" -> {
                 String arg = parts.length > 1 ? parts[1] : targetName;
-                msg.append(undoRunButton(" [Undo /unbanip]", "/unbanip " + arg, "Unban IP/range: " + arg, ChatFormatting.GREEN));
-            }
-            case "permban" -> {
-                String arg = parts.length > 2 ? parts[2] : (parts.length > 1 ? parts[1] : targetName);
-                msg.append(undoRunButton(" [Undo /permban remove]", "/permban remove " + arg, "Remove permban for " + arg, ChatFormatting.GREEN));
+                msg.append(undoRunButton(" [Undo /unbanip]", "/unbanip " + arg, "Unban IP: " + arg, ChatFormatting.GREEN));
             }
             case "banname" -> msg.append(undoRunButton(" [Undo /unban]", "/unban " + targetName, "Unban username " + targetName, ChatFormatting.GREEN));
             case "freeze" -> msg.append(undoRunButton(" [Undo /freeze off]", "/freeze " + targetName + " off", "Unfreeze " + targetName, ChatFormatting.GREEN));

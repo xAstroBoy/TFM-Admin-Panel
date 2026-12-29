@@ -124,7 +124,7 @@ public final class ItemBinds {
     public static final List<Variable> VARIABLES = List.of(
             new Variable("player", Needs.PLAYER, "The player you hit or used it on"),
             new Variable("ip", Needs.PLAYER, "Their last known IP, or their name if unknown"),
-            new Variable("range24", Needs.PLAYER, "Their /24 IP range, or their name if unknown"),
+            new Variable("range24", Needs.PLAYER, "Their /24 IP range, or their name if unknown. TFM's ban commands don't take ranges"),
             new Variable("uuid", Needs.ENTITY, "UUID of the player or mob"),
             new Variable("entity", Needs.ENTITY, "Its type, such as minecraft:pig"),
             new Variable("ex", Needs.ENTITY, "Its X"),

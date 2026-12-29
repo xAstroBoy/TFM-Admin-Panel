@@ -210,7 +210,7 @@ public class ChatMacroOverlay extends CompatWidget {
         String typed = AdminPresets.targetPlayer == null ? "" : AdminPresets.targetPlayer.trim().toLowerCase(Locale.ROOT);
         if (focusedField != 1 || typed.isEmpty()) return List.of();
         List<DropdownEntry> out = new ArrayList<>();
-        for (NameSuggester.Match match : NameSuggester.matches(typed)) {
+        for (NameSuggester.Match match : NameSuggester.matches(typed, true)) {
             boolean offline = match.note().equals("offline");
             out.add(new DropdownEntry(match.name(), offline ? "OFF" : match.note(), offline ? PanelButton.TEXT_MUTED : 0xFF7CC8FF));
         }
@@ -270,12 +270,9 @@ public class ChatMacroOverlay extends CompatWidget {
                 new QuickAction("Unban -r", true, false, "unbanr", "unban " + (AdminPresets.silentFlag ? "-s " : "") + "-r {player}"),
                 new QuickAction("Lockup 24h", true, true, "lockup", "lockup {player}"),
                 new QuickAction("Ban IP", true, true, "banip", "banip {player} {reason}"),
-                new QuickAction("Range /24", true, true, "r24", "banip {range24} {reason}"),
-                new QuickAction("Range /16", true, true, "r16", "banip {range16} {reason}"),
-                new QuickAction("Unban Range", true, false, "ur16", "unbanip {range16}"),
                 new QuickAction("Ban Name", true, true, "banname", "banname {player} {reason}"),
                 new QuickAction("Ban Info", true, false, "baninfo", "baninfo {player}"),
-                new QuickAction("Unban IP", true, false, "unbanip", "unbanip {player}"),
+                new QuickAction("Unban IP", true, false, "unbanip", "unbanip {ip}"),
                 new QuickAction("Seen", true, false, "seen", "seen {player}"),
                 new QuickAction("Alts", true, false, "alts", "alts player {player}"),
                 new QuickAction("WhoIs", true, false, "whois", "whois {player}"),
@@ -356,6 +353,10 @@ public class ChatMacroOverlay extends CompatWidget {
         }
         if ((needsPlayer || AdminPresets.usesTarget(script)) && noName) {
             setStatus("Enter/pick a player first! (Right-click fills chat)", PanelButton.DANGER);
+            return;
+        }
+        if (AdminPresets.missesIp(script)) {
+            setStatus("Their IP isn't known yet. Use Find IP first", PanelButton.DANGER);
             return;
         }
         long now = System.currentTimeMillis();
@@ -999,7 +1000,7 @@ public class ChatMacroOverlay extends CompatWidget {
             }
             if (hov) {
                 String rHint = switch (intelMode) {
-                    case 0 -> "RClick: Prefill /banip " + AdminPresets.toRange24(val);
+                    case 0 -> "RClick: Prefill /banip " + val;
                     case 1 -> owner.isEmpty() ? "RClick: Copy UUID" : ("RClick: Set target " + owner);
                     case 2 -> "RClick: Prefill command in chat";
                     default -> "RClick: Prefill /tp " + val;
@@ -1608,10 +1609,9 @@ public class ChatMacroOverlay extends CompatWidget {
                 Minecraft mc = Minecraft.getInstance();
                 switch (intelMode) {
                     case 0 -> {
-                        String r24 = AdminPresets.toRange24(val);
-                        AdminPresets.targetPlayer = r24;
-                        ChatPrefill.prefill(mc, "banip " + r24 + " " + (AdminPresets.reason == null ? "" : AdminPresets.reason));
-                        setStatus("Filled /banip " + r24, PanelButton.ACCENT);
+                        AdminPresets.targetPlayer = val;
+                        ChatPrefill.prefill(mc, "banip " + val + " " + (AdminPresets.reason == null ? "" : AdminPresets.reason));
+                        setStatus("Filled /banip " + val, PanelButton.ACCENT);
                     }
                     case 1 -> {
                         String owner = IntelStore.playerForUuid(val);

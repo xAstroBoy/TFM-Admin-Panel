@@ -357,19 +357,9 @@ public abstract class ChatPatchesContextMenuMixin {
             String ipForBan = targetIsIp ? target : cachedIp;
             if (ipForBan != null && !ipForBan.isBlank()) {
                 final String fIp = ipForBan;
-                String r24 = AdminPresets.toRange24(fIp);
                 registerButton(Component.literal("Fill /banip " + fIp).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("Prefill chat: /banip " + fIp + " (24h exact IP ban)"),
+                        () -> Component.literal("Prefill chat: /banip " + fIp + " (24h IP ban)"),
                         b -> tfm$prefill(fIp, "banip " + fIp + " "));
-                if (!r24.isEmpty() && !r24.equals(fIp)) {
-                    final String fR24 = r24;
-                    registerButton(Component.literal("Fill /banip " + fR24).withStyle(ChatFormatting.RED), 1, Items.IRON_BARS,
-                            () -> Component.literal("Prefill chat: /banip " + fR24 + " (24h /24 range ban)"),
-                            b -> tfm$prefill(fR24, "banip " + fR24 + " "));
-                }
-                registerButton(Component.literal("Fill /permban ip " + fIp).withStyle(ChatFormatting.DARK_RED), 1, Items.BEDROCK,
-                        () -> Component.literal("Prefill chat: /permban ip " + fIp + " (permanent IP ban)"),
-                        b -> tfm$prefill(fIp, "permban ip " + fIp + " "));
                 registerButton(Component.literal("Fill /unbanip " + fIp).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
                         () -> Component.literal("Prefill chat: /unbanip " + fIp),
                         b -> tfm$prefill(fIp, "unbanip " + fIp));
@@ -439,19 +429,9 @@ public abstract class ChatPatchesContextMenuMixin {
             String ipForBan = targetIsIp ? target : cachedIp;
             if (ipForBan != null && !ipForBan.isBlank()) {
                 final String fIp = ipForBan;
-                String r24 = AdminPresets.toRange24(fIp);
                 registerButton(Component.literal("RUN /banip " + fIp).withStyle(ChatFormatting.RED), 1, Items.BARRIER,
-                        () -> Component.literal("INSTANTLY run /banip " + fIp + " (24h exact IP ban)"),
+                        () -> Component.literal("INSTANTLY run /banip " + fIp + " (24h IP ban)"),
                         b -> tfm$run("banip " + fIp));
-                if (!r24.isEmpty() && !r24.equals(fIp)) {
-                    final String fR24 = r24;
-                    registerButton(Component.literal("RUN /banip " + fR24).withStyle(ChatFormatting.RED), 1, Items.IRON_BARS,
-                            () -> Component.literal("INSTANTLY run /banip " + fR24 + " (24h /24 range ban)"),
-                            b -> tfm$run("banip " + fR24));
-                }
-                registerButton(Component.literal("RUN /permban ip " + fIp).withStyle(ChatFormatting.DARK_RED), 1, Items.BEDROCK,
-                        () -> Component.literal("INSTANTLY run /permban ip " + fIp + " (permanent IP ban)"),
-                        b -> tfm$run("permban ip " + fIp));
                 registerButton(Component.literal("RUN /unbanip " + fIp).withStyle(ChatFormatting.GREEN), 1, Items.EMERALD,
                         () -> Component.literal("INSTANTLY run /unbanip " + fIp),
                         b -> tfm$run("unbanip " + fIp));

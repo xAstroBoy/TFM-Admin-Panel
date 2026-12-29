@@ -303,7 +303,6 @@ public final class IpLookupService {
 
         String ispLine = r.isp().isBlank() ? "Unknown" : r.isp();
         boolean showOrg = !r.org().isBlank() && !r.org().equalsIgnoreCase(r.isp());
-        String r24 = AdminPresets.toRange24(r.ip());
 
         MutableComponent msg = Component.literal("[IP Lookup] ").withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD)
                 .append(Component.literal(r.ip()).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD))
@@ -338,11 +337,11 @@ public final class IpLookupService {
                         .withClickEvent(new ClickEvent.CopyToClipboard(r.ip()))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("Copy " + r.ip())))))
                 .append(Component.literal(" "))
-                .append(Component.literal("[Fill /banip /24]").withStyle(Style.EMPTY
+                .append(Component.literal("[Fill /banip]").withStyle(Style.EMPTY
                         .withColor(ChatFormatting.RED)
-                        .withClickEvent(new ClickEvent.SuggestCommand("/banip " + r24 + " "))
+                        .withClickEvent(new ClickEvent.SuggestCommand("/banip " + r.ip() + " "))
                         .withHoverEvent(new HoverEvent.ShowText(
-                                Component.literal("Prefill chat (never autosends): /banip " + r24 + " ")))));
+                                Component.literal("Prefill chat (never autosends): /banip " + r.ip() + " ")))));
 
         sendClientMsg(msg);
     }

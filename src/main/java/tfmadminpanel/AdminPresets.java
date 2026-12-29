@@ -169,7 +169,12 @@ public final class AdminPresets {
 
     /** True if the script has a slot that is filled from the target name. */
     public static boolean usesTarget(String script) {
-        return script != null && (script.contains("{player}") || script.contains("{range"));
+        return script != null && (script.contains("{player}") || script.contains("{range") || script.contains("{ip}"));
+    }
+
+    /** True if the script needs the target's IP address and it isn't known yet. */
+    public static boolean missesIp(String script) {
+        return script != null && script.contains("{ip}") && IntelStore.ipFor(targetPlayer).isEmpty();
     }
 
     public static String buildTempbanCmd() {
@@ -238,6 +243,14 @@ public final class AdminPresets {
                     if (data.reasons == null) data.reasons = defaultReasons();
                     // Drop the old built-in "Cat II: ..." wording, replaced by the policy rules.
                     data.reasons.removeIf(saved -> saved == null || saved.matches("Cat I{1,3}: .*"));
+                    // On its own, /toggle only shows the setting.
+                    for (Macro macro : data.macros) {
+                        if (macro != null && macro.commands != null) {
+                            macro.commands = macro.commands.replaceAll("(?m)^/?toggle requiremovement$", "settings set requiremovement true");
+                        }
+                    }
+                    // Temporary bans end after 24 hours at most.
+                    if (data.durations != null) data.durations.removeAll(List.of("3d", "7d", "30d"));
                     if (data.durations == null || data.durations.isEmpty()) data.durations = defaultDurations();
                     if (data.overlayPrefillMode == null) data.overlayPrefillMode = true;
                     if (data.trustedBinds == null) data.trustedBinds = new ArrayList<>();
@@ -274,7 +287,7 @@ public final class AdminPresets {
         d.reasons = defaultReasons();
         d.durations = defaultDurations();
         d.macros.add(new Macro("Ban + Rollback + Wipe", "ban {player} {reason}\nco rb u:{player} t:{time} r:{radius}\nentitywipe", true, true));
-        d.macros.add(new Macro("Anti-Spambot Lock", "stfu all\ncleanchat\ntoggle requiremovement", false, true));
+        d.macros.add(new Macro("Anti-Spambot Lock", "stfu all\ncleanchat\nsettings set requiremovement true", false, true));
         d.macros.add(new Macro("Emergency Whitelist", "whitelist addall\nwhitelist on\nstfu all", false, true));
         d.macros.add(new Macro("Investigate Player", "findip {player}\npunishmenthistory {player}\npremium {player}", true, false));
         d.macros.add(new Macro("Mute + Clean Chat", "stfu {player} {reason}\ncleanchat", true, false));
@@ -291,7 +304,7 @@ public final class AdminPresets {
     }
 
     private static List<String> defaultDurations() {
-        return new ArrayList<>(List.of("3s", "5m", "10m", "30m", "1h", "6h", "12h", "24h", "3d", "7d", "30d"));
+        return new ArrayList<>(List.of("3s", "5m", "10m", "30m", "1h", "6h", "12h", "24h"));
     }
 
     public static String resolveFirst(Minecraft mc, String script, String player, String reason, String duration, String time, String radius) {
@@ -305,6 +318,7 @@ public final class AdminPresets {
             if (cmd.isEmpty() || cmd.startsWith("#")) continue;
             if (cmd.startsWith("/")) cmd = cmd.substring(1).trim();
             cmd = cmd.replace("{player}", player == null ? "" : player.trim())
+                    .replace("{ip}", IntelStore.ipFor(player))
                     .replace("{range24}", toRange24(player))
                     .replace("{range16}", toRange16(player))
                     .replace("{reason}", reason == null ? "" : reason.trim())
@@ -325,6 +339,7 @@ public final class AdminPresets {
     public static int run(Minecraft mc, String script, String player, String reason, String duration, String time, String radius) {
         // Never send a command that needs a name without one.
         if (usesTarget(script) && (player == null || player.isBlank())) return 0;
+        if (script != null && script.contains("{ip}") && IntelStore.ipFor(player).isEmpty()) return 0;
         if (mc.player == null || mc.getConnection() == null || script == null || script.isBlank()) return 0;
         String self = mc.player.getGameProfile().name();
         String x = String.valueOf(mc.player.blockPosition().getX());
@@ -336,6 +351,7 @@ public final class AdminPresets {
             if (cmd.isEmpty() || cmd.startsWith("#")) continue;
             if (cmd.startsWith("/")) cmd = cmd.substring(1).trim();
             cmd = cmd.replace("{player}", player == null ? "" : player.trim())
+                    .replace("{ip}", IntelStore.ipFor(player))
                     .replace("{range24}", toRange24(player))
                     .replace("{range16}", toRange16(player))
                     .replace("{reason}", reason == null ? "" : reason.trim())

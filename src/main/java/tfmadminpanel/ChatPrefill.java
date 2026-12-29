@@ -22,6 +22,7 @@ public final class ChatPrefill {
             script = script.replace("{range24}", SLOT).replace("{range16}", SLOT);
             player = SLOT;
         }
+        if (IntelStore.ipFor(player).isEmpty()) script = script.replace("{ip}", SLOT);
         String resolved = AdminPresets.resolveFirst(mc, script,
                 player, AdminPresets.reason,
                 AdminPresets.duration, AdminPresets.coTime, AdminPresets.coRadius);

@@ -54,7 +54,7 @@ final class ArgOptions {
         List<String> spy = List.of("ops", "admins", "all", "off");
         for (String command : List.of("cmdspy", "signspy", "bookspy", "potionspy")) builtIn(command, "", spy);
         List<String> settings = List.of("FIRE_PLACE", "LAVA_PLACE", "SIGN_PLACE", "WATER_PLACE", "FIRE_SPREAD", "FLUID_SPREAD", "LAVA_DAMAGE",
-                "FALLING_BLOCKS", "FALLING_SIGNS", "REDSTONE", "ADMIN_MODE", "LOCKDOWN", "ENTITY_WIPE", "EXPLOSIVES", "NO_NUKE", "PET_PROTECT",
+                "FALLING_BLOCKS", "FALLING_SIGNS", "REDSTONE", "ENTITY_WIPE", "EXPLOSIVES", "NO_NUKE", "PET_PROTECT",
                 "REQUIRE_MOVEMENT", "AUTOCLEAR", "AUTOTP");
         for (String sub : List.of("", " toggle", " set")) builtIn("settings", sub, settings);
         builtIn("coinflip", "", List.of("heads", "tails"));
