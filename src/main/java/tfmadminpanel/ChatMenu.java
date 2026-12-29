@@ -322,6 +322,10 @@ public final class ChatMenu {
         entries.gap();
         entries.add(run("Premium check", "gold_ingot", "/premium " + p));
         entries.add(ask("Reports done", "paper", Tone.GOOD, "/report handle " + p));
+        entries.gap();
+        entries.add(ask("No chat reactions", "note_block", Tone.MILD, "/reaction blacklist add " + p));
+        entries.add(ask("Allow reactions", "jukebox", Tone.GOOD, "/reaction blacklist remove " + p));
+        entries.gap();
         if (line.online()) {
             entries.add(ask("Clear inventory", "lava_bucket", Tone.STRONG, "/clearinventory " + p));
             entries.add(ask("Deop", "stick", Tone.MILD, "/deop " + p));
