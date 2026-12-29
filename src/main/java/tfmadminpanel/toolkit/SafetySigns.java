@@ -101,6 +101,37 @@ public final class SafetySigns {
         }
     }
 
+    /** The item that takes down a wall built by one of the others. */
+    record Remover() implements TfToolkit.Entry {
+        /** In place of a group's id. */
+        static final String ID = "remove";
+
+        @Override
+        public String name() {
+            return "Wall Remover";
+        }
+
+        @Override
+        public ItemStack stack(int color) {
+            ItemStack stack = new ItemStack(Items.NETHERITE_PICKAXE);
+            Toolkit.name(stack, "&#FF6B5E&l" + name());
+            CompoundTag data = new CompoundTag();
+            data.putString(WALL_KEY, ID);
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            stack.set(DataComponents.LORE, new ItemLore(List.of(
+                    lore("Takes down a sign wall you built", ChatFormatting.GRAY),
+                    lore("Right-click any part of it", ChatFormatting.DARK_GRAY),
+                    lore("Only removes what the builder placed, nothing else", ChatFormatting.DARK_GRAY),
+                    lore("Stops when you hold another item", ChatFormatting.DARK_GRAY))));
+            return stack;
+        }
+    }
+
+    static boolean isRemover(ItemStack held) {
+        return id(held).equals(Remover.ID);
+    }
+
     /**
      * Signs that belong together, in reading order, five to a row on a wall.
      *
@@ -131,6 +162,7 @@ public final class SafetySigns {
         for (Group group : GROUPS) {
             if (group.wallName() != null) walls.add(new Wall(group.id(), group.wallName(), group.color(), group.onWall().size()));
         }
+        walls.add(new Remover());
         return new TfToolkit.Section("Sign walls", 0xFFD700, "yellow", List.copyOf(walls));
     }
 
@@ -194,22 +226,28 @@ public final class SafetySigns {
             purple("BE THAT KID", "Say no. Tell", "your parents.", RED + "&l/report them."),
             purple("BOTH BANNED", "Two creeps gone.", "There are more.", RED + "&lStay careful.")));
 
-    private static final Group PRIVATE =new Group("private", "Private info signs", 0x40C4FF, "light_blue", "Private Info Wall", List.of(
-            blue("NEVER SHARE", YELLOW + "&lTHESE ONLINE", "Not with friends", "from a server."),
+    /** What never to reveal, a row each: who you are, where you are, how to reach you, and what else to know. */
+    private static final Group PRIVATE = new Group("private", "Privacy warning signs", 0x40C4FF, "light_blue", "Privacy Warning Wall", List.of(
+            red("DON'T REVEAL", "any of this here.", "Not even to", RED + "&lonline friends."),
             blue("REAL NAME", "One search can", "lead to family,", RED + "&lthen to you."),
             blue("YOUR AGE", "It tells creeps", "who to go for.", RED + "&lDon't say it."),
+            blue("YOUR BIRTHDAY", "With your name,", "it helps them", "pose as you."),
+            blue("YOUR FAMILY", "Not their names,", "not their ages,", "not their jobs."),
             blue("YOUR ADDRESS", "Say it once and", "a stranger knows", RED + "&lyour door."),
             blue("YOUR SCHOOL", "Now they know", "where you are", RED + "&levery day."),
             blue("YOUR CITY", "City + name +", "school = you.", RED + "&lFound."),
             blue("HOME ALONE?", "Never say so.", "Someone may be", RED + "&lwaiting for it."),
+            blue("GOING AWAY?", "Don't say when.", "Thieves look for", RED + "&lempty homes."),
             blue("PHOTOS", "Your face, room", "or window can", "give you away."),
             blue("SCREENSHOTS", "Check for names,", "emails and tabs", "before you send."),
             blue("PHONE NUMBER", "They can call,", "scam and scare", "you any time."),
             blue("DISCORD, SNAP", "One add, and they", "see your friends", "and your life."),
             blue("PASSWORDS", "No real admin", "will ever ask", "you for one."),
+            blue("BANK CARDS", "Never share the", "number, not even", "a parent's."),
             blue("STRANGE LINKS", "One click can", "cost you your", "whole account."),
-            blue("YOUR BIRTHDAY", "With your name,", "it helps them", "pose as you."),
-            blue("ALREADY TOLD?", "Tell a parent and", "an admin today.", "It's not too late.")));
+            red("DON'T ASK", "others for these", "things either.", RED + "&lIt's creepy."),
+            green("OKAY TO SAY", "Games, builds,", "music, jokes and", "favorite colors."),
+            green("ALREADY TOLD?", "Tell a parent and", "an admin today.", "It's not too late.")));
 
     private static final Group HELP = new Group("help", "Get help signs", 0x5CE65C, "lime", "Get Help Wall", List.of(
             green("ADMINS ARE", GREEN + "&lHERE FOR YOU", "You're not alone.", "Just ask us."),

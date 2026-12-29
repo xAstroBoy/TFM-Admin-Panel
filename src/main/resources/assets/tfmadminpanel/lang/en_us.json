@@ -17,5 +17,11 @@
   "gui.tfmadminpanel.signwall.noroom": "A chest or another block that holds something is in the way. Move it or pick another spot",
   "gui.tfmadminpanel.signwall.far": "Too far away: click a block closer to you",
   "gui.tfmadminpanel.signwall.close": "You're standing in the way: click a block a bit further from you",
-  "gui.tfmadminpanel.signwall.ceiling": "Click the ground or the side of a wall"
+  "gui.tfmadminpanel.signwall.ceiling": "Click the ground or the side of a wall",
+  "gui.tfmadminpanel.signwall.inspector_remove": "CoreProtect's inspector is on. Type /co i off, then remove the wall",
+  "gui.tfmadminpanel.signwall.notbuilt": "That's not part of a wall the builder remembers. It only knows the ones you built since this tool was added",
+  "gui.tfmadminpanel.signwall.closer": "%s blocks and signs left: come closer to them",
+  "gui.tfmadminpanel.signwall.removed": "Wall removed",
+  "gui.tfmadminpanel.signwall.remove_stopped": "Stopped removing the wall. Right-click what's left of it to go on",
+  "gui.tfmadminpanel.signwall.remove_refused": "%s blocks and signs are still there: the server didn't let you break them"
 }

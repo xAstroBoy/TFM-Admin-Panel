@@ -56,7 +56,7 @@ public final class SignWall {
     /** Ticks to wait for the server's answer to the last block, and how often to place again what it refused. */
     private static final int ANSWER = 12, ROUNDS = 6;
     /** The server allows a block more than the game's own reach. */
-    private static final double REACH = 0.9;
+    static final double REACH = 0.9;
     /** From this block light on, a sign can be read at night without glowing. */
     private static final int BRIGHT = 9;
 
@@ -86,7 +86,7 @@ public final class SignWall {
     private static ItemStack held = ItemStack.EMPTY;
 
     /** Ticks to wait after the first block, if it isn't known yet whether the inspector is on. */
-    private static final int PROBE = 30;
+    static final int PROBE = 30;
     /** What CoreProtect says when its inspector is switched, and what it answers to a click while it's on. */
     private static final Pattern SWITCHED = Pattern.compile("CoreProtect - Inspector (?:now|already) (enabled|disabled)\\.");
     private static final Pattern INSPECTED = Pattern.compile("-{3,} .+ -{3,} \\(x-?\\d+/y-?\\d+/z-?\\d+\\)"
@@ -108,7 +108,7 @@ public final class SignWall {
      */
     public static void onMessage(String message) {
         checkServer();
-        Boolean on = inspects(message, level != null);
+        Boolean on = inspects(message, level != null || WallRemover.busy());
         if (on == null) return;
         inspector = on;
         certain = true;
@@ -130,14 +130,30 @@ public final class SignWall {
         inspector = certain = false;
     }
 
+    static boolean inspectorOn() {
+        checkServer();
+        return inspector;
+    }
+
+    static boolean inspectorCertain() {
+        return certain;
+    }
+
+    /** It didn't answer to a click on a block. */
+    static void inspectorIsOff() {
+        certain = true;
+    }
+
     /** The right click on a block. Null leaves it to the game. */
     public static @Nullable InteractionResult click(LocalPlayer player, InteractionHand hand, BlockHitResult hit) {
         // The clicks of the builder itself come through here too, with a block or a sign in hand.
         List<ItemStack> wanted = SafetySigns.wall(player.getItemInHand(hand));
-        if (wanted.isEmpty() || player.isSpectator()) return null;
-        if (level != null || pause > 0) return InteractionResult.FAIL;
+        boolean remover = hand == InteractionHand.MAIN_HAND && SafetySigns.isRemover(player.getItemInHand(hand));
+        if (wanted.isEmpty() && !remover || player.isSpectator()) return null;
+        if (level != null || pause > 0 || WallRemover.busy()) return InteractionResult.FAIL;
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null) return null;
+        if (remover) return WallRemover.click(player, world, hit);
         if (!player.isCreative()) return refuse(player, "creative");
         checkServer();
         if (inspector) return refuse(player, "inspector");
@@ -194,6 +210,7 @@ public final class SignWall {
         slot = empty >= 0 && empty < 9 ? empty : before;
         kept = player.getInventory().getItem(slot).copy();
         held = ItemStack.EMPTY;
+        WallRemover.begin(world, steps);
         return InteractionResult.SUCCESS;
     }
 
@@ -325,9 +342,11 @@ public final class SignWall {
         if (pause > 0) pause--;
         if (confirm > 0) confirm--;
         if (!mc.options.keyUse.isDown()) released = true;
+        WallRemover.tick(mc);
         if (level == null) return;
         LocalPlayer player = mc.player;
         if (player == null || mc.gameMode == null || mc.level != level) {
+            WallRemover.end();
             STEPS.clear();
             level = null;
             probing = false;
@@ -376,7 +395,10 @@ public final class SignWall {
         boolean placed = place(mc, player, next);
         // Every sign is another item, and the server only takes so many of those per second.
         wait = STEPS.isEmpty() ? ANSWER : next.face() != null ? 1 : 0;
-        if (placed) probe();
+        if (placed) {
+            WallRemover.placed(mc.level, next.pos());
+            probe();
+        }
     }
 
     /** After the first click on a server, waits for a possible answer of the inspector before anything else is sent. */
@@ -387,6 +409,7 @@ public final class SignWall {
     }
 
     private static void finish(LocalPlayer player, Component message) {
+        WallRemover.end();
         probing = false;
         STEPS.clear();
         wall = List.of();
