@@ -41,7 +41,7 @@ public final class Toolkit {
                 .invoke(null, "tf_admin_toolkit", "itemGroup.tfmadminpanel.toolkit", icon, contents);
     }
 
-    /** What the tab does with signs that aren't a wall: text on both sides, only on the front, or only the signs without a wall of their own. */
+    /** What the tab does with signs that aren't a wall: text on both sides, only on the front, or only two of them. */
     public static final List<String> SINGLE_SIGNS = List.of("both", "front", "hidden");
 
     private static Optional<CreativeModeTab> tab() {

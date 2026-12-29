@@ -430,12 +430,11 @@ final class TfToolkit {
         return box;
     }
 
-    /** The sections without the single signs of a wall. Signs that have no wall of their own stay. */
+    /** The sections without single signs, except the two everyone needs. */
     private static List<Section> withoutSingleSigns() {
         List<Section> sections = new ArrayList<>(SECTIONS);
-        for (SafetySigns.Group group : SafetySigns.GROUPS) {
-            if (group.wallName() != null) sections.removeIf(section -> section.title().equals(group.title()));
-        }
+        for (SafetySigns.Group group : SafetySigns.GROUPS) sections.removeIf(section -> section.title().equals(group.title()));
+        sections.add(SafetySigns.essentials());
         return sections;
     }
 

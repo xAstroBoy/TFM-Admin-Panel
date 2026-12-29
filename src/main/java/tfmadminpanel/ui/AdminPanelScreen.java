@@ -989,7 +989,7 @@ public class AdminPanelScreen extends CompatScreen {
             }).selected(!"both".equals(data.singleSigns))).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
                     "The signs in the TF Admin Toolkit tab that you place one by one.\n"
                             + "BOTH SIDES: the text is on the front and the back.\nFRONT ONLY: the back stays empty.\n"
-                            + "HIDDEN: the tab only has the sign walls and the Good to know signs.")));
+                            + "HIDDEN: the tab only has the sign walls and two signs: use /report, and don't answer creeps.")));
         }
         y += 24;
 

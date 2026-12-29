@@ -49,16 +49,21 @@ public final class SafetySigns {
         }
     }
 
-    /**
-     * The item that builds all signs of a group at once.
-     *
-     * @param color of its name
-     * @param dye   the color of the banner it looks like, as in the item's id
-     */
-    record Wall(String id, String name, int color, String dye, int signs) implements TfToolkit.Entry {
+    /** The item that builds all signs of a group at once: a hanging sign, in the wood closest to the color of the group. */
+    record Wall(String id, String name, int color, int signs) implements TfToolkit.Entry {
         @Override
         public ItemStack stack(int section) {
-            ItemStack stack = new ItemStack(TfToolkit.item(dye + "_banner", Items.DARK_OAK_HANGING_SIGN));
+            String wood = switch (id) {
+                case "rules" -> "bamboo";
+                case "warnings" -> "mangrove";
+                case "truth" -> "acacia";
+                case "real" -> "crimson";
+                case "private" -> "warped";
+                // No wood is green, so this one is pink.
+                case "help" -> "cherry";
+                default -> "dark_oak";
+            };
+            ItemStack stack = new ItemStack(TfToolkit.item(wood + "_hanging_sign", Items.DARK_OAK_HANGING_SIGN));
             Toolkit.name(stack, String.format("&#%06X&l%s", color, name));
             CompoundTag data = new CompoundTag();
             data.putString(WALL_KEY, id);
@@ -96,12 +101,18 @@ public final class SafetySigns {
     static TfToolkit.Section walls() {
         List<TfToolkit.Entry> walls = new ArrayList<>();
         for (Group group : GROUPS) {
-            if (group.wallName() != null) walls.add(new Wall(group.id(), group.wallName(), group.color(), group.box(), group.onWall().size()));
+            if (group.wallName() != null) walls.add(new Wall(group.id(), group.wallName(), group.color(), group.onWall().size()));
         }
         return new TfToolkit.Section("Sign walls", 0xFFD700, "yellow", List.copyOf(walls));
     }
 
-    private static final String RED = "&#FF3B30", PALE = "&#FFD9D6", ORANGE = "&#FF9F0A", CREAM = "&#FFEBC8", YELLOW = "&#FFE620", ICE = "&#D6F0FF",
+    /** The two single signs that stay when the others are hidden: how to report, and not to answer creeps. */
+    static TfToolkit.Section essentials() {
+        return new TfToolkit.Section(TIPS.title(), TIPS.color(), TIPS.box(),
+                HELP.signs().stream().filter(sign -> sign.title().equals("USE /REPORT") || sign.title().equals("CREEPY SIGN?")).map(TfToolkit.Entry.class::cast).toList());
+    }
+
+    private static final String RED ="&#FF3B30", PALE = "&#FFD9D6", ORANGE = "&#FF9F0A", CREAM = "&#FFEBC8", YELLOW = "&#FFE620", ICE = "&#D6F0FF",
             VIOLET = "&#C77DFF", LILAC = "&#F0E0FF", GREEN = "&#5CE65C", MINT = "&#E0FFE0";
 
     private static final Group WARNINGS = new Group("warnings", "E-dating warning signs", 0xFF3B30, "red", "E-Dating Warning Wall", List.of(
