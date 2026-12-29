@@ -9,6 +9,7 @@
   "gui.tfmadminpanel.escape": "TFM Admin",
   "itemGroup.tfmadminpanel.toolkit": "TF Admin Toolkit",
   "gui.tfmadminpanel.signwall.creative": "You need creative mode for that",
+  "gui.tfmadminpanel.signwall.inspector": "CoreProtect's inspector is on. Type /co i off, then build the wall",
   "gui.tfmadminpanel.signwall.done": "Wall finished: %s signs. They're waxed, so nobody can rewrite them",
   "gui.tfmadminpanel.signwall.stopped": "The wall stopped halfway: that needs creative mode",
   "gui.tfmadminpanel.signwall.missing": "%s of %s blocks and signs are missing: someone was in the way, you were too far away, or the server refused them",

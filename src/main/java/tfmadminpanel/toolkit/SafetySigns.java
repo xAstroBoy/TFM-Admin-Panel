@@ -17,7 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Written signs with the server's rules and against e-dating and giving away personal details, one by one or as a whole wall.
+ * Written signs with the server's rules, against e-dating and giving away personal details, and for places such as an arena,
+ * one by one or as a whole wall.
  *
  * <p>They are waxed: nobody can rewrite them, and the game doesn't open the editor when one is placed. A line has to fit
  * in 90 pixels, or the game cuts it off.
@@ -49,21 +50,38 @@ public final class SafetySigns {
         }
     }
 
-    /** The item that builds all signs of a group at once: a hanging sign, in the wood closest to the color of the group. */
+    /** The item that builds all signs of a group at once: a hanging or standing sign, each wall in another wood. */
     record Wall(String id, String name, int color, int signs) implements TfToolkit.Entry {
         @Override
         public ItemStack stack(int section) {
-            String wood = switch (id) {
-                case "rules" -> "bamboo";
-                case "warnings" -> "mangrove";
-                case "truth" -> "acacia";
-                case "real" -> "crimson";
-                case "private" -> "warped";
+            String icon = switch (id) {
+                case "rules" -> "bamboo_hanging_sign";
+                case "warnings" -> "mangrove_hanging_sign";
+                case "truth" -> "acacia_hanging_sign";
+                case "real" -> "crimson_hanging_sign";
+                case "private" -> "warped_hanging_sign";
                 // No wood is green, so this one is pink.
-                case "help" -> "cherry";
-                default -> "dark_oak";
+                case "help" -> "cherry_hanging_sign";
+                case "welcome" -> "birch_hanging_sign";
+                case "griefed" -> "jungle_hanging_sign";
+                case "commands" -> "pale_oak_hanging_sign";
+                case "contest" -> "oak_hanging_sign";
+                case "keepout" -> "spruce_hanging_sign";
+                case "tricks" -> "acacia_sign";
+                case "kind" -> "cherry_sign";
+                case "coins" -> "bamboo_sign";
+                case "shop" -> "oak_sign";
+                case "building" -> "jungle_sign";
+                case "names" -> "crimson_sign";
+                case "spleef" -> "pale_oak_sign";
+                case "hide" -> "spruce_sign";
+                case "parkour" -> "birch_sign";
+                case "event" -> "dark_oak_sign";
+                case "city" -> "warped_sign";
+                case "redstone" -> "mangrove_sign";
+                default -> "dark_oak_hanging_sign";
             };
-            ItemStack stack = new ItemStack(TfToolkit.item(wood + "_hanging_sign", Items.DARK_OAK_HANGING_SIGN));
+            ItemStack stack = new ItemStack(TfToolkit.item(icon, Items.DARK_OAK_HANGING_SIGN));
             Toolkit.name(stack, String.format("&#%06X&l%s", color, name));
             CompoundTag data = new CompoundTag();
             data.putString(WALL_KEY, id);
@@ -214,13 +232,13 @@ public final class SafetySigns {
 
     /** The last row of the rules wall. */
     private static final Group TIPS = new Group("tips", "Good to know signs", 0x5CE65C, "green", null, List.of(
-            green("REPORT THEM", "Type /report,", "name and reason.", GREEN + "&lWe're here."),
+            green("GET HELP", "Type /report,", "name and reason.", GREEN + "&lWe're here."),
+            green("/TPTOGGLE", "Griefers around?", "Now they can't", "teleport to you."),
+            green("/TPR", "Need space? It", "takes you to a", "random place."),
+            green("CREEPY CHAT?", "Don't reply. Tell", "an admin and", "your parents."),
             green("STAY PRIVATE", "Never post a full", "name, address,", "phone, password."),
             green("ADS ARE OKAY", "Just don't post", "them non-stop.", "That's spam."),
-            green("YOUR BOTS", "They follow the", "same rules. You", "answer for them."),
-            green("CREEPY CHAT?", "Don't reply. Tell", "an admin and", "your parents."),
-            green("NEED SPACE?", "Type /tpr to go", "to a random", "place and build."),
-            green("GRIEFERS?", "Type /tptoggle", "so players can't", "teleport to you.")));
+            green("YOUR BOTS", "They follow the", "same rules. You", "answer for them.")));
 
     /** Above the signs of the rules wall: in the middle, on the left and on the right. */
     static final List<Sign> RULES_TOP = List.of(
@@ -228,7 +246,178 @@ public final class SafetySigns {
             sign("BREAK A RULE?", DyeColor.GRAY, "&#FFFFFF", PALE, RED + "Red: forever", ORANGE + "Orange: max 24h", YELLOW + "Yellow: warning"),
             sign("WALL MADE BY", DyeColor.BLUE, ICE, ICE, "&#40C4FF&lxAstroBoy", "Thanks for", "reading it!"));
 
-    static final List<Group> GROUPS = List.of(RULES, TIPS, WARNINGS, TRUTH, REAL, PRIVATE, HELP);
+    /** House rules for an arena, which the server itself doesn't have. */
+    private static final Group ARENA = new Group("arena", "PvP arena signs", 0xFF5C7A, "black", "PvP Arena Wall", List.of(
+            red("PVP ARENA", "Step inside and", "you agree to", RED + "&lfight."),
+            red("SURVIVAL ONLY", "Type /gms first.", "No creative, not", "even to regear."),
+            red("NO GOD MODE", "Is it on? /god", "turns it off", "again."),
+            red("NO FLYING", "Fight on the", "ground. /fly", "turns it off."),
+            red("NO HEALING", "No /heal and no", "/feed until the", "fight is over."),
+            red("FAIR GEAR", "Same gear for", "everyone. No", "one-hit swords."),
+            red("WAIT FOR GO", "Nobody hits", "before the", "countdown ends."),
+            red("STAY OUTSIDE", "Just watching?", "Don't shoot in", "or help anyone."),
+            red("NO SPAWNKILLS", "Let them come", "back and get", "ready first."),
+            red("GOOD GAME", "Win or lose, say", "gg. It's only", "a game.")));
+
+    private static final Group WELCOME = new Group("welcome", "Welcome signs", 0xA5F28C, "white", "Welcome Wall", List.of(
+            green("WELCOME!", "Build, explore", "and make friends.", GREEN + "&lHave fun!"),
+            green("FIND A PLACE", "/tpr takes you", "to a random", "spot to build."),
+            green("YOUR HOME", "/sethome saves", "where you are.", "/home goes back."),
+            green("GET BLOCKS", "/gmc gives you", "every block.", "/gms: survival."),
+            green("LOST?", "/spawn takes you", "back to where", "everyone starts."),
+            green("SEE A FRIEND", "/tpa and their", "name asks if", "you can come."),
+            green("NOT YOURS?", "Then don't touch", "it. Ask whoever", "built it."),
+            green("BE NICE", "Real people play", "here. Many of", "them are kids."),
+            green("STUCK?", "Just ask in", "chat. Someone", "will help you."),
+            green("TROUBLE?", "/report, their", "name and what", "they did.")));
+
+    private static final Group GRIEFED = new Group("griefed", "Got griefed signs", 0xD9A066, "brown", "Got Griefed Wall", List.of(
+            orange("GOT GRIEFED?", "Don't panic.", "Admins can often", "bring it back."),
+            orange("DON'T FIX IT", "Leave it broken,", "so we can see", "what happened."),
+            orange("REMEMBER IT", "/sethome grief", "saves the place,", "so you find it."),
+            orange("TELL AN ADMIN", "/report and their", "name, or ask in", "chat for help."),
+            orange("NO REVENGE", "If you grief them", "back, you get", RED + "&lbanned too.")));
+
+    private static final Group COMMANDS = new Group("commands", "Handy command signs", 0x4DD0E1, "cyan", "Handy Commands Wall", List.of(
+            blue("HOMES", "/sethome name", "/home name", "/homes: see all"),
+            blue("WARPS", "/warps: see all", "/warp name takes", "you there."),
+            blue("VISIT PLAYERS", "/tpa name: ask", "/tpaccept: yes", "/tpdeny: no"),
+            blue("NO VISITORS", "/tptoggle, and", "players can't", "teleport to you."),
+            blue("WHISPER", "/msg name hello", "/r answers the", "last message."),
+            blue("GAME MODES", "/gmc: creative", "/gms: survival", "/gmsp: spectator"),
+            blue("FEEL BETTER", "/heal: hearts", "/feed: hunger", "Not in fights!"),
+            blue("MOVE FASTER", "/fly: fly or stop", "/speed 5: fast", "/speed 1: normal"),
+            blue("YOUR OWN SKY", "/ptime day", "/pweather sun", "Only you see it."),
+            blue("OOPS!", "//undo reverses", "your last", "WorldEdit.")));
+
+    private static final Group CONTEST = new Group("contest", "Build contest signs", 0xFFB3E6, "pink", "Build Contest Wall", List.of(
+            gold("BUILD CONTEST", "Show us your", "best build.", YELLOW + "&lJoin in!"),
+            gold("THE THEME", "Ask the host what", "to build and how", "long you have."),
+            gold("YOUR SPOT", "Stay on your own.", "Don't touch what", "others build."),
+            gold("YOUR OWN WORK", "No copying, no", "pasted builds", "from others."),
+            gold("TIME'S UP?", "Stop building.", "Say something", "nice to others.")));
+
+    private static final Group KEEP_OUT = new Group("keepout", "Keep out signs", 0xB39DDB, "gray", "Keep Out Wall", List.of(
+            purple("PRIVATE BUILD", "Someone worked", "hard on this.", RED + "&lDon't touch."),
+            purple("VISITORS", "Look around all", "you like. Just", "break nothing."),
+            purple("WANT TO HELP?", "Ask the owner", "first. No answer", "means no."),
+            purple("NO TNT", "No lava, no fire", "and nothing that", "goes boom."),
+            purple("BROKE IT?", "Tell the owner", "and say sorry.", "It can be fixed.")));
+
+    /** What players fool each other with in chat, and what to do about it. */
+    private static final Group TRICKS = new Group("tricks", "Don't get tricked signs", 0xFFA94D, "orange", "Don't Get Tricked Wall", List.of(
+            orange("IT'S A TRICK", "Some players", "fool others for", "fun. Watch out."),
+            orange("\"TYPE /HACK\"", "It won't make you", "admin. It kicks", RED + "&lyou out."),
+            orange("\"I'M AN ADMIN\"", "Type /list -a to", "see the real", "admins online."),
+            orange("\"I'M FAMOUS\"", "Anyone can take", "a name that looks", "famous."),
+            orange("\"YOU OWE ME\"", "No, you don't.", "Nobody can make", "you pay coins."),
+            orange("DOUBLE COINS?", "\"Give me 100, get", "200 back.\"", RED + "&lIt's a scam."),
+            orange("\"LOG IN HERE\"", "Never log in on", "a link from chat.", RED + "&lThey steal it."),
+            orange("ODD COMMANDS", "Not sure what a", "command does?", "Don't type it."),
+            orange("SILLY DARES", "You can always", "say no. That's", "the brave thing."),
+            orange("GOT TRICKED?", "It's not your", "fault. Tell an", "admin: /report.")));
+
+    private static final Group KIND = new Group("kind", "Kind chat signs", 0xFF9ECF, "pink", "Kind Chat Wall", List.of(
+            green("KIND WORDS", "Behind every", "name is a real", "person."),
+            red("NEVER SAY IT", "Never tell anyone", "to hurt", RED + "&lthemselves."),
+            green("NO MEANS NO", "They said no?", "Then stop asking", "for it."),
+            green("SAY IT ONCE", "People saw it.", "Don't fill the", "chat with it."),
+            green("STOP COPYING", "Repeating all", "they say is only", "funny to you."),
+            green("LET THEM JOIN", "Someone's alone?", "Ask them to play", "with you."),
+            green("SAY SORRY", "Were you mean?", "Sorry is short,", "and it helps."),
+            green("NO MESSAGES", "/msgtoggle stops", "private messages", "to you."),
+            green("GOT BULLIED?", "Don't fight back.", "Tell an admin:", GREEN + "&l/report."),
+            green("FEELING SAD?", "Tell a parent, a", "teacher or a", "friend. It helps.")));
+
+    private static final Group COINS = new Group("coins", "Coins signs", 0xFFE066, "yellow", "Coins Wall", List.of(
+            gold("GET COINS", "Be first to", "answer the games", "in chat."),
+            gold("SPEND COINS", "/shop has fun", "things to buy.", "/wallet: yours."),
+            gold("GIVE COINS", "/pay name 10", "The player name,", "not the nickname."),
+            gold("COINFLIP", "It can take all", "your coins. Keep", "some for later."),
+            gold("NO BEGGING", "Asking again and", "again won't make", "anyone pay.")));
+
+    /** Signs for a shop that a player runs. */
+    private static final Group SHOP = new Group("shop", "Shop and trading signs", 0xFFC04D, "brown", "Shop & Trading Wall", List.of(
+            gold("COME ON IN", "Look around all", "you like. Need", "help? Just ask."),
+            gold("HOW TO BUY", "Agree on a price,", "then /pay the", "seller."),
+            gold("THE PRICE", "Ask first. Then a", "deal is a deal", "for both."),
+            gold("PAY TO TAKE", "Nothing here is", "free, unless the", "sign says so."),
+            gold("COME AGAIN", "Happy with it?", "Tell your", "friends!"),
+            orange("LOOK FIRST", "Is it what they", "said? Check it", "before you pay."),
+            orange("SMALL STEPS", "Don't know them?", "Trade a little", "bit at a time."),
+            orange("COINS ONLY", "Never pay with", "real money or", RED + "&lyour account."),
+            orange("TOO GOOD?", "If it sounds too", "good to be true,", "it's not true."),
+            orange("GOT SCAMMED?", "Press F2 for a", "picture. Then", "/report them.")));
+
+    private static final Group BUILDING = new Group("building", "Building tips signs", 0x7FD1AE, "green", "Building Tips Wall", List.of(
+            green("BUILD WHERE?", "On empty land.", "Never on or in", "another build."),
+            green("LEAVE ROOM", "Others want to", "make theirs", "bigger later."),
+            green("ASK FIRST", "Changing someone", "else's build", "needs their OK."),
+            green("BUILD AS TEAM", "Talk about it", "before you", "change things."),
+            green("DECORATE", "/hdb has heads", "that look like", "food and more."),
+            blue("GET THE WAND", "//wand, then left", "and right-click", "two corners."),
+            blue("FILL A BOX", "//set stone fills", "all between the", "corners."),
+            blue("LOOK TWICE", "Wrong corners", "can wipe out", "someone's house."),
+            blue("COPY YOUR OWN", "//copy, then go", "to the new spot", "and //paste."),
+            blue("WENT WRONG?", "Type //undo at", "once. Not fixed?", "Ask for help.")));
+
+    private static final Group NAMES = new Group("names", "Name color signs", 0xD0A2FF, "purple", "Name Colors Wall", List.of(
+            purple("COLOR NAMES", "/nick &cCookie", "makes your name", "&#FF5555Cookie"),
+            purple("COLOR CODES", "&#FF5555Red is &c", "&#FFFF55Yellow is &e", "&#55FF55Green is &a"),
+            purple("YOUR TAG", "/tag set -s Hero", "puts Hero before", "your name."),
+            purple("TAKE IT OFF", "/nick off", "and /tag off", "remove them."),
+            purple("NO FAKE NAMES", "Don't look like", "an admin or some", "other player.")));
+
+    /** House rules for games, which the server itself doesn't have. */
+    private static final Group SPLEEF = new Group("spleef", "Spleef signs", 0xBFEFFF, "white", "Spleef Wall", List.of(
+            blue("SPLEEF", "Dig the floor", "away. Last one", "to fall wins."),
+            blue("PLAY FAIR", "/gms first. No", "/fly, no /god,", "no /heal."),
+            blue("ONLY DIG", "Hit the floor,", "never the other", "players."),
+            blue("YOU FELL?", "Then you're out.", "Don't come back", "till next round."),
+            blue("HOST DECIDES", "They say go, and", "they say who won.", "Don't argue.")));
+
+    private static final Group HIDE = new Group("hide", "Hide and seek signs", 0x9CCC65, "lime", "Hide & Seek Wall", List.of(
+            green("HIDE AND SEEK", "One seeks, the", "others hide. Stay", "in the area."),
+            green("COUNT FIRST", "Seeker: count to", "30 in chat and", "don't peek."),
+            green("HIDE WELL", "Hold sneak, and", "walls hide your", "name."),
+            green("NO CHEATING", "No /gmsp, /fly,", "disguises or", "teleports."),
+            green("FOUND YOU!", "One hit and you", "help the seeker.", "Last one wins.")));
+
+    private static final Group PARKOUR = new Group("parkour", "Parkour signs", 0xD4E157, "lime", "Parkour Wall", List.of(
+            gold("PARKOUR", "Jump all the way", "to the end.", YELLOW + "&lReady? Go!"),
+            gold("REAL JUMPS", "/gms first. No", "/fly, no /speed,", "no teleports."),
+            gold("DON'T PUSH", "Let the one in", "front of you", "jump first."),
+            gold("CHECKPOINT", "/sethome jump", "saves your spot.", "/home jump: back"),
+            gold("FELL DOWN?", "Everyone does.", "Try again. You'll", "make it!")));
+
+    private static final Group EVENT = new Group("event", "Party and event signs", 0xF06292, "magenta", "Party & Event Wall", List.of(
+            purple("PARTY TIME!", "Everyone can", "come in.", VIOLET + "&lHave fun!"),
+            purple("THE HOST", "Listen to them.", "They say what", "happens next."),
+            purple("BRING FRIENDS", "/tpahere and", "their name asks", "them to come."),
+            purple("NO FIGHTING", "No hitting, no", "TNT, no bad", "potions."),
+            purple("BEFORE YOU GO", "Leave it as nice", "as it was. Thank", "the host!")));
+
+    private static final Group CITY = new Group("city", "Roleplay city signs", 0x64B5F6, "blue", "Roleplay City Wall", List.of(
+            blue("OUR CITY", "Pick a job, find", "a home and play", "along."),
+            blue("GET A JOB", "Cook, builder,", "shopkeeper... Ask", "what's needed."),
+            blue("GET A HOME", "Ask the mayor", "for a spot. Don't", "just take one."),
+            blue("KNOCK FIRST", "It's their home.", "Go in when they", "say yes."),
+            blue("THE ROADS", "Don't build on", "them or dig them", "up."),
+            blue("THE POLICE", "Only catch those", "who want to play", "along."),
+            blue("IT'S ONLY PLAY", "Bad guy in the", "story? Still be", "nice to people."),
+            blue("NO COUPLES", "Be neighbors or", "friends. No", RED + "&ldating games."),
+            blue("PLAY NAMES", "Make one up.", "Never use your", RED + "&lreal name."),
+            blue("HAD ENOUGH?", "Just say so. You", "can stop playing", "any time.")));
+
+    private static final Group REDSTONE = new Group("redstone", "Redstone without lag signs", 0xFF6B5E, "red", "Redstone Without Lag Wall", List.of(
+            red("STOP THE LAG", "Lag makes the", "game slow for", "everyone."),
+            red("ADD A LEVER", "So you can turn", "it off. Do that", "when you leave."),
+            red("SLOW IT DOWN", "Clocks that never", "rest cause lag.", "Make them slow."),
+            red("TOO MANY MOBS", "A big crowd in", "one spot is slow.", "Keep a few."),
+            red("DROPPED ITEMS", "Piles cause lag", "too. Throw them", "in /trash.")));
+
+    static final List<Group> GROUPS = List.of(RULES, TIPS, WARNINGS, TRUTH, REAL, PRIVATE, HELP, TRICKS, KIND, WELCOME, COMMANDS, NAMES, COINS, SHOP,
+            BUILDING, REDSTONE, GRIEFED, KEEP_OUT, CONTEST, ARENA, SPLEEF, HIDE, PARKOUR, EVENT, CITY);
 
     private SafetySigns() {
     }

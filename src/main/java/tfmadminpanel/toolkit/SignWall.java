@@ -39,6 +39,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Builds a wall of written signs from one item, by placing the blocks and signs one after the other as a player would.
@@ -83,7 +85,49 @@ public final class SignWall {
     private static ItemStack kept = ItemStack.EMPTY;
     private static ItemStack held = ItemStack.EMPTY;
 
+    /** Ticks to wait after the first block, if it isn't known yet whether the inspector is on. */
+    private static final int PROBE = 30;
+    /** What CoreProtect says when its inspector is switched, and what it answers to a click while it's on. */
+    private static final Pattern SWITCHED = Pattern.compile("CoreProtect - Inspector (?:now|already) (enabled|disabled)\\.");
+    private static final Pattern INSPECTED = Pattern.compile("-{3,} .+ -{3,} \\(x-?\\d+/y-?\\d+/z-?\\d+\\)"
+            + "|CoreProtect - (?:No .+ found (?:at|for) .+|Database busy.*)");
+    /** The connection the two below are about. The server may keep the inspector on after rejoining, without a word. */
+    private static @Nullable Object server;
+    /** Whether CoreProtect's inspector is on, and whether that's certain. */
+    private static boolean inspector, certain;
+    /** Whether the first block is out and its answer awaited. */
+    private static boolean probing;
+
     private SignWall() {
+    }
+
+    /**
+     * Follows CoreProtect's inspector. With it on, every block of a wall would be a lookup instead of being placed.
+     *
+     * @param message a line the server sent, before any mod hides it from chat
+     */
+    public static void onMessage(String message) {
+        checkServer();
+        Boolean on = inspects(message, level != null);
+        if (on == null) return;
+        inspector = on;
+        certain = true;
+    }
+
+    /** Whether this line means that the inspector is on or off, or null if it says nothing about it. */
+    static @Nullable Boolean inspects(String message, boolean building) {
+        String line = message.replaceAll("§.", "").strip();
+        Matcher switched = SWITCHED.matcher(line);
+        if (switched.matches()) return switched.group(1).equals("enabled");
+        // Another page of an old lookup looks the same, so this only counts while a wall is being built.
+        return building && INSPECTED.matcher(line).matches() ? true : null;
+    }
+
+    private static void checkServer() {
+        Object now = Minecraft.getInstance().getConnection();
+        if (now == server) return;
+        server = now;
+        inspector = certain = false;
     }
 
     /** The right click on a block. Null leaves it to the game. */
@@ -95,6 +139,8 @@ public final class SignWall {
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null) return null;
         if (!player.isCreative()) return refuse(player, "creative");
+        checkServer();
+        if (inspector) return refuse(player, "inspector");
         List<ItemStack> top = SafetySigns.top(player.getItemInHand(hand));
 
         // A sign on a wall stands for the wall behind it, so another set of signs can take its place.
@@ -284,15 +330,25 @@ public final class SignWall {
         if (player == null || mc.gameMode == null || mc.level != level) {
             STEPS.clear();
             level = null;
+            probing = false;
             return;
         }
         if (!player.isAlive() || !player.isCreative()) {
             finish(player, message("stopped"));
             return;
         }
+        if (inspector) {
+            finish(player, message("inspector"));
+            return;
+        }
         if (wait > 0) {
             wait--;
             return;
+        }
+        if (probing) {
+            // CoreProtect would have answered by now.
+            probing = false;
+            certain = true;
         }
         // What's already there costs no time.
         while (!STEPS.isEmpty() && ready(mc.level, STEPS.peek())) STEPS.poll();
@@ -311,17 +367,27 @@ public final class SignWall {
             broken = next.pos();
             if (clearable(mc.level, broken) && player.isWithinBlockInteractionRange(broken, REACH)) {
                 mc.gameMode.startDestroyBlock(broken, next.face() != null ? next.face() : Direction.UP);
+                probe();
             }
             return;
         }
         STEPS.poll();
         broken = null;
-        place(mc, player, next);
+        boolean placed = place(mc, player, next);
         // Every sign is another item, and the server only takes so many of those per second.
         wait = STEPS.isEmpty() ? ANSWER : next.face() != null ? 1 : 0;
+        if (placed) probe();
+    }
+
+    /** After the first click on a server, waits for a possible answer of the inspector before anything else is sent. */
+    private static void probe() {
+        if (certain) return;
+        probing = true;
+        wait = PROBE;
     }
 
     private static void finish(LocalPlayer player, Component message) {
+        probing = false;
         STEPS.clear();
         wall = List.of();
         setHotbar(player, slot, kept);
