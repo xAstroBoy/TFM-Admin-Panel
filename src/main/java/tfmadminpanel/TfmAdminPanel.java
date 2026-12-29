@@ -47,6 +47,7 @@ public final class TfmAdminPanel implements ClientModInitializer {
         IpLookupService.register();
         SignBookSpyStore.register();
         PunishmentHistoryStore.register();
+        PunishmentLog.register();
         SmartPhLookup.register();
         IntelStore.register();
         ServerFeed.register();

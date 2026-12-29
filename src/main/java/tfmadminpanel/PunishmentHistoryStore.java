@@ -239,7 +239,23 @@ public final class PunishmentHistoryStore {
         entries.clear();
         entries.addAll(parsed);
         updatedMs = System.currentTimeMillis();
+        PunishmentLog.merge(counted(parsed));
         return true;
+    }
+
+    /** The entries of a book for {@link PunishmentLog}, which keeps them. */
+    private static List<PunishmentLog.Found> counted(List<Entry> parsed) {
+        List<PunishmentLog.Found> out = new ArrayList<>();
+        for (Entry e : parsed) {
+            try {
+                long time = LocalDateTime.parse(e.appliedRaw().trim(), BOOK_DATE_FMT).toInstant(ZoneOffset.UTC).toEpochMilli();
+                PunishmentLog.Found found = PunishmentLog.history(e.target(), e.type(), time, e.reason(), e.source().startsWith("REVOKED:"));
+                if (found != null) out.add(found);
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // Without a date it can't be told apart from the others.
+            }
+        }
+        return out;
     }
 
     private static Entry parseBookEntryPage(int id, String text, String fallbackTarget) {
@@ -425,7 +441,7 @@ public final class PunishmentHistoryStore {
         }
     }
 
-    private static String formatDuration(long totalSeconds) {
+    static String formatDuration(long totalSeconds) {
         if (totalSeconds < 60) return Math.max(1, totalSeconds) + "s";
         long days = totalSeconds / 86400;
         long rem = totalSeconds % 86400;

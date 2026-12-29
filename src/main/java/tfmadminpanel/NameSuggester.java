@@ -49,6 +49,9 @@ public final class NameSuggester {
             "tp", "teleport", "tphere", "tpaccept", "tpdeny", "ignore", "unignore", "kill", "heal", "feed", "give",
             "burn", "ext", "clear", "gmsp", "god");
 
+    /** Commands of {@link CommandArgs} where it matters what a player was punished for before. */
+    private static final Set<String> PUNISHING = Set.of("smite", "warn", "kick", "ban", "tempban", "strikes", "punishmenthistory");
+
     public record Match(String name, String note) {
     }
 
@@ -259,7 +262,7 @@ public final class NameSuggester {
             if (token.kind() == null) continue;
             switch (token.kind()) {
                 case PLAYER -> {
-                    for (Match match : matches(word)) add(out, range, match.name(), match.note());
+                    for (Match match : matches(word)) add(out, range, match.name(), record(args, match));
                 }
                 case OFFLINE -> {
                     Set<String> online = onlineNames();
@@ -343,17 +346,42 @@ public final class NameSuggester {
         int reasonAt = ArgOptions.reasonStart(line);
         if (reasonAt < 0) return suggestions;
         if (inner > 0) reasonAt += inner - 1;
-        String typed = input.substring(reasonAt).toLowerCase(Locale.ROOT);
         StringRange reasonRange = StringRange.between(reasonAt, input.length());
-        List<Suggestion> reasons = new ArrayList<>();
-        for (AdminPresets.PolicyReason rule : AdminPresets.POLICY_REASONS) {
+        return merge(input, suggestions, new Suggestions(reasonRange, reasons(line, input.substring(reasonAt), reasonRange)));
+    }
+
+    /**
+     * @param line   the command, which says what kind of reason fits
+     * @param reason what's typed of the reason so far
+     */
+    static List<Suggestion> reasons(String line, String reason, StringRange range) {
+        String typed = reason.toLowerCase(Locale.ROOT);
+        String[] words = (line.startsWith("/") ? line.substring(1) : line).split(" ");
+        String command = words[0].toLowerCase(Locale.ROOT);
+        command = command.substring(command.indexOf(':') + 1);
+        boolean smite = command.equals("smite");
+        List<AdminPresets.PolicyReason> fitting = new ArrayList<>();
+        if (smite || command.equals("warn")) fitting.addAll(AdminPresets.SMITE_REASONS);
+        fitting.addAll(AdminPresets.POLICY_REASONS);
+
+        List<Suggestion> out = new ArrayList<>();
+        for (AdminPresets.PolicyReason rule : fitting) {
             String text = rule.reasonText();
-            if (rule.matches(typed) && !text.equalsIgnoreCase(typed)) reasons.add(new Suggestion(reasonRange, text, Component.literal(rule.shortLabel())));
+            if (rule.matches(typed) && !text.equalsIgnoreCase(typed.strip())) out.add(new Suggestion(range, text, Component.literal(rule.shortLabel())));
         }
-        for (String reason : AdminPresets.get().reasons) {
-            if (reason.toLowerCase(Locale.ROOT).contains(typed) && !reason.equalsIgnoreCase(typed)) reasons.add(new Suggestion(reasonRange, reason));
+        for (String own : AdminPresets.get().reasons) {
+            if (own.toLowerCase(Locale.ROOT).contains(typed) && !own.equalsIgnoreCase(typed)) out.add(new Suggestion(range, own));
         }
-        return merge(input, suggestions, new Suggestions(reasonRange, reasons));
+        // Which smite it is, once there's a reason to put it after.
+        String mark = smite && words.length > 1 && typed.strip().length() >= 3 && !typed.strip().endsWith(")") ? PunishmentLog.nextMark(words[1]) : "";
+        if (!mark.isEmpty()) out.add(new Suggestion(range, reason.strip() + " " + mark, Component.literal("had " + PunishmentLog.summary(words[1]))));
+        return out;
+    }
+
+    /** What an admin should know about a player before choosing a punishment. */
+    private static String record(CommandArgs.Spot args, Match match) {
+        String record = PUNISHING.contains(args.command()) ? PunishmentLog.summary(match.name()) : "";
+        return record.isEmpty() ? match.note() : match.note().isEmpty() ? record : match.note() + ", " + record;
     }
 
     /** Where the command starts that another one runs, as in /gcmd player command, or 0. */

@@ -44,7 +44,7 @@ public final class CreativeKillCheck {
             "arrow", "magic", "lightning", "fireball", "trident", "zombie", "skeleton",
             "creeper", "spider", "enderman", "wither", "blaze", "ghast", "slime",
             "phantom", "pillager", "vindicator", "evoker", "warden", "piglin", "hoglin",
-            "witch", "guardian", "shulker", "silverfish", "drowned", "husk", "stray",
+            "witch", "guardian", "shulker", "silverfish", "drowned", "husk", "stray", "frostbite",
             "breeze", "bogged", "ravager", "vex", "zoglin", "dragon", "golem", "wolf",
             "bee", "llama", "llama_spit", "snowball", "egg", "anvil", "cactus", "lava"
     );
@@ -220,7 +220,8 @@ public final class CreativeKillCheck {
                 msg.append(Component.literal("⚠ " + tag + ": ").withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
                 msg.append(Component.literal(player).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD));
                 msg.append(Component.literal(details).withStyle(ChatFormatting.GRAY));
-                msg.append(fillButton(" [Fill /smite]", "/smite " + player + " ", ChatFormatting.YELLOW));
+                int smites = PunishmentLog.smites(player);
+                msg.append(fillButton(smites == 0 ? " [Fill /smite]" : " [Fill /smite, had " + smites + "/" + PunishmentLog.LIMIT + "]", "/smite " + player + " ", ChatFormatting.YELLOW));
                 msg.append(fillButton(" [Fill /noob]", "/noob " + player + " ", ChatFormatting.GOLD));
                 msg.append(fillButton(" [Fill /noob -rb]", "/noob -rb " + player + " ", ChatFormatting.RED));
             } else {

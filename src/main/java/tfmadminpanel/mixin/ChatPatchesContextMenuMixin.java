@@ -27,6 +27,7 @@ import tfmadminpanel.ChatPrefill;
 import tfmadminpanel.CreativeKillCheck;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.IpLookupService;
+import tfmadminpanel.PunishmentLog;
 import tfmadminpanel.SmartPhLookup;
 
 import java.util.List;
@@ -217,6 +218,23 @@ public abstract class ChatPatchesContextMenuMixin {
         registerButton(smartPhLabel, 1, Items.ENCHANTED_BOOK,
                 () -> Component.literal("Auto-run /ph on " + target + " + ALL IPs via /ips (online) or /seen (offline)"),
                 b -> SmartPhLookup.run(target));
+
+        String record = PunishmentLog.summary(target);
+        if (!record.isEmpty()) {
+            registerButton(Component.literal(record).withStyle(ChatFormatting.YELLOW), 1, Items.TRIDENT,
+                    () -> PunishmentLog.details(target).copy().append(Component.literal("\nClick for /ph " + target).withStyle(ChatFormatting.AQUA)),
+                    b -> tfm$run("ph " + target));
+        }
+        if (PunishmentLog.smites(target) > 0) {
+            registerButton(Component.literal("Forget last smite"), 1, Items.MILK_BUCKET,
+                    () -> Component.literal("Take their last smite off your counter, for a mistake or a joke. The server's /ph keeps it"),
+                    b -> PunishmentLog.forgetSmite(target));
+        }
+        if (PunishmentLog.counted(target)) {
+            registerButton(Component.literal("Clear smites + warnings"), 1, Items.WATER_BUCKET,
+                    () -> Component.literal("Set today's smites and warnings of " + target + " back to 0 on your counter. The server's /ph keeps them"),
+                    b -> PunishmentLog.clear(target));
+        }
 
         registerButton(Component.literal("Smart Alts (User+IPs)"), 1, Items.PLAYER_HEAD,
                 () -> Component.literal("Auto-run /alts on " + target + " + ALL IPs via /ips (online) or /seen (offline)"),

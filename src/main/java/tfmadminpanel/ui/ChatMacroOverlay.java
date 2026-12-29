@@ -81,7 +81,7 @@ public class ChatMacroOverlay extends CompatWidget {
 
     // 0 = none, 1 = editing target player/IP, 2 = editing custom reason, 3 = editing overlay search
     private int focusedField = 0;
-    private static int reasonCategory = 2; // 1=Cat I, 2=Cat II, 3=Cat III, 0=Saved
+    private static int reasonCategory = 2; // 1=Cat I, 2=Cat II, 3=Cat III, 4=Smite, 0=Saved
     private static int intelMode = 0; // 0=IPs, 1=UUIDs, 2=Cmds, 3=Coords
     private static int allCmdCatIdx = 0;
     private static String spyMode = "ops";
@@ -860,11 +860,12 @@ public class ChatMacroOverlay extends CompatWidget {
     private void renderReasonsTab(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, int mx, int my) {
         int saveW = 36;
         int catAreaW = w - saveW - 3;
-        int cw = (catAreaW - 6) / 4;
+        int cw = (catAreaW - 8) / 5;
         drawMiniBtn(g, font, x, y, cw, 14, "Cat I", reasonCategory == 1, reasonCategory == 1, mx, my);
         drawMiniBtn(g, font, x + cw + 2, y, cw, 14, "Cat II", reasonCategory == 2, false, mx, my);
         drawMiniBtn(g, font, x + (cw + 2) * 2, y, cw, 14, "Cat III", reasonCategory == 3, false, mx, my);
-        drawMiniBtn(g, font, x + (cw + 2) * 3, y, catAreaW - (cw + 2) * 3, 14, "Saved", reasonCategory == 0, false, mx, my);
+        drawMiniBtn(g, font, x + (cw + 2) * 3, y, cw, 14, "Smite", reasonCategory == AdminPresets.SMITE_CATEGORY, false, mx, my);
+        drawMiniBtn(g, font, x + (cw + 2) * 4, y, catAreaW - (cw + 2) * 4, 14, "Saved", reasonCategory == 0, false, mx, my);
         drawMiniBtn(g, font, x + w - saveW, y, saveW, 14, "+Save", false, false, mx, my);
 
         int ly = y + 17;
@@ -880,7 +881,8 @@ public class ChatMacroOverlay extends CompatWidget {
             }
         } else {
             for (PolicyReason pr : AdminPresets.reasonsForCategory(reasonCategory)) {
-                labels.add(pr.shortLabel());
+                // Rules are too long for a row, but smite reasons fit.
+                labels.add(reasonCategory == AdminPresets.SMITE_CATEGORY ? pr.reasonText() : pr.shortLabel());
                 values.add(pr.reasonText());
             }
         }
@@ -1497,11 +1499,12 @@ public class ChatMacroOverlay extends CompatWidget {
     private boolean clickReasonsTab(double mx, double my, int x, int y, int w, int h) {
         int saveW = 36;
         int catAreaW = w - saveW - 3;
-        int cw = (catAreaW - 6) / 4;
+        int cw = (catAreaW - 8) / 5;
         if (hit(mx, my, x, y, cw, 14)) { reasonCategory = 1; listScroll = 0; return true; }
         if (hit(mx, my, x + cw + 2, y, cw, 14)) { reasonCategory = 2; listScroll = 0; return true; }
         if (hit(mx, my, x + (cw + 2) * 2, y, cw, 14)) { reasonCategory = 3; listScroll = 0; return true; }
-        if (hit(mx, my, x + (cw + 2) * 3, y, catAreaW - (cw + 2) * 3, 14)) { reasonCategory = 0; listScroll = 0; return true; }
+        if (hit(mx, my, x + (cw + 2) * 3, y, cw, 14)) { reasonCategory = AdminPresets.SMITE_CATEGORY; listScroll = 0; return true; }
+        if (hit(mx, my, x + (cw + 2) * 4, y, catAreaW - (cw + 2) * 4, 14)) { reasonCategory = 0; listScroll = 0; return true; }
         if (hit(mx, my, x + w - saveW, y, saveW, 14)) {
             String cur = AdminPresets.reason == null ? "" : AdminPresets.reason.trim();
             if (!cur.isEmpty() && !AdminPresets.get().reasons.contains(cur)) {

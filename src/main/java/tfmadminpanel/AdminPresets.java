@@ -146,7 +146,45 @@ public final class AdminPresets {
             new PolicyReason(3, "Rule-Breaking Bot", "Category III. Rule 9. Bot breaking the conduct policy", "bot bots")
     );
 
+    /** The category of {@link #SMITE_REASONS}, which aren't rules. */
+    public static final int SMITE_CATEGORY = 4;
+
+    /** Short reasons for a smite or a warning, worded the way admins type them, the most common first. */
+    public static final List<PolicyReason> SMITE_REASONS = List.of(
+            smite("Creative PvP", "can we not pvp in creative mode?", "creative gmc pvp kill killing"),
+            smite("God mode PvP", "turn off /god while in pvp", "god godmode pvp"),
+            smite("Command spam", "stop with the command spam", "spam commands"),
+            smite("Minor grief", "minor griefing", "grief griefing"),
+            smite("Troll pots", "can we not trollpot?", "trollpot trollpotting potion pots lingering harming"),
+            smite("Broadcast spam", "chill with the broadcast", "broadcast spam"),
+            smite("Racism", "no racism", "racist slur slurs"),
+            smite("E-dating", "no e-dating!", "edating dating"),
+            smite("Bothering", "stop bothering other players", "annoying harass nuisance troll"),
+            smite("Coin begging", "stop begging for coins", "beg begging money"),
+            smite("Creative PvP", "no creative or godmode pvping", "gmc pvp kill"),
+            smite("Creative PvP", "no pvp while in creative mode", "gmc pvp kill"),
+            smite("Builds", "dont edit other ppl builds", "grief griefing build"),
+            smite("Spam", "chill with the spam", "chat spam"),
+            smite("Potions", "chill out with the lingering pots", "potion trollpot"),
+            smite("Mob spam", "too many mobs, chill", "entity spawn egg spam"),
+            smite("Teleport spam", "stop spamming tp requests", "tpa teleport"),
+            smite("Bothering", "leave when you're asked to", "asked annoying nuisance"),
+            smite("Inventories", "dont fill other player's inventories", "inventory items"),
+            smite("Mean talk", "we dont tolerate that kind of talk", "toxic insult swearing language"),
+            smite("Mean talk", "quit the trashtalk, last warning", "toxic insult"),
+            smite("Mean talk", "dont tell people to hurt themselves", "threat kys selfharm"),
+            smite("Private info", "never ask where a person lives", "address location personal info"),
+            smite("Fake admin", "dont pose as a admin", "impersonate impersonation staff"),
+            smite("Impersonation", "dont pretend to be someone else", "impersonate copy nick"),
+            smite("Spleef", "no cheating in spleef", "cheater cheat game"),
+            smite("Rules", "please try to follow the rules", "rule"));
+
+    private static PolicyReason smite(String label, String reason, String keywords) {
+        return new PolicyReason(SMITE_CATEGORY, label, reason, keywords);
+    }
+
     public static List<PolicyReason> reasonsForCategory(int category) {
+        if (category == SMITE_CATEGORY) return SMITE_REASONS;
         List<PolicyReason> out = new ArrayList<>();
         for (PolicyReason pr : POLICY_REASONS) {
             if (pr.category == category) out.add(pr);

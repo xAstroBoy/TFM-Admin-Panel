@@ -16,6 +16,7 @@ import tfmadminpanel.CrashGuard;
 import tfmadminpanel.ExpelGuard;
 import tfmadminpanel.IntelStore;
 import tfmadminpanel.PunishmentHistoryStore;
+import tfmadminpanel.PunishmentLog;
 import tfmadminpanel.ReportCleaner;
 import tfmadminpanel.ServerFeed;
 import tfmadminpanel.TfmCommands;
@@ -278,14 +279,14 @@ public class AdminPanelScreen extends CompatScreen {
         }));
         y += 19;
 
-        // Conduct Policy category selector: Cat I (Perm) | Cat II (Temp) | Cat III (Minor) | Saved
-        String[] catLabels = {"Cat I: Perm", "Cat II: Temp", "Cat III: Minor", "Saved"};
-        int[] catIds = {1, 2, 3, 0};
-        int catW = (w - 6) / 4;
-        for (int i = 0; i < 4; i++) {
+        // Conduct Policy category selector: Cat I (Perm) | Cat II (Temp) | Cat III (Minor) | Smite | Saved
+        String[] catLabels = {"Cat I: Perm", "Cat II: Temp", "Cat III: Minor", "Smite", "Saved"};
+        int[] catIds = {1, 2, 3, AdminPresets.SMITE_CATEGORY, 0};
+        int catW = (w - 8) / 5;
+        for (int i = 0; i < 5; i++) {
             int cid = catIds[i];
             int cx = x + i * (catW + 2);
-            int cw = (i == 3) ? (x + w - cx) : catW;
+            int cw = (i == 4) ? (x + w - cx) : catW;
             addRenderableWidget(PanelButton.of(cx, y, cw, 15, Component.literal(catLabels[i]), () -> {
                 punishReasonCat = cid;
                 rebuildWidgets();
@@ -384,6 +385,12 @@ public class AdminPanelScreen extends CompatScreen {
 
                 new ActionBtn("Add Strike", false, () -> runPlayerCmd("strikes add {player}")),
                 new ActionBtn("Clear Strikes", false, () -> runPlayerCmd("strikes clear {player}")),
+                new ActionBtn("Clear Counter", false, () -> {
+                    String player = AdminPresets.targetPlayer;
+                    if (player.isBlank()) showError("Select a player first");
+                    else if (PunishmentLog.clear(player)) showOk(Component.literal("Smites and warnings of " + player + " are back to 0"));
+                    else showError(player + " has no smites or warnings to clear");
+                }),
                 new ActionBtn("Deop", false, () -> runPlayerCmd("deop {player}")),
                 new ActionBtn("WhoHas TNT", false, () -> runCmd("whohas tnt")),
 
@@ -1156,8 +1163,16 @@ public class AdminPanelScreen extends CompatScreen {
 
         int sideW = Math.min(144, Math.max(114, width / 4));
         String knownIp = IntelStore.ipFor(AdminPresets.targetPlayer);
-        if (!knownIp.isEmpty() && !knownIp.equals(AdminPresets.targetPlayer)) {
-            g.text(font, PanelButton.ellipsize(font, "IP: " + knownIp, sideW), 6, height - 38, 0xFF7CC8FF);
+        boolean showIp = !knownIp.isEmpty() && !knownIp.equals(AdminPresets.targetPlayer);
+        int smites = PunishmentLog.smites(AdminPresets.targetPlayer);
+        int infoX = 6;
+        if (smites > 0) {
+            String count = "Smites " + smites + "/" + PunishmentLog.LIMIT;
+            g.text(font, count, infoX, height - 38, smites >= PunishmentLog.LIMIT ? PanelButton.DANGER : 0xFFFFE066);
+            infoX += font.width(count) + 6;
+        }
+        if (showIp) {
+            g.text(font, PanelButton.ellipsize(font, (smites > 0 ? "" : "IP: ") + knownIp, sideW + 6 - infoX), infoX, height - 38, 0xFF7CC8FF);
         }
 
         String last = AdminPresets.lastCommand();
