@@ -3,7 +3,6 @@
   "minVersion": "0.8",
   "package": "tfmadminpanel.mixin",
   "compatibilityLevel": "JAVA_25",
-  "plugin": "tfmadminpanel.mixin.TfmMixinPlugin",
   "client": [
     "BookViewScreenMixin",
     "ChatPatchesContextMenuMixin",
