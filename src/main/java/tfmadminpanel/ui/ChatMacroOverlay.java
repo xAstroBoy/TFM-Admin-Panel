@@ -39,10 +39,8 @@ import java.util.Locale;
  */
 public class ChatMacroOverlay extends CompatWidget {
     private static final int MIN_W = 250;
-    private static final int MAX_W = 420;
     private static final int HEADER_H = 19;
     private static final int MIN_H = 150;
-    private static final int MAX_H = 380;
     private static final int COMPACT_SIZE = 26;
     private static final ItemStack COMPACT_ICON = new ItemStack(Items.MACE);
     private static final List<String> CO_TIMES = List.of("10m", "30m", "1h", "6h", "12h", "24h", "7d");
@@ -74,6 +72,7 @@ public class ChatMacroOverlay extends CompatWidget {
     private int resizeStartY;
     private int resizeStartW;
     private int resizeStartH;
+    private float resizeStartScale;
 
     private boolean playerDropdownOpen;
     private int playerScroll;
@@ -105,7 +104,7 @@ public class ChatMacroOverlay extends CompatWidget {
         if (data.overlayTab < 0 || data.overlayTab >= SUB_TABS.length) data.overlayTab = 0;
         if (data.overlayW < MIN_W) data.overlayW = 286;
         if (data.overlayH < MIN_H) data.overlayH = 274;
-        int w = Math.clamp(data.overlayW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8)));
+        int w = Math.clamp(data.overlayW, MIN_W, Math.max(MIN_W, Math.round((screenW - 6) / uiScale())));
         int x = data.overlayX < 0 ? (screenW - w - 6) : data.overlayX;
         int y = data.overlayY;
         setPosition(x, y);
@@ -116,7 +115,7 @@ public class ChatMacroOverlay extends CompatWidget {
         Data d = AdminPresets.get();
         if (d.overlayCollapsed) return 1.0F;
         float s = d.overlayScale;
-        return BoxLook.crisp((s < 0.5F || s > 1.25F) ? 0.85F : s);
+        return BoxLook.limit(s <= 0 ? 0.85F : s);
     }
 
     private static float nextScale(int delta) {
@@ -143,8 +142,8 @@ public class ChatMacroOverlay extends CompatWidget {
         float s = uiScale();
         int w = data.overlayCollapsed
                 ? COMPACT_SIZE
-                : Math.clamp(data.overlayW < MIN_W ? 286 : data.overlayW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, Math.round((screenW - 6) / s))));
-        int fullH = Math.clamp(data.overlayH < MIN_H ? 274 : data.overlayH, MIN_H, Math.min(MAX_H, Math.max(MIN_H, Math.round((screenH - 26) / s))));
+                : Math.clamp(data.overlayW < MIN_W ? 286 : data.overlayW, MIN_W, Math.max(MIN_W, Math.round((screenW - 6) / s)));
+        int fullH = Math.clamp(data.overlayH < MIN_H ? 274 : data.overlayH, MIN_H, Math.max(MIN_H, Math.round((screenH - 26) / s)));
         int h = data.overlayCollapsed ? COMPACT_SIZE : fullH;
         setSize(w, h);
         int sw = Math.round(w * s);
@@ -1119,6 +1118,7 @@ public class ChatMacroOverlay extends CompatWidget {
             resizeStartY = (int) smy;
             resizeStartW = w;
             resizeStartH = h;
+            resizeStartScale = uiScale();
             focusedField = 0;
             return true;
         }
@@ -1581,9 +1581,11 @@ public class ChatMacroOverlay extends CompatWidget {
     private void updateActiveDrag(int mx, int my) {
         if (resizing) {
             Data data = AdminPresets.get();
-            float s = uiScale();
-            data.overlayW = Math.clamp(resizeStartW + Math.round((float) (mx - resizeStartX) / s), MIN_W, Math.min(MAX_W, Math.round((screenW - 6) / s)));
-            data.overlayH = Math.clamp(resizeStartH + Math.round((float) (my - resizeStartY) / s), MIN_H, Math.min(MAX_H, Math.round((screenH - 26) / s)));
+            BoxLook.Resized r = BoxLook.resize(resizeStartScale, resizeStartW, resizeStartH,
+                    mx - resizeStartX, my - resizeStartY, MIN_W, MIN_H, true);
+            data.overlayScale = r.scale();
+            data.overlayW = r.w();
+            data.overlayH = r.h();
             syncBounds();
             return;
         }

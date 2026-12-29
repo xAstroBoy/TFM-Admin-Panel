@@ -27,14 +27,13 @@ import java.util.List;
  * Compact, CoreProtect-GUI-styled SignSpy & BookSpy extractor dock.
  * - Collapsed: 26x26 rounded Oak Sign icon square with unread/flagged badge.
  * - Expanded: crisp 18px single-line table (Player | Text | When), auto-sized height,
- *   whole-window scale (65%-100%), corner resize, and bottom action bar (View | Edit | Translate | TPO | PH | IP | Copy).
+ *   whole-window scale (any size), corner resize, and bottom action bar (View | Edit | Translate | TPO | PH | IP | Copy).
  * - Thumbtack pin: keeps the dock drawn (display only) on the HUD after chat is closed.
  */
 public final class SignBookOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
     private static final int MIN_H = 95;
     private static final int MIN_W = 280;
-    private static final int MAX_W = 440;
     private static final int HEADER_H = 19;
     private static final int TAB_H = 15;
     private static final int COL_H = 13;
@@ -60,6 +59,7 @@ public final class SignBookOverlay extends CompatWidget {
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
     private int resizeStartX, resizeStartW, resizeStartY, resizeStartH;
+    private float resizeStartScale;
 
     private static void open(Entry e) {
         SignBookViews.open(e, e.actions.isEmpty() ? null : e.actions.getLast());
@@ -119,7 +119,7 @@ public final class SignBookOverlay extends CompatWidget {
     private static float uiScale() {
         if (!isExpanded()) return 1.0F;
         float s = AdminPresets.get().signBookScale;
-        return BoxLook.crisp((s < 0.5F || s > 1.25F) ? 0.85F : s);
+        return BoxLook.limit(s <= 0 ? 0.85F : s);
     }
 
     private static float nextScale(int delta) {
@@ -200,8 +200,8 @@ public final class SignBookOverlay extends CompatWidget {
 
     private void syncBounds() {
         Data d = AdminPresets.get();
-        int lw = isExpanded() ? Math.clamp(d.signBookW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(90, screenH - 42)) : COMPACT_SIZE;
+        int lw = isExpanded() ? Math.clamp(d.signBookW, MIN_W, Math.max(MIN_W, Math.round((screenW - 8) / uiScale()))) : COMPACT_SIZE;
+        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(90, Math.round((screenH - 42) / uiScale()))) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -363,7 +363,7 @@ public final class SignBookOverlay extends CompatWidget {
         LIST.anchor(entries, !covered && isMouseOver(mouseX, mouseY));
         Entry sel = LIST.selection(entries);
         // Rows vary in height, so find the first index from which the rest of the list fits.
-        int room = Math.min(Math.max(MIN_H, AdminPresets.get().signBookH), Math.max(90, screenH - 42)) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
+        int room = Math.min(Math.max(MIN_H, AdminPresets.get().signBookH), Math.max(90, Math.round((screenH - 42) / uiScale()))) - (HEADER_H + TAB_H + COL_H + FOOTER_H + 8);
         int maxScroll = Math.max(0, entries.size() - 1);
         for (int used = 0, i = entries.size() - 1; i >= 0; i--) {
             used += rowHeight(font, entries.get(i), w);
@@ -534,6 +534,7 @@ public final class SignBookOverlay extends CompatWidget {
             resizeStartW = w;
             resizeStartY = (int) smy;
             resizeStartH = h;
+            resizeStartScale = uiScale();
             return true;
         }
 
@@ -676,13 +677,14 @@ public final class SignBookOverlay extends CompatWidget {
 
     private void updateActiveDrag(int mouseX, int mouseY) {
         if (resizing) {
-            float s = uiScale();
-            int dw = Math.round((float) (mouseX - resizeStartX) / s);
             Data d = AdminPresets.get();
-            d.signBookW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
-            int dh = Math.round((float) (mouseY - resizeStartY) / s);
             // Ignore tiny wobble so a sideways drag doesn't change the height.
-            if (Math.abs(dh) > 3) d.signBookH = Math.clamp(resizeStartH + dh, MIN_H, Math.max(MIN_H, screenH - 42));
+            boolean tall = Math.abs(mouseY - resizeStartY) > 3;
+            BoxLook.Resized r = BoxLook.resize(resizeStartScale, resizeStartW, resizeStartH,
+                    mouseX - resizeStartX, tall ? mouseY - resizeStartY : 0, MIN_W, MIN_H, tall);
+            d.signBookScale = r.scale();
+            d.signBookW = r.w();
+            if (tall) d.signBookH = r.h();
             syncBounds();
             return;
         }
