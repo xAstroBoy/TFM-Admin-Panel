@@ -32,7 +32,8 @@ import java.util.List;
 
 /** A spied sign as it was written, which can also be changed where it stands. */
 public class SignScreen extends CompatScreen {
-    private static final int W = 312, H = 172, HEADER_H = 19, COLUMN = 146;
+    static final int W = 312, H = 172;
+    private static final int HEADER_H = 19, COLUMN = 146;
     private static final int ACCENT = 0xFFE2A33C, GREEN = 0xFF2A6B50;
 
     private final @Nullable Screen parent;

@@ -257,7 +257,7 @@ final class TfToolkit {
                     tool("dragon_breath", "Cloud Remover", "Lingering potion clouds", click("/aeclear")),
                     tool("bone_meal", "Lag Spike Cleanup", "Entities, mobs and clouds, one after the other", click("/ew", "wait 1s", "/mp", "wait 1s", "/aeclear").shift()),
                     tool("end_crystal", "Purge Everything", "Entities, but also mutes, freezes, lockups and cages", click("/purgeall").shift()),
-                    tool("stick", "Mob Zapper", "Removes the mob you hit, however much health it has", mob("/minecraft:kill {uuid}")),
+                    tool("stick", "Mob Zapper", "Removes the mob you hit, however much health it has", mob("/kill {uuid}")),
                     tool("spawner", "Mob Bouncer", "Stops the kind of mob you hit from spawning, or allows it again",
                             mob("/moblimiter block {entity}").noShift(), mob("/moblimiter allow {entity}").shift()),
                     tool("comparator", "Mob Limits", "Shows them", click("/moblimiter")),
@@ -500,6 +500,7 @@ final class TfToolkit {
         for (String block : List.of("tnt", "lava", "water", "fire")) before(click("/ro " + block + " 50 {self}").noShift(), click("/ro " + block + " 50").shift());
         before(clickType("/ro"));
         before(click("//removenear tnt 30"));
+        before(mob("/minecraft:kill {uuid}"));
     }
 
     private static void before(Does... does) {

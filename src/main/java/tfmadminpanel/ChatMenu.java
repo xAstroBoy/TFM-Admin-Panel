@@ -315,7 +315,6 @@ public final class ChatMenu {
         String time = line.coTime().isBlank() ? "1h" : line.coTime();
         Section entries = new Section();
         if (!line.reply()) entries.add(fill("Message", "writable_book", Tone.PLAIN, "/msg " + p));
-        entries.add(fill("Title on screen", "oak_sign", Tone.PLAIN, "/minecraft:title " + p + " title {\"text\":\"\",\"color\":\"red\"}"));
         entries.gap();
         entries.add(run("Block changes", "spyglass", "/co l u:" + p + " t:" + time));
         entries.add(ask("Roll back", "clock", Tone.STRONG, "/co rb u:" + p + " t:" + time + " r:#global"));

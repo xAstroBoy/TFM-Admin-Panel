@@ -53,6 +53,7 @@ public final class RemoteSign {
     private static final Pattern LOCATION = Pattern.compile("^\\^\\s*\\(x(-?\\d+)/y(-?\\d+)/z(-?\\d+)/([^)]+)\\).*");
     private static final Pattern ROW = Pattern.compile("^\\d+(?:[.,]\\d+)?/[a-z]+ ago\\b.*");
     private static final Pattern PAGE = Pattern.compile("^\\W*Page \\d+/\\d+.*");
+    private static final Pattern FORMAT = Pattern.compile("%\\d+\\$[a-zA-Z]");
 
     private static Phase phase = Phase.IDLE;
     private static @Nullable SignScreen screen;
@@ -169,7 +170,8 @@ public final class RemoteSign {
         }
         start(Phase.READ, 6_000);
         tell("Reading the sign", true);
-        send("minecraft:data get block " + at(place));
+        // Without "minecraft:", as TotalFreedom refuses every command with a prefix.
+        send("data get block " + at(place));
     }
 
     private static String at(Place place) {
@@ -210,9 +212,27 @@ public final class RemoteSign {
         }
         screen = from;
         entry = of;
+        String command = "data merge block " + at(of.where) + " " + changes;
+        String refused = refusal(command);
+        if (refused != null) {
+            tell(refused, false);
+            return;
+        }
         start(Phase.WRITE, 6_000);
         tell("Saving", true);
-        send("minecraft:data merge block " + at(of.where) + " " + changes);
+        send(command);
+    }
+
+    /** Why TotalFreedom would refuse this /data command, or null. The same limits as in its EntityNameValidator, which counts the slash. */
+    static @Nullable String refusal(String command) {
+        if (command.length() + 1 > 16384) return "The sign's text is too long for the server";
+        int depth = 0, deepest = 0;
+        for (char c : command.toCharArray()) {
+            if (c == '{' || c == '[') deepest = Math.max(deepest, ++depth);
+            else if (c == '}' || c == ']') depth--;
+        }
+        if (deepest > 8) return "The sign's colors are too complex for the server. Retype the colored lines";
+        return FORMAT.matcher(command).find() ? "The server doesn't allow text like %1$s" : null;
     }
 
     private static RegistryOps<Tag> ops() {
@@ -307,7 +327,7 @@ public final class RemoteSign {
         phase = Phase.IDLE;
         switch (failed) {
             case LOOKUP -> tell("CoreProtect didn't answer. Try again in a moment", false);
-            case READ, WRITE -> tell("The server didn't answer /data. You need to be op for this", false);
+            case READ, WRITE -> tell("The server didn't answer /data. Try again in a moment", false);
             case TRAVEL -> mc.player.sendOverlayMessage(Component.literal("Couldn't get to the sign"));
             default -> {
             }
@@ -320,10 +340,24 @@ public final class RemoteSign {
     public static boolean onMessage(Component message) {
         return switch (phase) {
             case LOOKUP -> onLookup(message);
-            case READ -> onRead(message);
-            case WRITE -> onWrite(message);
+            case READ -> onRefused(message) || onRead(message);
+            case WRITE -> onRefused(message) || onWrite(message);
             default -> false;
         };
+    }
+
+    /** The server's answer when it doesn't run /data at all. */
+    private static boolean onRefused(Component message) {
+        String line = message.getString().replaceAll("§.", "").strip();
+        if (find(message, "command.unknown.command") != null || line.startsWith("Unknown or incomplete command")) {
+            line = "The server doesn't let you use /data. You need to be op for this";
+        } else if (!line.equals("Plugin specific commands are disabled.") && !line.startsWith("Your command was rejected;")
+                && !line.startsWith("That command contains an illegal number")) {
+            return false;
+        }
+        phase = Phase.IDLE;
+        tell(line, false);
+        return true;
     }
 
     private static boolean onLookup(Component message) {

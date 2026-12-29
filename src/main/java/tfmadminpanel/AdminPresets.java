@@ -459,6 +459,8 @@ public final class AdminPresets {
 
     /** Sends a finished command (no slash, no variables) once the ones before it are out. */
     static void enqueue(String command) {
+        // The Mob Zapper used to say it this way, and TotalFreedom refuses commands with a prefix.
+        if (command.startsWith("minecraft:kill ")) command = command.substring("minecraft:".length());
         if (!command.isBlank()) QUEUE.addLast(command);
     }
 

@@ -64,9 +64,7 @@ public final class ChatCoordTp {
         String target = m.group(2);
         MutableComponent out = message.copy();
         out.append(suggestBtn(" [Fill /warn]", "/warn " + player + " ", ChatFormatting.GOLD,
-                "Prefill /warn (bypasses /ignore)"));
-        out.append(suggestBtn(" [Fill /title]", "/minecraft:title " + player + " title {\"text\":\"\",\"color\":\"red\"}", ChatFormatting.RED,
-                "Prefill on-screen /minecraft:title (bypasses /ignore & hidden chat)"));
+                "Prefill /warn, which also shows on their screen (bypasses /ignore & hidden chat)"));
         out.append(suggestBtn(" [Fill /say]", "/say " + player + " ", ChatFormatting.AQUA,
                 "Prefill /say (bypasses /ignore)"));
         out.append(suggestBtn(" [Fill /gcmd unignore]", "/gcmd " + player + " ignore " + target, ChatFormatting.LIGHT_PURPLE,
