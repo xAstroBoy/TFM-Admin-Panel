@@ -2,10 +2,12 @@ package tfmadminpanel;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 import tfmadminpanel.compat.LoaderPlatform;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,8 +19,8 @@ public final class CoinShare {
     private static final Pattern BALANCE = Pattern.compile("(\\w{1,16})'s wallet balance: (\\d[\\d.,'’\\s\\u00A0\\u202F]*) coins\\.");
     private static final Pattern PAID = Pattern.compile("(\\w{1,16}) paid you (\\d[\\d.,'’\\s\\u00A0\\u202F]*) coins\\. Your wallet now has .+ coins\\.");
     private static final Pattern NAME = Pattern.compile("\\w{1,16}");
-    /** How long to wait for the balance, and for you to send the command and the coins to arrive. */
-    private static final long READ_MS = 10_000, TAKE_MS = 60_000;
+    /** How long to wait for the balance, and for the coins to arrive. */
+    private static final long READ_MS = 10_000, TAKE_MS = 15_000;
 
     /** What a line of the server says: whose coins, and how many. */
     record Coins(String player, long amount) {
@@ -28,8 +30,10 @@ public final class CoinShare {
 
     private static Step step = Step.NONE;
     private static String player = "";
-    private static long amount, until;
-    private static boolean take, now;
+    /** What's in the wallet, and what each player gets of it. */
+    private static long amount, each;
+    private static long until;
+    private static boolean take;
 
     private CoinShare() {
     }
@@ -41,13 +45,13 @@ public final class CoinShare {
     }
 
     /**
+     * Reads the balance and then asks, with the amounts. Nothing is paid without a yes.
+     *
      * @param through if the coins go to you first and you pay everyone, instead of the player paying everyone directly
-     * @param run     if it's done at once, instead of putting the command in chat first
      */
-    static void start(String target, boolean through, boolean run) {
+    static void start(String target, boolean through) {
         player = target;
         take = through;
-        now = run;
         step = Step.READ;
         until = System.currentTimeMillis() + READ_MS;
         AdminPresets.enqueue("wallet " + target);
@@ -72,18 +76,16 @@ public final class CoinShare {
                 say(mc, player + " has " + amount + " coins, too few for " + others + " players", ChatFormatting.RED);
                 return;
             }
-            String command;
-            if (own) {
-                command = payAll("", amount, others);
-            } else if (take) {
-                step = Step.TAKE;
-                until = System.currentTimeMillis() + TAKE_MS;
-                command = "gcmd " + player + " pay " + me + " " + amount;
-            } else {
-                command = payAll(player, amount, others);
-            }
-            if (now) AdminPresets.enqueue(command);
-            else ChatPrefill.prefillLiteral(mc, "/" + command);
+            each = share(amount, others);
+            ConfirmScreen ask = new ConfirmScreen(yes -> {
+                mc.gui.setScreen(null);
+                if (yes) pay(mc, me, own);
+                else say(mc, "Cancelled, no coins were moved", ChatFormatting.GRAY);
+            }, Component.literal(own ? "Share all your coins?" : "Share all of " + player + "'s coins?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                    question(own, others), Component.literal("Share the coins"), Component.literal("Cancel"));
+            mc.gui.setScreen(ask);
+            // A second in which nothing can be clicked, so a double click doesn't answer it.
+            ask.setDelay(20);
             return;
         }
         Coins paid = coins(PAID, line);
@@ -91,18 +93,39 @@ public final class CoinShare {
             step = Step.NONE;
             // Counted again, as someone may have joined or left since.
             int others = others(mc, mc.player.getScoreboardName());
-            long each = share(amount, others);
+            each = Math.min(each, share(amount, others));
             if (each == 0) {
                 say(mc, "You have the " + amount + " coins, but they're too few for " + others + " players", ChatFormatting.RED);
                 return;
             }
-            AdminPresets.enqueue(payAll("", amount, others));
+            AdminPresets.enqueue(payAll("", each));
             say(mc, "Took " + amount + " coins from " + player + ", paying " + others + " players " + each + " each", ChatFormatting.GREEN);
         } else if (line.equals("Command sent.")) {
             // The coins are announced before this line, so they didn't come.
             step = Step.NONE;
             say(mc, player + " couldn't pay the " + amount + " coins, so nobody was paid", ChatFormatting.RED);
         }
+    }
+
+    private static Component question(boolean own, int others) {
+        String how = own ? "You pay" : take ? player + " pays you all of it, then you pay" : player + " pays";
+        String left = own || take ? "" : " You get one of the shares.";
+        return Component.literal(String.format(Locale.ROOT, "%,d coins in the wallet.\n%s %,d coins to each of %d players online.%s\n\n",
+                amount, how, each, others, left)).append(Component.literal("This can't be undone.").withStyle(ChatFormatting.RED));
+    }
+
+    /** After the yes. */
+    private static void pay(Minecraft mc, String me, boolean own) {
+        if (take && !own) {
+            step = Step.TAKE;
+            until = System.currentTimeMillis() + TAKE_MS;
+            AdminPresets.enqueue("gcmd " + player + " pay " + me + " " + amount);
+            return;
+        }
+        // Never more each than the question said, and less if more players have joined.
+        each = Math.min(each, share(amount, others(mc, player)));
+        if (each > 0) AdminPresets.enqueue(payAll(own ? "" : player, each));
+        else say(mc, "Too many players online now, no coins were moved", ChatFormatting.RED);
     }
 
     static @Nullable Coins balance(String line) {
@@ -129,8 +152,8 @@ public final class CoinShare {
     }
 
     /** @param payer who pays everyone, or empty for you */
-    static String payAll(String payer, long coins, int players) {
-        return "wildcard " + (payer.isEmpty() ? "" : "gcmd " + payer + " ") + "pay ? " + share(coins, players);
+    static String payAll(String payer, long each) {
+        return "wildcard " + (payer.isEmpty() ? "" : "gcmd " + payer + " ") + "pay ? " + each;
     }
 
     /** Everyone online but the one who pays, as the server lets nobody pay themselves. */
