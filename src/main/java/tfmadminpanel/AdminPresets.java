@@ -157,7 +157,7 @@ public final class AdminPresets {
     // Shared live state between ChatMacroOverlay and AdminPanelScreen
     public static String targetPlayer = "";
     public static String reason = "";
-    public static String duration = "1h";
+    public static String duration = "";
     public static boolean silentFlag = false;
     public static boolean rollbackFlag = true;
     public static String coTime = "1h";

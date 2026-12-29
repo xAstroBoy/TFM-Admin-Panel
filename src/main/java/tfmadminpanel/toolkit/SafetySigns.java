@@ -1,6 +1,7 @@
 package tfmadminpanel.toolkit;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -243,8 +244,7 @@ public final class SafetySigns {
     /** Above the signs of the rules wall: in the middle, on the left and on the right. */
     static final List<Sign> RULES_TOP = List.of(
             red("SERVER RULES", "Read them first.", "Break them and", RED + "&lyou're out."),
-            sign("BREAK A RULE?", DyeColor.GRAY, "&#FFFFFF", PALE, RED + "Red: forever", ORANGE + "Orange: max 24h", YELLOW + "Yellow: warning"),
-            sign("WALL MADE BY", DyeColor.BLUE, ICE, ICE, "&#40C4FF&lxAstroBoy", "Thanks for", "reading it!"));
+            sign("BREAK A RULE?", DyeColor.GRAY, "&#FFFFFF", PALE, RED + "Red: forever", ORANGE + "Orange: max 24h", YELLOW + "Yellow: warning"));
 
     /** House rules for an arena, which the server itself doesn't have. */
     private static final Group ARENA = new Group("arena", "PvP arena signs", 0xFF5C7A, "black", "PvP Arena Wall", List.of(
@@ -366,7 +366,8 @@ public final class SafetySigns {
             purple("COLOR CODES", "&#FF5555Red is &c", "&#FFFF55Yellow is &e", "&#55FF55Green is &a"),
             purple("YOUR TAG", "/tag set -s Hero", "puts Hero before", "your name."),
             purple("TAKE IT OFF", "/nick off", "and /tag off", "remove them."),
-            purple("NO FAKE NAMES", "Don't look like", "an admin or some", "other player.")));
+            purple("NO FAKE NAMES", "Don't look like", "an admin or some", "other player."),
+            purple("ALL COLORS", "To see every", "color format,", "do /einfo colors")));
 
     /** House rules for games, which the server itself doesn't have. */
     private static final Group SPLEEF = new Group("spleef", "Spleef signs", 0xBFEFFF, "white", "Spleef Wall", List.of(
@@ -378,7 +379,7 @@ public final class SafetySigns {
 
     private static final Group HIDE = new Group("hide", "Hide and seek signs", 0x9CCC65, "lime", "Hide & Seek Wall", List.of(
             green("HIDE AND SEEK", "One seeks, the", "others hide. Stay", "in the area."),
-            green("COUNT FIRST", "Seeker: count to", "30 in chat and", "don't peek."),
+            green("COUNT FIRST", "Seeker: count to", "30 in your head", "don't peek."),
             green("HIDE WELL", "Hold sneak, and", "walls hide your", "name."),
             green("NO CHEATING", "No /gmsp, /fly,", "disguises or", "teleports."),
             green("FOUND YOU!", "One hit and you", "help the seeker.", "Last one wins.")));
@@ -459,8 +460,17 @@ public final class SafetySigns {
     }
 
     /** The signs above the wall this item builds, which then also gets a frame: only the rules have them. */
-    public static List<ItemStack> top(ItemStack held) {
-        return id(held).equals(RULES.id()) ? RULES_TOP.stream().map(sign -> sign.stack(RULES.color())).toList() : List.of();
+    public static List<ItemStack> top(ItemStack held, String builder) {
+        if (!id(held).equals(RULES.id())) return List.of();
+        List<Sign> signs = new ArrayList<>(RULES_TOP);
+        signs.add(builtBy(builder));
+        return signs.stream().map(sign -> sign.stack(RULES.color())).toList();
+    }
+
+    /** Names whoever puts the wall up. A name too wide for a sign in bold is written without it. */
+    private static Sign builtBy(String builder) {
+        boolean fits = Minecraft.getInstance().font.width(Component.literal(builder).withStyle(ChatFormatting.BOLD)) <= 90;
+        return sign("BUILT BY", DyeColor.BLUE, ICE, ICE, (fits ? "&#40C4FF&l" : "&#40C4FF") + builder, "Thanks for", "reading it!");
     }
 
     private static String id(ItemStack held) {
