@@ -33,7 +33,7 @@ import java.util.Locale;
  */
 public final class PunishmentHudOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
-    private static final int MIN_W = 280;
+    private static final int MIN_W = 220;
     private static final int HEADER_H = 19;
     private static final int TAB_H = 15;
     private static final int COL_H = 13;
@@ -211,10 +211,10 @@ public final class PunishmentHudOverlay extends CompatWidget {
         int scaleX = clearX - 29;
         int bookX = scaleX - 49;
 
-        int maxTitleW = Math.max(40, bookX - (x + 22) - (pts.isEmpty() ? 4 : font.width(pts) + 14));
+        int maxTitleW = Math.max(40, bookX - (x + 22) - (pts.isEmpty() || w < 280 ? 4 : font.width(pts) + 14));
         String clippedTitle = PanelButton.ellipsize(font, headerName, maxTitleW);
         BoxLook.header(g, font, x, y, w, HEADER_H, BOOK_ICON, clippedTitle, ACCENT);
-        if (!pts.isEmpty()) {
+        if (!pts.isEmpty() && w >= 280) {
             int px = x + 22 + font.width(clippedTitle) + 5;
             BoxLook.field(g, px, y + 3, font.width(pts) + 6, 13, highPts, false, BoxLook.RED_LIT);
             g.text(font, pts, px + 3, y + 6, highPts ? 0xFFFF7A85 : BoxLook.TEXT_DIM);
@@ -243,10 +243,11 @@ public final class PunishmentHudOverlay extends CompatWidget {
         int colY = tabY + TAB_H + 1;
         int typeColX = x + 8;
         int byColX = x + 70;
-        int reasonColX = x + 136;
+        boolean narrow = w < 260;
+        int reasonColX = x + (narrow ? 70 : 136);
         int whenColX = x + w - 58;
         g.text(font, "Type", typeColX, colY + 2, 0xFF8D98A8, false);
-        g.text(font, "By", byColX, colY + 2, 0xFF8D98A8, false);
+        if (!narrow) g.text(font, "By", byColX, colY + 2, 0xFF8D98A8, false);
         g.text(font, "Reason", reasonColX, colY + 2, 0xFF8D98A8, false);
         g.text(font, "When", whenColX, colY + 2, 0xFF8D98A8, false);
         g.fill(x + 4, colY + COL_H - 1, x + w - 4, colY + COL_H, 0xFF252A34);
@@ -280,7 +281,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
                 g.text(font, font.plainSubstrByWidth(typeLbl, byColX - typeColX - 4),
                         typeColX, ry + 5, rev ? 0xFF7A8390 : accent, false);
 
-                g.text(font, font.plainSubstrByWidth(e.actor(), reasonColX - byColX - 4),
+                if (!narrow) g.text(font, font.plainSubstrByWidth(e.actor(), reasonColX - byColX - 4),
                         byColX, ry + 5, rev ? 0xFF7A8390 : 0xFFE5ECF5, false);
 
                 String rText = (e.reason() == null || e.reason().isBlank()) ? "No reason" : e.reason();
