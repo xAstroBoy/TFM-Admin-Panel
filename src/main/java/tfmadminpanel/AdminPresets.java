@@ -461,7 +461,26 @@ public final class AdminPresets {
     static void enqueue(String command) {
         // The Mob Zapper used to say it this way, and TotalFreedom refuses commands with a prefix.
         if (command.startsWith("minecraft:kill ")) command = command.substring("minecraft:".length());
+        command = removesMob(command);
         if (!command.isBlank()) QUEUE.addLast(command);
+    }
+
+    /**
+     * TotalFreedom's /kill only takes player names. For {@code kill <uuid of a mob>} this gives the command that does the
+     * same there: without health the game removes the mob on its next tick, and no totem helps against it.
+     */
+    private static String removesMob(String command) {
+        if (!command.startsWith("kill ")) return command;
+        java.util.UUID id;
+        try {
+            id = java.util.UUID.fromString(command.substring("kill ".length()).trim());
+        } catch (IllegalArgumentException notAnId) {
+            return command;
+        }
+        var level = Minecraft.getInstance().level;
+        var entity = level == null ? null : level.getEntity(id);
+        boolean mob = entity instanceof net.minecraft.world.entity.LivingEntity && !(entity instanceof net.minecraft.world.entity.player.Player);
+        return mob ? "data merge entity " + id + " {Health:0f,DeathTime:19s}" : command;
     }
 
     /** If every queued command has been sent. */
