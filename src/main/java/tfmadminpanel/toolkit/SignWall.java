@@ -141,7 +141,7 @@ public final class SignWall {
         if (!player.isCreative()) return refuse(player, "creative");
         checkServer();
         if (inspector) return refuse(player, "inspector");
-        List<ItemStack> top = SafetySigns.top(player.getItemInHand(hand));
+        List<ItemStack> top = SafetySigns.top(player.getItemInHand(hand), player.getScoreboardName());
 
         // A sign on a wall stands for the wall behind it, so another set of signs can take its place.
         BlockState clicked = world.getBlockState(hit.getBlockPos());

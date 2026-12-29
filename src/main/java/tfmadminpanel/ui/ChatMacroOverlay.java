@@ -492,7 +492,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int sendX = fillX + fillW + 2;
         drawInlineBox(g, font, ix, cy, timeW, 15, AdminPresets.duration, "No time", focusedField == 4, lmx, lmy);
         if (hit(lmx, lmy, ix, cy, timeW, 15)) {
-            pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Tempban & Noob (blank = none), CoreProtect", "Click to type, RClick: 1h. GTFO never uses it");
+            pendingTip = List.of("Time (e.g. 30m, 2h, 7d)", "Tempban & Noob (blank = none), CoreProtect", "Click to type, RClick: clear. GTFO never uses it");
         }
         drawMiniBtn(g, font, ix + timeW + 3, cy, rbW, 15, rollbackLabel(), rollbackLit(), false, lmx, lmy);
         if (hit(lmx, lmy, ix + timeW + 3, cy, rbW, 15)) {
@@ -1266,7 +1266,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int sendX = fillX + fillW + 2;
         if (hit(mx, my, ix, cy, timeW, 15)) {
             if (rightClick) {
-                setTime("1h");
+                setTime("");
             } else {
                 setTime("");
                 focusField(4);
