@@ -68,6 +68,16 @@ public final class AdminPresets {
         public int signBookW = 310;
         public int signBookH = 210;
         public float signBookScale = 0.85F;
+        /** The box with the commands from /cmdspy. */
+        public boolean cmdSpyOverlayEnabled = false;
+        public boolean hideCmdSpyInChat = true;
+        public boolean cmdSpyPinned = false;
+        public boolean cmdSpyExpanded = true;
+        public int cmdSpyX = -1;
+        public int cmdSpyY = 70;
+        public int cmdSpyW = 310;
+        public int cmdSpyH = 180;
+        public float cmdSpyScale = 0.75F;
         public boolean phHudEnabled = true;
         public boolean phBookTakeover = true;
         public int phHudX = -1;

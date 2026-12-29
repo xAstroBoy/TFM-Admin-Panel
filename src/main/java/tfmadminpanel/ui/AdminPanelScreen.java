@@ -4,9 +4,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 import tfmadminpanel.AdminPresets;
 import tfmadminpanel.AdminPresets.Macro;
@@ -34,6 +39,16 @@ import java.util.Locale;
  */
 public class AdminPanelScreen extends CompatScreen {
     private static final String[] TABS = {"Punish", "CoreProt", "Server", "Spy", "Cmds", "Macros", "Feed", "History", "Extras"};
+    /** Shown on hover and in the title, because a narrow tab is only its icon. */
+    private static final String[] TAB_NAMES = {"Punish", "CoreProtect", "Server & World", "Spy & Chat", "All Commands",
+            "Macros", "Live Feed", "Punishment History", "Extras"};
+
+    /** Gap around the window, height of its title bar, and where the rows under it start. */
+    private static final int EDGE = 3;
+    private static final int HEAD = 19;
+    private static final int SIDE_X = EDGE + 4;
+    private static final int TOP = EDGE + HEAD + 3;
+    private static final int BODY_Y = TOP + 23;
     private static final List<String> CO_ACTIONS = List.of("all", "+block", "-block", "container", "click", "chat", "command", "kill", "session");
     private static final List<String> SPY_MODES = List.of("ops", "admins", "all", "off");
 
@@ -66,8 +81,18 @@ public class AdminPanelScreen extends CompatScreen {
     private int statusColor = 0xFF72D879;
     private long statusUntil;
 
-    private record TargetRow(String value, String meta, int metaColor) {
+    private record TargetRow(String value, String meta, int metaColor, @Nullable PlayerSkin skin) {
     }
+
+    /** Made when the screen opens: items can't exist before a world is joined. */
+    private ItemStack[] tabIcons = new ItemStack[0];
+    private ItemStack titleIcon = ItemStack.EMPTY;
+    /** Where the buttons in the title bar start, so the title stops before them. */
+    private int headerLeft;
+    /** Bottom of the fields and buttons above the action buttons of a tab. 0 when there's no line to draw. */
+    private int ruleY;
+    /** Frame of the text area on the open tab, if it has one. */
+    private @Nullable PanelArea textFrame;
 
     private PanelScrollList<TargetRow> playerList;
     private EditBox targetBox;
@@ -110,85 +135,98 @@ public class AdminPanelScreen extends CompatScreen {
     @Override
     protected void init() {
         AdminPresets.get();
-        int sideX = 6;
-        int sideW = Math.min(144, Math.max(114, width / 4));
+        textFrame = null;
+        titleIcon = new ItemStack(Items.MACE);
+        tabIcons = new ItemStack[]{new ItemStack(Items.MACE), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.GRASS_BLOCK),
+                new ItemStack(Items.SPYGLASS), new ItemStack(Items.COMMAND_BLOCK), new ItemStack(Items.WRITABLE_BOOK),
+                new ItemStack(Items.PAPER), new ItemStack(Items.ENCHANTED_BOOK), new ItemStack(Items.NETHER_STAR)};
+        int sideX = SIDE_X;
+        int sideW = sideW();
 
-        // Sidebar mode pills: Online | Recent | IPs
+        // Sidebar tabs: Online | Recent | IPs
         String[] sModes = {"Online", "Recent", "IPs"};
         int smW = (sideW - 4) / 3;
         for (int i = 0; i < 3; i++) {
             int idx = i;
             int sx = sideX + i * (smW + 2);
             int sw = (i == 2) ? (sideX + sideW - sx) : smW;
-            addRenderableWidget(PanelButton.of(sx, 20, sw, 14, Component.literal(sModes[i]), () -> {
+            addRenderableWidget(PanelButton.of(sx, TOP, sw, 14, Component.literal(sModes[i]), () -> {
                 sidebarMode = idx;
                 rebuildWidgets();
-            }).selected(sidebarMode == i));
+            }).selected(sidebarMode == i).tab());
         }
 
-        EditBox searchBox = addRenderableWidget(new EditBox(font, sideX, 37, sideW, 16, Component.literal("Search")));
-        searchBox.setHint(Component.literal("Filter...").withStyle(ChatFormatting.DARK_GRAY));
+        EditBox searchBox = addRenderableWidget(new PanelField(font, sideX, TOP + 17, sideW, 15, Component.literal("Search")));
+        searchBox.setHint(Component.literal("Filter").withStyle(ChatFormatting.DARK_GRAY));
         searchBox.setValue(playerSearch);
         searchBox.setResponder(v -> {
             playerSearch = v;
             refreshPlayers();
         });
 
-        int listTop = 56;
+        int listTop = TOP + 35;
         int listH = Math.max(40, height - listTop - 64);
         playerList = addRenderableWidget(new PanelScrollList<>(sideX, listTop, sideW, listH, 16, this::renderPlayerRow, (row, i, lx) -> {
             AdminPresets.targetPlayer = row.value();
             if (targetBox != null) targetBox.setValue(AdminPresets.targetPlayer);
-        }));
+        }).picked((row, i) -> row.value().equalsIgnoreCase(AdminPresets.targetPlayer)));
         refreshPlayers();
 
-        targetBox = addRenderableWidget(new EditBox(font, sideX, height - 58, sideW, 16, Component.literal("Target")));
-        targetBox.setHint(Component.literal("Player or IP...").withStyle(ChatFormatting.DARK_GRAY));
+        targetBox = addRenderableWidget(new PanelField(font, sideX, height - 58, sideW, 16, Component.literal("Target")));
+        targetBox.setHint(Component.literal("Player or IP").withStyle(ChatFormatting.DARK_GRAY));
         targetBox.setMaxLength(64);
         targetBox.setValue(AdminPresets.targetPlayer);
         targetBox.setResponder(v -> AdminPresets.targetPlayer = v.trim());
 
-        int mainX = sideX + sideW + 8;
-        int mainW = width - mainX - 6;
+        int mainX = mainX();
+        int mainW = width - mainX - SIDE_X;
 
-        // Top-right toggles: AutoSend + Chat HUD overlay + live bottom feed drawer
+        // Toggles in the title bar: AutoSend + Chat HUD overlay + live bottom feed drawer.
+        // As wide as their longest label, so they stay put when switched.
+        int feedW = font.width("Feed: OFF") + 8, hudW = font.width("Chat HUD: OFF") + 8, autoW = font.width("AutoSend: OFF") + 8;
+        int feedX = width - EDGE - 3 - feedW, hudX = feedX - 3 - hudW, autoX = hudX - 3 - autoW;
+        headerLeft = autoX;
         boolean autoSend = !AdminPresets.get().isPrefillMode();
-        addRenderableWidget(PanelButton.of(width - 258, 2, 88, 15,
+        addRenderableWidget(PanelButton.of(autoX, EDGE + 3, autoW, 13,
                 Component.literal("AutoSend: " + (autoSend ? "ON" : "OFF")), () -> {
                     AdminPresets.get().overlayPrefillMode = autoSend;
                     AdminPresets.save();
                     rebuildWidgets();
-                }).selected(autoSend).danger(autoSend));
+                }).selected(autoSend).danger(autoSend)).setTooltip(Tooltip.create(Component.literal(
+                "ON: buttons send their command right away.\nOFF: they only type it into chat, for you to check and send.")));
 
         boolean chatHudOn = AdminPresets.get().overlayEnabled;
-        addRenderableWidget(PanelButton.of(width - 166, 2, 84, 15,
+        addRenderableWidget(PanelButton.of(hudX, EDGE + 3, hudW, 13,
                 Component.literal("Chat HUD: " + (chatHudOn ? "ON" : "OFF")), () -> {
                     AdminPresets.get().overlayEnabled = !AdminPresets.get().overlayEnabled;
                     AdminPresets.save();
                     rebuildWidgets();
-                }).selected(chatHudOn));
+                }).selected(chatHudOn)).setTooltip(Tooltip.create(Component.literal("The TFM Macros box beside chat")));
 
-        addRenderableWidget(PanelButton.of(width - 78, 2, 72, 15,
+        addRenderableWidget(PanelButton.of(feedX, EDGE + 3, feedW, 13,
                 Component.literal("Feed: " + (showMiniFeed ? "ON" : "OFF")), () -> {
                     showMiniFeed = !showMiniFeed;
                     rebuildWidgets();
-                }).selected(showMiniFeed));
+                }).selected(showMiniFeed)).setTooltip(Tooltip.create(Component.literal("Chat and server messages along the bottom of every tab")));
 
         int tabW = (mainW - (TABS.length - 1) * 2) / TABS.length;
         for (int i = 0; i < TABS.length; i++) {
             int idx = i;
-            addRenderableWidget(PanelButton.of(mainX + i * (tabW + 2), 20, tabW, 18, Component.literal(TABS[i]), () -> {
+            int tx = mainX + i * (tabW + 2);
+            int tw = (i == TABS.length - 1) ? (mainX + mainW - tx) : tabW;
+            addRenderableWidget(PanelButton.of(tx, TOP, tw, 20, Component.literal(TABS[i]), () -> {
                 activeTab = idx;
                 armedKey = null;
                 rebuildWidgets();
-            }).selected(activeTab == i));
+            }).selected(activeTab == i).tab().icon(tabIcons[i])).setTooltip(Tooltip.create(Component.literal(TAB_NAMES[i])));
         }
 
-        int miniFeedH = (showMiniFeed && activeTab != 6) ? Math.min(64, Math.max(44, height / 5)) : 0;
-        int bodyY = 44;
-        int bodyH = height - bodyY - 24 - (miniFeedH > 0 ? miniFeedH + 4 : 0);
+        int miniFeedH = miniFeedH();
+        int bodyY = BODY_Y;
+        int bodyH = bodyH();
         feedList = null;
         phList = null;
+        ruleY = 0;
         switch (activeTab) {
             case 0 -> buildPunishTab(mainX, bodyY, mainW, bodyH);
             case 1 -> buildCoreProtectTab(mainX, bodyY, mainW, bodyH);
@@ -213,6 +251,24 @@ public class AdminPanelScreen extends CompatScreen {
         addRenderableWidget(PanelButton.of(sideX, height - 24, sideW, 18, Component.literal("Close"), this::onClose));
     }
 
+    private int sideW() {
+        return Math.min(144, Math.max(114, width / 4));
+    }
+
+    private int mainX() {
+        return SIDE_X + sideW() + 8;
+    }
+
+    /** Height of the feed along the bottom, or 0 when it's off or the tab is the feed itself. */
+    private int miniFeedH() {
+        return (showMiniFeed && activeTab != 6) ? Math.min(64, Math.max(44, height / 5)) : 0;
+    }
+
+    private int bodyH() {
+        int feed = miniFeedH();
+        return height - BODY_Y - 24 - (feed > 0 ? feed + 4 : 0);
+    }
+
     private long playersRefreshed;
 
     private void refreshPlayers() {
@@ -229,19 +285,19 @@ public class AdminPanelScreen extends CompatScreen {
                     int ping = p.getLatency();
                     String meta = ping > 0 ? ping + "ms" : "";
                     int col = ping < 80 ? 0xFF55FF55 : (ping < 180 ? 0xFFFFFF55 : 0xFFFF5555);
-                    out.add(new TargetRow(name, meta, col));
+                    out.add(new TargetRow(name, meta, col, p.getSkin()));
                 }
             }
         } else if (sidebarMode == 1) {
             for (String name : IntelStore.recentPlayers()) {
                 if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q)) continue;
                 String ip = IntelStore.ipFor(name);
-                out.add(new TargetRow(name, ip.isEmpty() ? "seen" : "IP", ip.isEmpty() ? PanelButton.TEXT_MUTED : 0xFF7CC8FF));
+                out.add(new TargetRow(name, ip.isEmpty() ? "seen" : "IP", ip.isEmpty() ? PanelButton.TEXT_MUTED : 0xFF7CC8FF, null));
             }
         } else {
             for (String ip : IntelStore.recentIps()) {
                 if (!q.isEmpty() && !ip.toLowerCase(Locale.ROOT).contains(q)) continue;
-                out.add(new TargetRow(ip, "IP", 0xFF7CC8FF));
+                out.add(new TargetRow(ip, "IP", 0xFF7CC8FF, null));
             }
         }
         playerList.setEntries(out);
@@ -250,19 +306,28 @@ public class AdminPanelScreen extends CompatScreen {
     private void renderPlayerRow(GuiGraphicsExtractor g, TargetRow row, int idx, int x, int y, int w, int h, boolean hovered) {
         String name = row.value();
         boolean sel = name.equalsIgnoreCase(AdminPresets.targetPlayer);
-        if (sel) g.fill(x, y, x + w, y + h, 0x55FFB347);
-        else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-        int metaW = font.width(row.meta());
-        g.text(font, PanelButton.ellipsize(font, name, w - metaW - 8), x + 3, y + 4, sel ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
-        if (!row.meta().isEmpty()) g.text(font, row.meta(), x + w - metaW - 3, y + 4, row.metaColor());
+        // The whole name matters more than the ping.
+        int room = w - 11 - (row.skin() != null ? 15 : 5) - font.width(name);
+        String meta = row.meta();
+        if (font.width(meta) > room) meta = meta.replace("ms", "");
+        if (font.width(meta) > room) meta = "";
+        int metaW = font.width(meta);
+        // Players who are online get their face in front of the name.
+        int nameX = x + 5;
+        if (row.skin() != null) {
+            PlayerFaceExtractor.extractRenderState(g, row.skin(), x + 4, y + 4, 8);
+            nameX = x + 15;
+        }
+        g.text(font, BoxLook.fit(font, name, x + w - (metaW > 0 ? metaW + 6 : 1) - nameX), nameX, y + 4, sel ? PanelButton.ACCENT_HOVER : BoxLook.TEXT);
+        if (!meta.isEmpty()) g.text(font, meta, x + w - metaW - 3, y + 4, row.metaColor());
     }
 
     // ---------------------------------------------------------------- Tab 0: Punish
 
     private void buildPunishTab(int x, int y, int w, int h) {
         int saveBtnW = 54;
-        reasonBox = addRenderableWidget(new EditBox(font, x, y, w - saveBtnW - 4, 16, Component.literal("Reason")));
-        reasonBox.setHint(Component.literal("Custom ban / mute / warn reason...").withStyle(ChatFormatting.DARK_GRAY));
+        reasonBox = addRenderableWidget(new PanelField(font, x, y, w - saveBtnW - 4, 16, Component.literal("Reason")));
+        reasonBox.setHint(Component.literal("Custom ban / mute / warn reason").withStyle(ChatFormatting.DARK_GRAY));
         reasonBox.setMaxLength(256);
         reasonBox.setValue(AdminPresets.reason);
         reasonBox.setResponder(v -> AdminPresets.reason = v);
@@ -280,17 +345,22 @@ public class AdminPanelScreen extends CompatScreen {
         y += 19;
 
         // Conduct Policy category selector: Cat I (Perm) | Cat II (Temp) | Cat III (Minor) | Smite | Saved
+        // Tabs, because they pick which reasons the row below shows.
         String[] catLabels = {"Cat I: Perm", "Cat II: Temp", "Cat III: Minor", "Smite", "Saved"};
+        String[] catShort = {"I: Perm", "II: Temp", "III: Minor", "Smite", "Saved"};
+        String[] catTips = {"Category I: permanent", "Category II: temporary", "Category III: minor", "Reasons for a smite", "Reasons you saved"};
         int[] catIds = {1, 2, 3, AdminPresets.SMITE_CATEGORY, 0};
         int catW = (w - 8) / 5;
+        boolean roomy = font.width(catLabels[2]) <= catW - 4;
         for (int i = 0; i < 5; i++) {
             int cid = catIds[i];
             int cx = x + i * (catW + 2);
             int cw = (i == 4) ? (x + w - cx) : catW;
-            addRenderableWidget(PanelButton.of(cx, y, cw, 15, Component.literal(catLabels[i]), () -> {
+            addRenderableWidget(PanelButton.of(cx, y, cw, 15, Component.literal(roomy ? catLabels[i] : catShort[i]), () -> {
                 punishReasonCat = cid;
                 rebuildWidgets();
-            }).selected(punishReasonCat == cid).danger(cid == 1 && punishReasonCat == 1));
+            }).selected(punishReasonCat == cid).danger(cid == 1 && punishReasonCat == 1).tab())
+                    .setTooltip(Tooltip.create(Component.literal(catTips[i])));
         }
         y += 17;
 
@@ -318,10 +388,12 @@ public class AdminPanelScreen extends CompatScreen {
             int cw = (w - (inRow - 1) * 2) / inRow;
             String lbl = chipLabels.get(i);
             String val = chipValues.get(i);
-            addRenderableWidget(PanelButton.of(x + c * (cw + 2), y + r * 16, cw, 14, Component.literal(lbl), () -> {
+            PanelButton chip = addRenderableWidget(PanelButton.of(x + c * (cw + 2), y + r * 16, cw, 14, Component.literal(lbl), () -> {
                 AdminPresets.reason = val;
                 if (reasonBox != null) reasonBox.setValue(val);
             }).selected(val.equals(AdminPresets.reason)).danger(punishReasonCat == 1));
+            // The whole reason on hover, when the button shows less.
+            if (!lbl.equals(val) || font.width(lbl) > cw - 1) chip.setTooltip(Tooltip.create(Component.literal(val)));
         }
         y += rowsUsed * 16 + 3;
 
@@ -341,7 +413,7 @@ public class AdminPanelScreen extends CompatScreen {
             AdminPresets.rollbackFlag = !AdminPresets.rollbackFlag;
             rebuildWidgets();
         }).selected(AdminPresets.rollbackFlag));
-        y += 20;
+        y += 23;
 
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Ban", true, () -> runPlayerCmd(AdminPresets.buildBanCmd())),
@@ -413,19 +485,19 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Crash", true, () -> runPlayerCmd("crash {player}")),
                 new ActionBtn("Ban + RB", true, () -> runPlayerCmd("ban {player} {reason}\nco rb u:{player} t:{time} r:{radius}"))
         );
-        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
     }
 
     // ---------------------------------------------------------------- Tab 1: CoreProtect
 
     private void buildCoreProtectTab(int x, int y, int w, int h) {
         int third = (w - 8) / 3;
-        coTimeBox = addRenderableWidget(new EditBox(font, x, y, third, 16, Component.literal("Time")));
+        coTimeBox = addRenderableWidget(new PanelField(font, x, y, third, 16, Component.literal("Time")));
         coTimeBox.setHint(Component.literal("Time (e.g. 1h)").withStyle(ChatFormatting.DARK_GRAY));
         coTimeBox.setValue(AdminPresets.coTime);
         coTimeBox.setResponder(v -> AdminPresets.coTime = v.trim());
 
-        coRadiusBox = addRenderableWidget(new EditBox(font, x + third + 4, y, third, 16, Component.literal("Radius")));
+        coRadiusBox = addRenderableWidget(new PanelField(font, x + third + 4, y, third, 16, Component.literal("Radius")));
         coRadiusBox.setHint(Component.literal("Radius (e.g. 30)").withStyle(ChatFormatting.DARK_GRAY));
         coRadiusBox.setValue(AdminPresets.coRadius);
         coRadiusBox.setResponder(v -> AdminPresets.coRadius = v.trim());
@@ -475,7 +547,7 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Target Containers", false, () -> runPlayerCmd(coCmd("l", true, "container"))),
                 new ActionBtn("Rollback Area", true, () -> runCmd(coCmd("rb", false, null)))
         );
-        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
     }
 
     private String coCmd(String sub, boolean withUser, @Nullable String forcedAction) {
@@ -491,18 +563,29 @@ public class AdminPanelScreen extends CompatScreen {
     // ---------------------------------------------------------------- Tab 2: Server & World
 
     private void buildServerTab(int x, int y, int w, int h) {
-        EditBox bBox = addRenderableWidget(new EditBox(font, x, y, Math.min(140, w / 3), 16, Component.literal("Block/Item")));
-        bBox.setHint(Component.literal("Block/item id...").withStyle(ChatFormatting.DARK_GRAY));
+        // Each button as wide as its label needs; the field takes what is left.
+        String[] labels = {"Restrict", "WhoHas", "WhoHas Clear", "/ro 50"};
+        List<Runnable> runs = List.of(
+                () -> runCmd("restrictblock block " + blockInput),
+                () -> runCmd("whohas " + blockInput),
+                () -> runCmd("whohas -clear " + blockInput),
+                () -> runCmd("ro " + blockInput + " 50" + (AdminPresets.targetPlayer.isEmpty() ? "" : " {player}")));
+        int[] widths = new int[labels.length];
+        int sum = 0;
+        for (int i = 0; i < labels.length; i++) sum += widths[i] = font.width(labels[i]) + 10;
+        int boxW = Math.clamp(w - sum - 16, 80, 140);
+        int spare = Math.max(0, w - boxW - 16 - sum) / labels.length;
+        EditBox bBox = addRenderableWidget(new PanelField(font, x, y, boxW, 16, Component.literal("Block/Item")));
+        bBox.setHint(Component.literal("Block/item id").withStyle(ChatFormatting.DARK_GRAY));
         bBox.setValue(blockInput);
         bBox.setResponder(v -> blockInput = v.trim());
-        int bx = x + bBox.getWidth() + 4;
-        int bw = (w - bBox.getWidth() - 16) / 4;
-        addRenderableWidget(PanelButton.of(bx, y - 1, bw, 18, Component.literal("Restrict"), () -> runCmd("restrictblock block " + blockInput)));
-        addRenderableWidget(PanelButton.of(bx + (bw + 4), y - 1, bw, 18, Component.literal("WhoHas"), () -> runCmd("whohas " + blockInput)));
-        addRenderableWidget(PanelButton.of(bx + (bw + 4) * 2, y - 1, bw, 18, Component.literal("WhoHas Clear"), () -> runCmd("whohas -clear " + blockInput)));
-        addRenderableWidget(PanelButton.of(bx + (bw + 4) * 3, y - 1, w - (bx - x) - (bw + 4) * 3, 18, Component.literal("/ro 50"),
-                () -> runCmd("ro " + blockInput + " 50" + (AdminPresets.targetPlayer.isEmpty() ? "" : " {player}"))));
-        y += 22;
+        int bx = x + boxW + 4;
+        for (int i = 0; i < labels.length; i++) {
+            int bw = (i == labels.length - 1) ? (x + w - bx) : (widths[i] + spare);
+            addRenderableWidget(PanelButton.of(bx, y - 1, bw, 18, Component.literal(labels[i]), runs.get(i)));
+            bx += bw + 4;
+        }
+        y += 24;
 
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Purge All Entities", false, () -> runCmd("entitywipe\nmobpurge\naeclear")),
@@ -540,14 +623,15 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Toggle PetProt", false, () -> runCmd("settings toggle petprotect")),
                 new ActionBtn("Settings", false, () -> runCmd("settings"))
         );
-        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
     }
 
     // ---------------------------------------------------------------- Tab 3: Spy & Chat
 
     private void buildSpyChatTab(int x, int y, int w, int h) {
-        EditBox msgBox = addRenderableWidget(new EditBox(font, x, y, w, 16, Component.literal("Message / Command")));
-        msgBox.setHint(Component.literal("Message for AdminChat / Announce / Say / Wildcard / GChat...").withStyle(ChatFormatting.DARK_GRAY));
+        EditBox msgBox = addRenderableWidget(new PanelField(font, x, y, w, 16, Component.literal("Message / Command")));
+        msgBox.setHint(Component.literal(hint(w, "Message for AdminChat / Announce / Say / Wildcard / GChat", "Message or command"))
+                .withStyle(ChatFormatting.DARK_GRAY));
         msgBox.setMaxLength(256);
         msgBox.setValue(chatInput);
         msgBox.setResponder(v -> chatInput = v);
@@ -560,7 +644,7 @@ public class AdminPanelScreen extends CompatScreen {
         }));
         addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Apply Mode to ALL Spies"),
                 () -> runCmd("cmdspy " + spyMode + "\nsignspy " + spyMode + "\nbookspy " + spyMode + "\npotionspy " + spyMode)));
-        y += 24;
+        y += 25;
 
         List<ActionBtn> actions = List.of(
                 new ActionBtn("CmdSpy", false, () -> runCmd("cmdspy " + spyMode)),
@@ -588,15 +672,22 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Deafen", false, () -> runCmd("deafen")),
                 new ActionBtn("TFM Info", false, () -> runCmd("totalfreedommod"))
         );
-        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
+    }
+
+    /** The long hint when it fits the field, or else the short one. */
+    private String hint(int fieldW, String full, String brief) {
+        return font.width(full) <= fieldW - 10 ? full : brief;
     }
 
     // ---------------------------------------------------------------- Tab 4: All Commands
 
     private void buildCommandsTab(int x, int y, int w, int h) {
         int rankBtnW = 86;
-        EditBox search = addRenderableWidget(new EditBox(font, x, y, w - rankBtnW - 4, 16, Component.literal("Search commands")));
-        search.setHint(Component.literal("Search all " + TfmCommands.filter("", "All", "All").size() + " commands, aliases, or ranks...").withStyle(ChatFormatting.DARK_GRAY));
+        int total = TfmCommands.filter("", "All", "All").size();
+        EditBox search = addRenderableWidget(new PanelField(font, x, y, w - rankBtnW - 4, 16, Component.literal("Search commands")));
+        search.setHint(Component.literal(hint(w - rankBtnW - 4, "Search all " + total + " commands, aliases, or ranks", "Search " + total + " commands"))
+                .withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(cmdSearch);
         search.setResponder(v -> {
             cmdSearch = v;
@@ -641,7 +732,7 @@ public class AdminPanelScreen extends CompatScreen {
         int barY = y + listH + 4;
         int fillW = 58;
         int runW = 42;
-        cmdBarBox = addRenderableWidget(new EditBox(font, x, barY, w - fillW - runW - 8, 18, Component.literal("Command")));
+        cmdBarBox = addRenderableWidget(new PanelField(font, x, barY, w - fillW - runW - 8, 18, Component.literal("Command")));
         cmdBarBox.setMaxLength(256);
         cmdBarBox.setValue(customCmd);
         cmdBarBox.setResponder(v -> customCmd = v);
@@ -659,18 +750,18 @@ public class AdminPanelScreen extends CompatScreen {
     }
 
     private void renderCmdRow(GuiGraphicsExtractor g, CmdEntry e, int idx, int x, int y, int w, int h, boolean hovered) {
-        if (hovered) {
-            hoveredCmd = e;
-            g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-        }
-        g.fill(x, y + 1, x + 2, y + h - 2, e.minRank().color);
-        String badge = "[" + e.minRank().label + "]";
-        int bw = font.width(badge);
-        String title = "/" + e.name() + (e.aliases().isEmpty() ? "" : " (" + e.aliases() + ")") + " - " + e.category();
-        g.text(font, PanelButton.ellipsize(font, title, w - bw - 14), x + 6, y + 2, PanelButton.ACCENT);
-        g.text(font, badge, x + w - bw - 4, y + 2, e.minRank().color);
-        g.text(font, PanelButton.ellipsize(font, e.syntax(), w - 10), x + 6, y + 12, 0xFF7CC8FF);
-        g.text(font, PanelButton.ellipsize(font, e.desc(), w - 10), x + 6, y + 22, PanelButton.TEXT_MUTED);
+        if (hovered) hoveredCmd = e;
+        g.fill(x, y, x + 2, y + h - 1, e.minRank().color);
+        // Rank on the right, category under it, so the name and its aliases get the room.
+        String rank = e.minRank().label;
+        int rw = font.width(rank);
+        int cw = font.width(e.category());
+        String title = "/" + e.name() + (e.aliases().isEmpty() ? "" : " (" + e.aliases() + ")");
+        g.text(font, BoxLook.fit(font, title, w - rw - 14), x + 6, y + 2, PanelButton.ACCENT);
+        g.text(font, rank, x + w - rw - 4, y + 2, e.minRank().color);
+        g.text(font, BoxLook.fit(font, e.syntax(), w - cw - 14), x + 6, y + 12, 0xFF7CC8FF);
+        g.text(font, e.category(), x + w - cw - 4, y + 12, BoxLook.TEXT_OFF);
+        g.text(font, BoxLook.fit(font, e.desc(), w - 10), x + 6, y + 22, BoxLook.TEXT_DIM);
     }
 
     // ---------------------------------------------------------------- Tab 5: Programmable Macros
@@ -696,7 +787,7 @@ public class AdminPanelScreen extends CompatScreen {
                 if (m.confirm) runConfirmed("macro:" + idx, () -> runCmd(m.commands));
                 else runCmd(m.commands);
             }
-        }));
+        }).picked((m, idx) -> idx == editingMacroIndex));
         macroList.setEntries(new ArrayList<>(AdminPresets.get().macros));
 
         int halfList = (listW - 4) / 2;
@@ -716,30 +807,36 @@ public class AdminPanelScreen extends CompatScreen {
                     rebuildWidgets();
                 })));
 
-        EditBox nameBox = addRenderableWidget(new EditBox(font, edX, y, edW, 16, Component.literal("Macro Name")));
-        nameBox.setHint(Component.literal("Button label...").withStyle(ChatFormatting.DARK_GRAY));
+        EditBox nameBox = addRenderableWidget(new PanelField(font, edX, y, edW, 16, Component.literal("Macro Name")));
+        nameBox.setHint(Component.literal("Button label").withStyle(ChatFormatting.DARK_GRAY));
         nameBox.setMaxLength(64);
         nameBox.setValue(editMacroName);
         nameBox.setResponder(v -> editMacroName = v);
 
         int cmdH = Math.max(46, h - 82);
-        MultiLineEditBox cmdsBox = addRenderableWidget(MultiLineEditBox.builder().setX(edX).setY(y + 20).build(font, edW, cmdH, Component.literal("Commands")));
+        PanelArea area = textFrame = new PanelArea(edX, y + 20, edW, cmdH);
+        MultiLineEditBox cmdsBox = addRenderableWidget(area.hold(MultiLineEditBox.builder().setX(edX).setY(y + 20)
+                .setShowBackground(false).build(font, edW, cmdH, Component.literal("Commands"))));
         cmdsBox.setCharacterLimit(4096);
         cmdsBox.setValue(editMacroCommands);
         cmdsBox.setValueListener(v -> editMacroCommands = v);
 
         int ty = y + 24 + cmdH;
         int halfEd = (edW - 4) / 2;
+        // Without ON and OFF when the button is too narrow for them: lit means on.
+        boolean wide = font.width("Needs Player: OFF") <= halfEd - 4;
         addRenderableWidget(PanelButton.of(edX, ty, halfEd, 18,
-                Component.literal("Needs Player: " + (editMacroNeedsPlayer ? "ON" : "OFF")), () -> {
+                Component.literal(wide ? "Needs Player: " + (editMacroNeedsPlayer ? "ON" : "OFF") : "Needs Player"), () -> {
             editMacroNeedsPlayer = !editMacroNeedsPlayer;
             rebuildWidgets();
-        }).selected(editMacroNeedsPlayer));
+        }).selected(editMacroNeedsPlayer)).setTooltip(Tooltip.create(Component.literal(
+                "Needs Player: " + (editMacroNeedsPlayer ? "ON" : "OFF") + "\nON: the macro only runs when a player is picked.")));
         addRenderableWidget(PanelButton.of(edX + halfEd + 4, ty, edW - halfEd - 4, 18,
-                Component.literal("Confirm: " + (editMacroConfirm ? "ON" : "OFF")), () -> {
+                Component.literal(wide ? "Confirm: " + (editMacroConfirm ? "ON" : "OFF") : "Confirm"), () -> {
             editMacroConfirm = !editMacroConfirm;
             rebuildWidgets();
-        }).selected(editMacroConfirm));
+        }).selected(editMacroConfirm)).setTooltip(Tooltip.create(Component.literal(
+                "Confirm: " + (editMacroConfirm ? "ON" : "OFF") + "\nON: the macro asks for a second click before it runs.")));
 
         int by = ty + 22;
         int btnW = (edW - 8) / 3;
@@ -779,13 +876,17 @@ public class AdminPanelScreen extends CompatScreen {
     }
 
     private void renderMacroRow(GuiGraphicsExtractor g, Macro m, int idx, int x, int y, int w, int h, boolean hovered) {
-        if (idx == editingMacroIndex) g.fill(x, y, x + w, y + h, 0x45FFB347);
-        else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-        String prefix = m.confirm ? "[!] " : "";
-        g.text(font, PanelButton.ellipsize(font, prefix + m.name, w - 46), x + 4, y + 2, PanelButton.TEXT_PRIMARY);
+        // A red mark in front of the ones that ask before they run.
+        int nameX = x + 5;
+        if (m.confirm) {
+            g.text(font, "!", nameX, y + 2, PanelButton.DANGER);
+            nameX += 6;
+        }
+        g.text(font, BoxLook.fit(font, m.name == null ? "" : m.name, x + w - 40 - nameX), nameX, y + 2,
+                idx == editingMacroIndex ? PanelButton.ACCENT_HOVER : BoxLook.TEXT);
         String firstLine = m.commands != null ? m.commands.replace('\n', ';') : "";
-        g.text(font, PanelButton.ellipsize(font, firstLine, w - 46), x + 4, y + 12, PanelButton.TEXT_MUTED);
-        g.text(font, "Edit", x + w - 28, y + 7, PanelButton.ACCENT);
+        g.text(font, BoxLook.fit(font, firstLine, w - 45), x + 5, y + 12, BoxLook.TEXT_DIM);
+        BoxLook.button(g, font, x + w - 36, y + 4, 32, 14, "Edit", BoxLook.BASE, false);
     }
 
     // ---------------------------------------------------------------- Tab 6: Live Feed
@@ -794,8 +895,8 @@ public class AdminPanelScreen extends CompatScreen {
         String[] filterNames = {"All", "Server/TFM", "Chat"};
         int filterW = 76;
         int clearW = 48;
-        EditBox search = addRenderableWidget(new EditBox(font, x, y, w - filterW - clearW - 8, 16, Component.literal("Filter feed")));
-        search.setHint(Component.literal("Filter chat & server output...").withStyle(ChatFormatting.DARK_GRAY));
+        EditBox search = addRenderableWidget(new PanelField(font, x, y, w - filterW - clearW - 8, 16, Component.literal("Filter feed")));
+        search.setHint(Component.literal("Filter chat & server output").withStyle(ChatFormatting.DARK_GRAY));
         search.setValue(feedSearch);
         search.setResponder(v -> {
             feedSearch = v;
@@ -820,8 +921,8 @@ public class AdminPanelScreen extends CompatScreen {
         refreshFeed(true);
 
         int barY = y + listH + 4;
-        EditBox box = addRenderableWidget(new EditBox(font, x, barY, w - 54, 18, Component.literal("Run command or chat")));
-        box.setHint(Component.literal("/command or chat message...").withStyle(ChatFormatting.DARK_GRAY));
+        EditBox box = addRenderableWidget(new PanelField(font, x, barY, w - 54, 18, Component.literal("Run command or chat")));
+        box.setHint(Component.literal("/command or chat message").withStyle(ChatFormatting.DARK_GRAY));
         box.setMaxLength(256);
         box.setValue(feedCmdInput);
         box.setResponder(v -> feedCmdInput = v);
@@ -859,12 +960,11 @@ public class AdminPanelScreen extends CompatScreen {
     }
 
     private void renderFeedRow(GuiGraphicsExtractor g, ServerFeed.Entry e, int idx, int x, int y, int w, int h, boolean hovered) {
-        if (hovered) g.fill(x, y, x + w, y + h, 0x24FFFFFF);
-        String ts = "[" + e.time() + "] ";
+        String ts = e.time() + "  ";
         int tsW = font.width(ts);
-        g.text(font, ts, x + 2, y + 2, PanelButton.TEXT_MUTED);
-        var trimmed = net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(e.message(), Math.max(10, w - tsW - 6)));
-        g.text(font, trimmed, x + 2 + tsW, y + 2, 0xFFFFFFFF);
+        g.text(font, ts, x + 4, y + 2, BoxLook.TEXT_OFF);
+        var trimmed = net.minecraft.locale.Language.getInstance().getVisualOrder(font.substrByWidth(e.message(), Math.max(10, w - tsW - 8)));
+        g.text(font, trimmed, x + 4 + tsW, y + 2, 0xFFFFFFFF);
     }
 
     // ---------------------------------------------------------------- Tab 7: Punishment History (/ph)
@@ -918,7 +1018,7 @@ public class AdminPanelScreen extends CompatScreen {
                     + " by " + entry.actor() + " (" + entry.appliedRaw() + ") " + entry.reason();
             minecraft.keyboardHandler.setClipboard(summary.trim());
             showOk(Component.literal("Selected & copied entry #" + entry.number()));
-        }));
+        }).picked((entry, idx) -> idx == selectedPhIdx));
         refreshPh(true);
     }
 
@@ -931,17 +1031,18 @@ public class AdminPanelScreen extends CompatScreen {
     }
 
     private void renderPhRow(GuiGraphicsExtractor g, PunishmentHistoryStore.Entry e, int idx, int x, int y, int w, int h, boolean hovered) {
-        boolean sel = (idx == selectedPhIdx);
-        if (sel) g.fill(x, y, x + w, y + h, 0x55FFB347);
-        else if (hovered) g.fill(x, y, x + w, y + h, 0x24FFFFFF);
         int tCol = PunishmentHistoryStore.typeColor(e.type());
-        g.fill(x, y + 1, x + 2, y + h - 1, tCol);
+        if (idx != selectedPhIdx) g.fill(x, y, x + 2, y + h - 1, tCol);
 
-        String top = "#" + e.number() + " " + e.type() + "  by " + e.actor() + "  (" + e.appliedRelative() + ")";
-        g.text(font, PanelButton.ellipsize(font, top, w - 8), x + 6, y + 2, tCol);
+        // When it happened on the right, so the eye finds it in the same place on every row.
+        String when = e.appliedRelative();
+        int whenW = font.width(when);
+        String top = "#" + e.number() + " " + e.type() + "  by " + e.actor();
+        g.text(font, BoxLook.fit(font, top, w - whenW - 14), x + 6, y + 2, tCol);
+        g.text(font, when, x + w - whenW - 4, y + 2, BoxLook.TEXT_DIM);
         String bottom = (e.reason().isEmpty() ? "(no reason)" : e.reason())
                 + (e.expiresRelative().equals("Never") ? "" : "  | Exp: " + e.expiresRelative());
-        g.text(font, PanelButton.ellipsize(font, bottom, w - 8), x + 6, y + 12, PanelButton.TEXT_MUTED);
+        g.text(font, BoxLook.fit(font, bottom, w - 10), x + 6, y + 12, BoxLook.TEXT_DIM);
     }
 
     // ---------------------------------------------------------------- Tab 8: Knockback guard, reports, reactions, shop
@@ -971,7 +1072,9 @@ public class AdminPanelScreen extends CompatScreen {
         y += 22;
 
         AdminPresets.Data data = AdminPresets.get();
-        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal("Chat Suggestions: " + (data.suggestionsOnTab ? "ON TAB" : "WHILE TYPING")), () -> {
+        addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Item Binds"), () -> minecraft.gui.setScreen(new ItemBindScreen(this))))
+                .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose what the item you're holding does when you hit, use, place or break with it")));
+        addRenderableWidget(PanelButton.of(x, y, half, 18, Component.literal("Chat Suggestions: " + (data.suggestionsOnTab ? "ON TAB" : "WHILE TYPING")), () -> {
             data.suggestionsOnTab = !data.suggestionsOnTab;
             AdminPresets.save();
             rebuildWidgets();
@@ -1000,16 +1103,15 @@ public class AdminPanelScreen extends CompatScreen {
         }
         y += 24;
 
-        // Show or hide each chat panel.
-        // Item Binds, not a panel, at the end of the row.
-        int third = (w - 92) / 3;
-        panelToggle(x, y, third, "TFM Macros", data.overlayEnabled, () -> data.overlayEnabled = !data.overlayEnabled);
-        panelToggle(x + third + 4, y, third, "PH", data.phHudEnabled, () -> data.phHudEnabled = !data.phHudEnabled);
-        panelToggle(x + (third + 4) * 2, y, third, "Sign Spy", data.signBookOverlayEnabled,
+        // Show or hide each chat panel: lit when shown, with the icon the panel has itself.
+        int quarter = (w - 12) / 4;
+        panelToggle(x, y, quarter, "Macros", new ItemStack(Items.MACE), data.overlayEnabled, () -> data.overlayEnabled = !data.overlayEnabled);
+        panelToggle(x + quarter + 4, y, quarter, "PH", new ItemStack(Items.ENCHANTED_BOOK), data.phHudEnabled, () -> data.phHudEnabled = !data.phHudEnabled);
+        panelToggle(x + (quarter + 4) * 2, y, quarter, "Sign Spy", new ItemStack(Items.OAK_SIGN), data.signBookOverlayEnabled,
                 () -> data.signBookOverlayEnabled = !data.signBookOverlayEnabled);
-        addRenderableWidget(PanelButton.of(x + w - 80, y, 80, 18, Component.literal("Item Binds"), () -> minecraft.gui.setScreen(new ItemBindScreen(this))))
-                .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Choose what the item you're holding does when you hit, use, place or break with it")));
-        y += 24;
+        panelToggle(x + (quarter + 4) * 3, y, w - (quarter + 4) * 3, "CmdSpy", new ItemStack(Items.REPEATING_COMMAND_BLOCK), data.cmdSpyOverlayEnabled,
+                () -> data.cmdSpyOverlayEnabled = data.cmdSpyExpanded = !data.cmdSpyOverlayEnabled);
+        y += 25;
 
         List<ActionBtn> actions = List.of(
                 new ActionBtn("Shush (toggle)", false, () -> runPlayerCmd("shush {player}")),
@@ -1025,6 +1127,12 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("React Sound", false, () -> runCmd("reaction toggle sound")),
 
                 new ActionBtn("React Title Bar", false, () -> runCmd("reaction toggle title_bar")),
+                // On this side only: the server still plays them.
+                new ActionBtn("React Mute: " + (data.muteChatReactionSounds ? "ON" : "OFF"), false, () -> {
+                    data.muteChatReactionSounds = !data.muteChatReactionSounds;
+                    AdminPresets.save();
+                    rebuildWidgets();
+                }),
                 new ActionBtn("GravGun Release", false, () -> runPlayerCmd("gravitygun release {player}")),
                 new ActionBtn("GravGun Opt In", false, () -> runCmd("gravitygun optin")),
                 new ActionBtn("GravGun Opt Out", false, () -> runCmd("gravitygun optout")),
@@ -1034,8 +1142,8 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Target Wallet", false, () -> runPlayerCmd("wallet {player}")),
                 new ActionBtn("Baltop", false, () -> runCmd("baltop")),
 
-                new ActionBtn("Pay Target...", false, () -> ChatPrefill.prefill(minecraft, "pay {player} ")),
-                new ActionBtn("Coinflip...", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads ")),
+                new ActionBtn("Pay Target", false, () -> ChatPrefill.prefill(minecraft, "pay {player} ")),
+                new ActionBtn("Coinflip", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads ")),
                 new ActionBtn("Login Messages", false, () -> runCmd("loginmessages")),
                 new ActionBtn("Portal Gun", false, () -> runCmd("portalgun")),
 
@@ -1054,15 +1162,16 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Expel", false, () -> runCmd("expel")),
                 new ActionBtn("Orbit Target", false, () -> runPlayerCmd("orbit {player}"))
         );
-        layoutGrid(x, y, w, h - (y - 44), 4, actions);
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
     }
 
-    private void panelToggle(int x, int y, int w, String name, boolean on, Runnable flip) {
-        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal(name + ": " + (on ? "SHOWN" : "HIDDEN")), () -> {
+    private void panelToggle(int x, int y, int w, String name, ItemStack icon, boolean on, Runnable flip) {
+        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal(name), () -> {
             flip.run();
             AdminPresets.save();
             rebuildWidgets();
-        }).selected(on));
+        }).selected(on).icon(icon)).setTooltip(Tooltip.create(Component.literal(
+                "The " + name + " box beside chat: " + (on ? "SHOWN" : "HIDDEN") + "\nClick to " + (on ? "hide" : "show") + " it.")));
     }
 
     // ---------------------------------------------------------------- Grid & execution
@@ -1072,6 +1181,11 @@ public class AdminPanelScreen extends CompatScreen {
 
     private void layoutGrid(int x, int y, int w, int availH, int cols, List<ActionBtn> buttons) {
         boolean fillMode = AdminPresets.get().isPrefillMode();
+        // One column fewer when a label wouldn't fit, rather than cutting it short.
+        int cellW = (w - 7 - (cols - 1) * 4) / cols;
+        if (cols > 3 && buttons.stream().anyMatch(b -> font.width(b.label()) > cellW - 3)) cols--;
+        // A line between the fields and settings above and the buttons.
+        if (y > BODY_Y) ruleY = y - 5;
         List<PanelButtonGrid.Item> items = new ArrayList<>(buttons.size());
         for (ActionBtn b : buttons) {
             String key = activeTab + ":" + b.label();
@@ -1138,8 +1252,29 @@ public class AdminPanelScreen extends CompatScreen {
             playersRefreshed = System.currentTimeMillis();
             refreshPlayers();
         }
-        g.fillGradient(0, 0, width, height, 0xD80E1113, 0xE61D2020);
-        g.fillGradient(0, 0, width, Math.min(48, height / 4), 0x22FFB347, 0x00FFB347);
+        int sideW = sideW();
+        int mainX = mainX();
+        int mainW = width - mainX - SIDE_X;
+        int bodyH = bodyH();
+
+        // The window: title bar with the open tab's name, and lines between its parts.
+        g.fill(0, 0, width, height, 0xA0000000);
+        BoxLook.panel(g, EDGE, EDGE, width - EDGE * 2, height - EDGE * 2, 0);
+        int titleX = EDGE + 22;
+        String name = BoxLook.fit(font, title.getString(), headerLeft - titleX - 4);
+        BoxLook.header(g, font, EDGE, EDGE, width - EDGE * 2, HEAD, titleIcon, name, PanelButton.ACCENT);
+        int tabX = titleX + font.width(name) + 5;
+        String tabName = BoxLook.fit(font, TAB_NAMES[activeTab], headerLeft - tabX - 10);
+        if (!tabName.isEmpty()) {
+            g.fill(tabX, EDGE + 8, tabX + 2, EDGE + 10, BoxLook.TEXT_OFF);
+            g.text(font, tabName, tabX + 6, EDGE + 5, PanelButton.ACCENT);
+        }
+        BoxLook.dividerDown(g, SIDE_X + sideW + 3, EDGE + HEAD, height - EDGE * 2 - HEAD - 2);
+        BoxLook.divider(g, mainX, height - 21, mainW);
+        if (ruleY > 0) BoxLook.divider(g, mainX, ruleY, mainW);
+        if (activeTab == 7) extractHistoryCard(g, mainX, BODY_Y + bodyH - 44, mainW);
+        if (textFrame != null) textFrame.extract(g, mouseX, mouseY);
+
         hoveredCmd = null;
         extractWidgets(g, mouseX, mouseY, partialTick);
         if (activeTab == 4 && hoveredCmd != null) {
@@ -1152,73 +1287,85 @@ public class AdminPanelScreen extends CompatScreen {
             int th = lines.size() * 10 + 8;
             int tx = Math.clamp(mouseX + 10, 4, Math.max(4, width - tw - 4));
             int ty = Math.clamp(mouseY - th - 4, 4, Math.max(4, height - th - 4));
-            g.fill(tx, ty, tx + tw, ty + th, 0xF5101417);
-            g.outline(tx, ty, tw, th, PanelButton.ACCENT);
+            BoxLook.panel(g, tx, ty, tw, th, 0);
             for (int i = 0; i < lines.size(); i++) {
-                g.text(font, PanelButton.ellipsize(font, lines.get(i), tw - 8), tx + 5, ty + 4 + i * 10,
-                        i == 0 ? 0xFF7CC8FF : PanelButton.TEXT_PRIMARY);
+                g.text(font, BoxLook.fit(font, lines.get(i), tw - 8), tx + 5, ty + 4 + i * 10,
+                        i == 0 ? 0xFF7CC8FF : BoxLook.TEXT);
             }
         }
-        g.text(font, title, 8, 6, PanelButton.ACCENT);
 
-        int sideW = Math.min(144, Math.max(114, width / 4));
+        // Under the target: how often they were smitten, and their IP if it's known.
         String knownIp = IntelStore.ipFor(AdminPresets.targetPlayer);
         boolean showIp = !knownIp.isEmpty() && !knownIp.equals(AdminPresets.targetPlayer);
         int smites = PunishmentLog.smites(AdminPresets.targetPlayer);
-        int infoX = 6;
+        int infoX = SIDE_X + 1;
         if (smites > 0) {
             String count = "Smites " + smites + "/" + PunishmentLog.LIMIT;
             g.text(font, count, infoX, height - 38, smites >= PunishmentLog.LIMIT ? PanelButton.DANGER : 0xFFFFE066);
             infoX += font.width(count) + 6;
         }
         if (showIp) {
-            g.text(font, PanelButton.ellipsize(font, (smites > 0 ? "" : "IP: ") + knownIp, sideW + 6 - infoX), infoX, height - 38, 0xFF7CC8FF);
+            g.text(font, BoxLook.fit(font, (smites > 0 ? "" : "IP: ") + knownIp, SIDE_X + sideW - infoX), infoX, height - 38, 0xFF7CC8FF);
         }
 
-        String last = AdminPresets.lastCommand();
-        int mainX = sideW + 14;
-        if (activeTab == 7) {
-            int mainW = width - mainX - 6;
-            int miniFeedH = showMiniFeed ? Math.min(64, Math.max(44, height / 5)) : 0;
-            int bodyH = height - 44 - 24 - (miniFeedH > 0 ? miniFeedH + 4 : 0);
-            int dy = 44 + bodyH - 44;
-            g.fill(mainX, dy, mainX + mainW, dy + 44, 0xE8101417);
-            g.outline(mainX, dy, mainW, 44, PanelButton.BORDER);
-            PunishmentHistoryStore.Snapshot snap = PunishmentHistoryStore.snapshot();
-            if (!snap.error().isEmpty()) {
-                g.text(font, PanelButton.ellipsize(font, snap.error(), mainW - 8), mainX + 4, dy + 4, PanelButton.DANGER);
-            } else if (selectedPhIdx >= 0 && selectedPhIdx < snap.entries().size()) {
-                PunishmentHistoryStore.Entry e = snap.entries().get(selectedPhIdx);
-                g.text(font, PanelButton.ellipsize(font, e.type() + " -> " + e.target() + " | By: " + e.actor() + (e.source().isEmpty() ? "" : " | Src: " + e.source()), mainW - 8),
-                        mainX + 4, dy + 4, PunishmentHistoryStore.typeColor(e.type()));
-                g.text(font, PanelButton.ellipsize(font, "Applied: " + e.appliedRelative() + " (" + e.appliedRaw() + ")  |  Expires: " + e.expiresRelative() + " (" + e.expiresRaw() + ")", mainW - 8),
-                        mainX + 4, dy + 15, PanelButton.TEXT_PRIMARY);
-                g.text(font, PanelButton.ellipsize(font, "Reason: " + (e.reason().isEmpty() ? "(none)" : e.reason()), mainW - 8),
-                        mainX + 4, dy + 26, PanelButton.ACCENT_HOVER);
-            } else if (snap.empty()) {
-                g.text(font, "No punishment history found for " + snap.target(), mainX + 4, dy + 16, PanelButton.TEXT_MUTED);
-            } else if (snap.updatedMs() == 0L) {
-                g.text(font, "Click 'Fetch /ph' or run /ph <player> to load punishment history into this GUI.", mainX + 4, dy + 16, PanelButton.TEXT_MUTED);
-            } else {
-                g.text(font, "History for " + snap.target() + " (" + snap.entries().size() + " entries on page " + snap.page() + "/" + snap.totalPages() + ") - click a row for full details.", mainX + 4, dy + 16, PanelButton.TEXT_MUTED);
-            }
-        }
-        if (!last.isEmpty()) {
-            g.text(font, PanelButton.ellipsize(font, "Last: " + last, width - mainX - 8), mainX, height - 16, PanelButton.TEXT_MUTED);
-        }
         if (activeTab == 5) {
-            int mainW = width - mainX - 6;
             int listW = Math.max(120, mainW / 2 - 4);
-            int edX = mainX + listW + 8;
-            int edW = mainW - listW - 8;
-            g.text(font, PanelButton.ellipsize(font, "Vars: {player} {reason} {duration} {time} {radius} {self}", edW),
-                    edX, height - 26, PanelButton.TEXT_MUTED);
+            extractVariables(g, mainX + listW + 8, BODY_Y + bodyH - 17, mainW - listW - 8);
         }
+
+        // Bottom line: what just happened, or else the last command.
+        String last = AdminPresets.lastCommand();
+        int footY = height - 15;
         if (!status.getString().isEmpty() && System.currentTimeMillis() < statusUntil) {
-            int sw = font.width(status);
-            int sy = height - 34;
-            g.fill(width / 2 - sw / 2 - 4, sy - 2, width / 2 + sw / 2 + 4, sy + 10, 0xD0000000);
-            g.centeredText(font, status, width / 2, sy, statusColor);
+            BoxLook.light(g, mainX + 1, footY + 1, statusColor);
+            if (font.width(status) <= mainW - 12) g.text(font, status, mainX + 11, footY, statusColor);
+            else g.text(font, BoxLook.fit(font, status.getString(), mainW - 12), mainX + 11, footY, statusColor);
+        } else if (!last.isEmpty()) {
+            g.text(font, BoxLook.fit(font, "Last: " + last, mainW), mainX, footY, BoxLook.TEXT_DIM);
+        }
+    }
+
+    /** What a macro can fill in, under its editor: on one line if it fits, or else on two. */
+    private void extractVariables(GuiGraphicsExtractor g, int x, int y, int w) {
+        String all = "Vars: {player} {reason} {duration} {time} {radius} {self}";
+        if (font.width(all) <= w) {
+            g.text(font, all, x, y + 9, BoxLook.TEXT_OFF);
+            return;
+        }
+        g.text(font, BoxLook.fit(font, "{player} {reason} {duration}", w), x, y, BoxLook.TEXT_OFF);
+        g.text(font, BoxLook.fit(font, "{time} {radius} {self}", w), x, y + 9, BoxLook.TEXT_OFF);
+    }
+
+    /** The punishment picked in the history list, in full. */
+    private void extractHistoryCard(GuiGraphicsExtractor g, int x, int y, int w) {
+        BoxLook.well(g, x, y, w, 44);
+        PunishmentHistoryStore.Snapshot snap = PunishmentHistoryStore.snapshot();
+        if (!snap.error().isEmpty()) {
+            g.text(font, BoxLook.fit(font, snap.error(), w - 12), x + 6, y + 18, PanelButton.DANGER);
+        } else if (selectedPhIdx >= 0 && selectedPhIdx < snap.entries().size()) {
+            PunishmentHistoryStore.Entry e = snap.entries().get(selectedPhIdx);
+            int col = PunishmentHistoryStore.typeColor(e.type());
+            g.fill(x + 1, y + 1, x + 3, y + 43, col);
+            String applied = "Applied: " + e.appliedRelative() + " (" + e.appliedRaw() + ")";
+            String expires = "Expires: " + e.expiresRelative() + " (" + e.expiresRaw() + ")";
+            // Both dates on one line if they fit, or else on two.
+            boolean wide = font.width(applied + "  |  " + expires) <= w - 12;
+            int lineH = wide ? 12 : 10, ly = y + (wide ? 6 : 3);
+            g.text(font, BoxLook.fit(font, e.type() + " -> " + e.target() + " | By: " + e.actor() + (e.source().isEmpty() ? "" : " | Src: " + e.source()), w - 12),
+                    x + 7, ly, col);
+            g.text(font, BoxLook.fit(font, wide ? applied + "  |  " + expires : applied, w - 12), x + 7, ly += lineH, BoxLook.TEXT);
+            if (!wide) g.text(font, BoxLook.fit(font, expires, w - 12), x + 7, ly += lineH, BoxLook.TEXT);
+            g.text(font, BoxLook.fit(font, "Reason: " + (e.reason().isEmpty() ? "(none)" : e.reason()), w - 12),
+                    x + 7, ly + lineH, PanelButton.ACCENT_HOVER);
+        } else if (snap.empty()) {
+            g.text(font, BoxLook.fit(font, "No punishment history found for " + snap.target(), w - 12), x + 6, y + 18, BoxLook.TEXT_DIM);
+        } else if (snap.updatedMs() == 0L) {
+            g.text(font, hint(w, "Click 'Fetch /ph' or run /ph <player> to load punishment history into this GUI.",
+                    "Click Fetch /ph, or run /ph <player>"), x + 6, y + 18, BoxLook.TEXT_DIM);
+        } else {
+            String pages = snap.entries().size() + " entries on page " + snap.page() + "/" + snap.totalPages();
+            g.text(font, BoxLook.fit(font, hint(w, "History for " + snap.target() + " (" + pages + ") - click a row for full details.",
+                    snap.target() + ": " + pages + ". Click a row."), w - 12), x + 6, y + 18, BoxLook.TEXT_DIM);
         }
     }
 }

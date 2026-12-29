@@ -44,7 +44,6 @@ public class ChatMacroOverlay extends CompatWidget {
     private static final int MIN_H = 150;
     private static final int MAX_H = 380;
     private static final int COMPACT_SIZE = 26;
-    private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
     private static final ItemStack COMPACT_ICON = new ItemStack(Items.MACE);
     private static final List<String> CO_TIMES = List.of("10m", "30m", "1h", "6h", "12h", "24h", "7d");
     private static final List<String> CO_RADII = List.of("10", "20", "30", "50", "100", "global");
@@ -117,21 +116,11 @@ public class ChatMacroOverlay extends CompatWidget {
         Data d = AdminPresets.get();
         if (d.overlayCollapsed) return 1.0F;
         float s = d.overlayScale;
-        return (s < 0.5F || s > 1.25F) ? 0.85F : s;
+        return BoxLook.crisp((s < 0.5F || s > 1.25F) ? 0.85F : s);
     }
 
     private static float nextScale(int delta) {
-        float cur = uiScale();
-        int best = 0;
-        float bestDiff = Float.MAX_VALUE;
-        for (int i = 0; i < SCALES.length; i++) {
-            float d = Math.abs(SCALES[i] - cur);
-            if (d < bestDiff) {
-                bestDiff = d;
-                best = i;
-            }
-        }
-        return SCALES[Math.floorMod(best + delta, SCALES.length)];
+        return BoxLook.nextScale(uiScale(), delta);
     }
 
     private double toLocalX(double sx) {
@@ -404,19 +393,11 @@ public class ChatMacroOverlay extends CompatWidget {
         g.pose().scale(s, s);
         g.pose().translate(-x, -y);
 
-        // Native Modern rounded panel chrome
-        fillRounded(g, x - 1, y - 1, x + w + 1, y + h + 1, 4, dragging ? PanelButton.ACCENT : 0x2EFFFFFF);
-        fillRounded(g, x, y, x + w, y + h, 3, 0xE2161920);
-        g.fill(x + 3, y, x + w - 3, y + 1, 0x20FFFFFF);
-
         if (data.overlayCollapsed) {
             boolean hov = isMouseOver(mouseX, mouseY);
-            if (hov) {
-                fillRounded(g, x, y, x + w, y + h, 3, 0x1EFFFFFF);
-            }
-            g.item(COMPACT_ICON, x + (w - 16) / 2, y + (h - 16) / 2);
+            BoxLook.tile(g, x, y, COMPACT_SIZE, COMPACT_ICON, PanelButton.ACCENT, hov, false);
             if (!data.isPrefillMode()) {
-                fillRounded(g, x + w - 7, y + 3, x + w - 3, y + 7, 2, PanelButton.DANGER);
+                BoxLook.light(g, x, y, PanelButton.DANGER);
             }
             g.pose().popMatrix();
             if (hov) {
@@ -428,9 +409,8 @@ public class ChatMacroOverlay extends CompatWidget {
             return;
         }
 
-        // Header bar (draggable)
-        g.fill(x + 4, y + HEADER_H - 1, x + w - 4, y + HEADER_H, 0x22FFFFFF);
-        g.text(font, "TFM Macros", x + 6, y + 5, 0xFFF2F5FA);
+        BoxLook.panel(g, x, y, w, h, dragging ? PanelButton.ACCENT : 0);
+        BoxLook.header(g, font, x, y, w, HEADER_H, COMPACT_ICON, "TFM Macros", PanelButton.ACCENT);
 
         int collapseX = x + w - 17;
         int panelBtnX = collapseX - 36;
@@ -557,7 +537,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int col = (System.currentTimeMillis() < statusUntil && !statusText.isEmpty())
                 ? statusColor : PanelButton.TEXT_MUTED;
         g.text(font, PanelButton.ellipsize(font, msg, w - 20), x + 5, fy + 3, col);
-        g.text(font, "◢", x + w - 9, fy + 3, resizing ? PanelButton.ACCENT : 0xFF64748B);
+        BoxLook.grip(g, x + w, y + h, resizing ? PanelButton.ACCENT : 0xFF7E8B9D);
 
         boolean showDropdown = dropdownShowing();
         if (showDropdown) {
@@ -572,30 +552,9 @@ public class ChatMacroOverlay extends CompatWidget {
         }
     }
 
-    private static void fillRounded(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int r, int col) {
-        if (x2 <= x1 || y2 <= y1) return;
-        int cr = Math.min(r, Math.min((x2 - x1) / 2, (y2 - y1) / 2));
-        if (cr <= 0) {
-            g.fill(x1, y1, x2, y2, col);
-            return;
-        }
-        g.fill(x1 + cr, y1, x2 - cr, y2, col);
-        g.fill(x1, y1 + cr, x1 + cr, y2 - cr, col);
-        g.fill(x2 - cr, y1 + cr, x2, y2 - cr, col);
-        if (cr >= 2) {
-            g.fill(x1 + 1, y1 + 1, x1 + cr, y1 + cr, col);
-            g.fill(x2 - cr, y1 + 1, x2 - 1, y1 + cr, col);
-            g.fill(x1 + 1, y2 - cr, x1 + cr, y2 - 1, col);
-            g.fill(x2 - cr, y2 - cr, x2 - 1, y2 - 1, col);
-        }
-    }
-
     private static void drawInlineBox(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                       String value, String hint, boolean focused, int mx, int my) {
-        boolean hov = hit(mx, my, x, y, w, h);
-        int border = focused ? PanelButton.ACCENT : (hov ? 0x38FFFFFF : 0x20FFFFFF);
-        fillRounded(g, x - 1, y - 1, x + w + 1, y + h + 1, 3, border);
-        fillRounded(g, x, y, x + w, y + h, 2, focused ? 0xCC0B0E14 : 0x88000000);
+        BoxLook.field(g, x, y, w, h, focused, hit(mx, my, x, y, w, h), PanelButton.ACCENT);
         String v = value == null ? "" : value;
         if (v.isEmpty() && !focused) {
             g.text(font, PanelButton.ellipsize(font, hint, w - 8), x + 5, y + (h - 8) / 2, 0xFF7B8794);
@@ -700,7 +659,7 @@ public class ChatMacroOverlay extends CompatWidget {
             if (ry + rowH < ly || ry > ly + lh) continue;
             boolean hov = hit(mx, my, x, ry, w - 4, rowH - 2) && my >= ly && my < ly + lh;
             if (hov) hoveredEntry = e;
-            g.fill(x, ry, x + w - 4, ry + rowH - 2, hov ? 0x33FFFFFF : 0x881A2024);
+            BoxLook.row(g, x, ry, w - 4, rowH - 2, i, false, hov, PanelButton.ACCENT);
             g.fill(x, ry, x + 2, ry + rowH - 2, e.minRank().color);
             String badge = "[" + e.minRank().label + "]";
             int bw = font.width(badge);
@@ -750,8 +709,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int th = lines.size() * 10 + 8;
         int tx = (getX() - tw - 4 >= 2) ? (getX() - tw - 4) : Math.min(screenW - tw - 2, mx + 10);
         int ty = Math.clamp(my - 4, 2, Math.max(2, screenH - th - 4));
-        fillRounded(g, tx - 1, ty - 1, tx + tw + 1, ty + th + 1, 4, 0x38FFFFFF);
-        fillRounded(g, tx, ty, tx + tw, ty + th, 3, 0xF212161E);
+        BoxLook.panel(g, tx, ty, tw, th, 0);
         for (int i = 0; i < lines.size(); i++) {
             int col = (i == 0) ? 0xFF7CC8FF : PanelButton.TEXT_PRIMARY;
             g.text(font, PanelButton.ellipsize(font, lines.get(i), tw - 8), tx + 5, ty + 4 + i * 10, col);
@@ -829,9 +787,9 @@ public class ChatMacroOverlay extends CompatWidget {
             if (ry + rowH < ly || ry > ly + lh) continue;
             boolean sel = (i == selectedPhIndex);
             boolean hov = hit(mx, my, x, ry, w - 4, rowH - 1) && my >= ly && my < ly + lh;
-            g.fill(x, ry, x + w - 4, ry + rowH - 1, sel ? 0x55FFB347 : (hov ? 0x33FFFFFF : 0x881A2024));
+            BoxLook.row(g, x, ry, w - 4, rowH - 1, i, sel, hov, PanelButton.ACCENT);
             int tCol = PunishmentHistoryStore.typeColor(e.type());
-            g.fill(x, ry, x + 2, ry + rowH - 1, tCol);
+            if (!sel) g.fill(x, ry, x + 2, ry + rowH - 1, tCol);
 
             String line1 = "#" + e.number() + " " + e.type() + " by " + e.actor();
             g.text(font, PanelButton.ellipsize(font, line1, w - 10), x + 5, ry + 2, tCol);
@@ -844,16 +802,16 @@ public class ChatMacroOverlay extends CompatWidget {
         if (detailH > 0) {
             PunishmentHistoryStore.Entry e = snap.entries().get(selectedPhIndex);
             int dy = ly + lh + 3;
-            g.fill(x, dy, x + w, dy + detailH, 0xEE101417);
-            g.outline(x, dy, w, detailH, PanelButton.ACCENT);
-            g.text(font, PanelButton.ellipsize(font, e.type() + " -> " + e.target() + " (by " + e.actor() + ")", w - 6),
-                    x + 3, dy + 3, PunishmentHistoryStore.typeColor(e.type()));
-            g.text(font, PanelButton.ellipsize(font, "Applied: " + e.appliedRelative() + " | Exp: " + e.expiresRelative(), w - 6),
-                    x + 3, dy + 13, PanelButton.TEXT_PRIMARY);
-            g.text(font, PanelButton.ellipsize(font, "Reason: " + (e.reason().isEmpty() ? "(none)" : e.reason()), w - 6),
-                    x + 3, dy + 23, PanelButton.ACCENT_HOVER);
-            g.text(font, PanelButton.ellipsize(font, "Raw: " + e.appliedRaw() + (e.source().isEmpty() ? "" : " | " + e.source()), w - 6),
-                    x + 3, dy + 33, PanelButton.TEXT_MUTED);
+            BoxLook.well(g, x, dy, w, detailH);
+            g.fill(x + 1, dy + 1, x + 3, dy + detailH - 1, PunishmentHistoryStore.typeColor(e.type()));
+            g.text(font, BoxLook.fit(font, e.type() + " -> " + e.target() + " (by " + e.actor() + ")", w - 9),
+                    x + 6, dy + 3, PunishmentHistoryStore.typeColor(e.type()));
+            g.text(font, BoxLook.fit(font, "Applied: " + e.appliedRelative() + " | Exp: " + e.expiresRelative(), w - 9),
+                    x + 6, dy + 13, BoxLook.TEXT);
+            g.text(font, BoxLook.fit(font, "Reason: " + (e.reason().isEmpty() ? "(none)" : e.reason()), w - 9),
+                    x + 6, dy + 23, PanelButton.ACCENT_HOVER);
+            g.text(font, BoxLook.fit(font, "Raw: " + e.appliedRaw() + (e.source().isEmpty() ? "" : " | " + e.source()), w - 9),
+                    x + 6, dy + 33, BoxLook.TEXT_DIM);
         }
     }
 
@@ -896,14 +854,14 @@ public class ChatMacroOverlay extends CompatWidget {
             if (ry + rowH < ly || ry > ly + lh) continue;
             boolean sel = values.get(i).equals(AdminPresets.reason);
             boolean hov = hit(mx, my, x, ry, w - 4, rowH - 1) && my >= ly && my < ly + lh;
-            int bg = sel ? 0x55FFB347 : (hov ? 0x33FFFFFF : 0x881A2024);
-            g.fill(x, ry, x + w - 4, ry + rowH - 1, bg);
             int badgeCol = switch (reasonCategory) {
                 case 1 -> PanelButton.DANGER;
                 case 2 -> PanelButton.ACCENT;
                 case 3 -> 0xFF72D879;
                 default -> 0xFF7CC8FF;
             };
+            // The chosen reason is lit in the colour of its category.
+            BoxLook.row(g, x, ry, w - 4, rowH - 1, i, sel, hov, badgeCol);
             g.fill(x, ry, x + 2, ry + rowH - 1, badgeCol);
             g.text(font, PanelButton.ellipsize(font, labels.get(i), w - 12), x + 5, ry + 4,
                     sel ? PanelButton.ACCENT_HOVER : PanelButton.TEXT_PRIMARY);
@@ -983,7 +941,7 @@ public class ChatMacroOverlay extends CompatWidget {
             int ry = ly + i * rowH - listScroll;
             if (ry + rowH < ly || ry > ly + lh) continue;
             boolean hov = hit(mx, my, x, ry, w - 4, rowH - 1) && my >= ly && my < ly + lh;
-            g.fill(x, ry, x + w - 4, ry + rowH - 1, hov ? 0x33FFFFFF : 0x881A2024);
+            BoxLook.row(g, x, ry, w - 4, rowH - 1, i, false, hov, PanelButton.ACCENT);
             int accent = switch (intelMode) {
                 case 0 -> 0xFF7CC8FF;
                 case 1 -> 0xFFC084FC;
@@ -1023,8 +981,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int maxScroll = Math.max(0, entries.size() * rowH - (boxH - 4));
         playerScroll = Math.clamp(playerScroll, 0, maxScroll);
 
-        fillRounded(g, x - 1, y - 1, x + w + 1, y + boxH + 1, 4, 0x38FFFFFF);
-        fillRounded(g, x, y, x + w, y + boxH, 3, 0xF412161E);
+        BoxLook.panel(g, x, y, w, boxH, 0);
         if (entries.isEmpty()) {
             g.text(font, "No players/IPs yet", x + 5, y + 4, PanelButton.TEXT_MUTED);
             return;
@@ -1036,8 +993,7 @@ public class ChatMacroOverlay extends CompatWidget {
             DropdownEntry e = entries.get(i);
             boolean sel = e.value().equalsIgnoreCase(AdminPresets.targetPlayer);
             boolean hov = hit(mx, my, x + 1, ry, w - 2, rowH) && my >= y + 2 && my < y + boxH - 2;
-            if (sel) g.fill(x + 1, ry, x + w - 1, ry + rowH, 0x55FFB347);
-            else if (hov) g.fill(x + 1, ry, x + w - 1, ry + rowH, 0x33FFFFFF);
+            BoxLook.row(g, x + 1, ry, w - 2, rowH, i, sel, hov, PanelButton.ACCENT);
             int tw = e.tag().isEmpty() ? 0 : font.width(e.tag()) + 4;
             g.text(font, PanelButton.ellipsize(font, e.value(), w - tw - 10), x + 5, ry + 3,
                     sel ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
@@ -1050,32 +1006,13 @@ public class ChatMacroOverlay extends CompatWidget {
 
     private static void drawTabBtn(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                    String label, boolean active, int mx, int my) {
-        boolean hov = hit(mx, my, x, y, w, h);
-        if (active) {
-            fillRounded(g, x, y, x + w, y + h, 3, 0x28FFFFFF);
-            g.fill(x + 3, y + h - 2, x + w - 3, y + h, PanelButton.ACCENT);
-        } else if (hov) {
-            fillRounded(g, x, y, x + w, y + h, 3, 0x18FFFFFF);
-        }
-        String text = PanelButton.ellipsize(font, label, w - 4);
-        int col = active ? 0xFFF2F5FA : (hov ? 0xFFD6E0EA : 0xFF94A3B8);
-        g.text(font, text, x + (w - font.width(text)) / 2, y + (h - 8) / 2, col);
+        BoxLook.tab(g, font, x, y, w, h, label, active, hit(mx, my, x, y, w, h), PanelButton.ACCENT, 0);
     }
 
     private static void drawMiniBtn(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                     String label, boolean selected, boolean danger, int mx, int my) {
-        boolean hov = hit(mx, my, x, y, w, h);
-        int fill = danger
-                ? (selected ? 0x77E05C5C : 0x44E05C5C)
-                : (selected ? 0x55FFB347 : 0x22FFFFFF);
-        fillRounded(g, x, y, x + w, y + h, 3, fill);
-        if (hov) {
-            fillRounded(g, x, y, x + w, y + h, 3, 0x1EFFFFFF);
-        }
-        g.fill(x + 3, y, x + w - 3, y + 1, 0x1CFFFFFF);
-        String text = PanelButton.ellipsize(font, label, w - 4);
-        int col = selected ? 0xFFFFFFFF : (hov ? 0xFFFFFFFF : 0xFFE5EAF0);
-        g.text(font, text, x + (w - font.width(text)) / 2, y + (h - 8) / 2, col);
+        int base = danger ? (selected ? BoxLook.RED_LIT : BoxLook.RED) : (selected ? 0xFF8F6222 : BoxLook.BASE);
+        BoxLook.button(g, font, x, y, w, h, label, base, hit(mx, my, x, y, w, h));
     }
 
     private void restoreChatFocus() {
@@ -1098,11 +1035,8 @@ public class ChatMacroOverlay extends CompatWidget {
     }
 
     private void drawScrollbar(GuiGraphicsExtractor g, int x, int y, int h, int contentH, int maxScroll) {
-        if (maxScroll <= 0 || contentH <= 0) return;
-        int barH = Math.max(12, (int) ((h / (double) contentH) * h));
-        int barY = y + (int) ((listScroll / (double) maxScroll) * (h - barH));
-        g.fill(x, y, x + 2, y + h, 0x33FFFFFF);
-        g.fill(x, barY, x + 2, barY + barH, PanelButton.ACCENT);
+        if (contentH <= 0) return;
+        BoxLook.scrollbar(g, x, y, h, h / (double) contentH, listScroll, maxScroll, PanelButton.ACCENT);
     }
 
     private static boolean hit(double mx, double my, int x, int y, int w, int h) {

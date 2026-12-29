@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tfmadminpanel.compat.LoaderPlatform;
@@ -54,6 +55,11 @@ public final class SignBookSpyStore {
         public final List<String> history = new ArrayList<>();
         public final List<ServerAction> actions = new ArrayList<>();
         public String hoverPreview;
+        /** Where the sign is, once that's known. */
+        public RemoteSign.@Nullable Place where;
+        public Translator.@Nullable Result translation;
+        /** If it looks like another language, once {@link Translator#worthIt} looked. */
+        @Nullable Boolean foreign;
 
         public Entry(Kind kind, String player, String time, long updatedMs, String summary, String rawText,
                      boolean flagged, String flagReason, List<ServerAction> actions, String hoverPreview) {
@@ -89,9 +95,10 @@ public final class SignBookSpyStore {
     private static final Logger LOGGER = LoggerFactory.getLogger("tfmadminpanel");
     /** Follows whole conversations, so it keeps its state even when the feed is cleared. */
     private static final GroomDetector DETECTOR = new GroomDetector();
+    private static final SocialCheck SOCIALS = new SocialCheck();
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final int MAX_ENTRIES = 120;
+    private static final int MAX_ENTRIES = 600;
     private static final long GROUP_WINDOW_MS = 45_000L;
 
     private static final List<Entry> ENTRIES = new ArrayList<>();
@@ -102,6 +109,10 @@ public final class SignBookSpyStore {
     }
 
     public static void register() {
+        LoaderPlatform.onClientTick(mc -> {
+            SignBookViews.tick(mc);
+            RemoteSign.tick(mc);
+        });
         // 1) Intercept & optionally hide from main chat (always captures into our feed!)
         LoaderPlatform.onAllowGameMessage((message, overlay) -> {
             if (overlay || message == null) return true;
@@ -181,8 +192,9 @@ public final class SignBookSpyStore {
 
         long now = System.currentTimeMillis();
         GroomDetector.Verdict verdict = DETECTOR.accept(player, summary, now);
-        String flagReason = findFlagReason(summary, verdict);
-        List<String> flagDetail = verdict.detail();
+        SocialCheck.Found social = SOCIALS.accept(player, GroomDetector.addedLines(summary), now);
+        String flagReason = findFlagReason(summary, verdict, social);
+        List<String> flagDetail = detail(verdict, social);
         boolean flagged = flagReason != null;
         String time = LocalTime.now().format(TIME_FMT);
         log(time, kind + (flagged ? " " + flagReason : ""), clean, hoverPreview);
@@ -200,6 +212,9 @@ public final class SignBookSpyStore {
                 if (!actions.isEmpty()) {
                     latest.actions.clear();
                     latest.actions.addAll(actions);
+                    // It may be another sign with the same text.
+                    latest.where = null;
+                    SignBookViews.fetch(latest);
                 }
                 if (!hoverPreview.isEmpty()) {
                     latest.hoverPreview = hoverPreview;
@@ -221,7 +236,14 @@ public final class SignBookSpyStore {
         while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeLast();
         unreadCount++;
         if (flagged) unreadFlaggedCount++;
+        SignBookViews.fetch(entry);
         return entry;
+    }
+
+    /** The entry whose [View], [Before] or other button this is. */
+    static synchronized @Nullable Entry find(ClickEvent event) {
+        for (Entry e : ENTRIES) if (e.actions.stream().anyMatch(a -> a.clickEvent().equals(event))) return e;
+        return null;
     }
 
     /** Every sign and book, repeats too, in a file per day. The hover text has what the line itself cuts short. */
@@ -237,12 +259,32 @@ public final class SignBookSpyStore {
         }
     }
 
-    private static String findFlagReason(String summary, GroomDetector.Verdict verdict) {
+    private static List<String> detail(GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social) {
+        if (social == null) return verdict.detail();
+        List<String> out = new ArrayList<>(verdict.detail());
+        out.add(social.detail());
+        return out;
+    }
+
+    /** A translation can show what the checks couldn't read. It's judged by itself, outside of the conversations. */
+    static synchronized void checkTranslation(Entry entry, String translated) {
+        if (entry.flagged) return;
+        GroomDetector.Verdict verdict = new GroomDetector().accept(entry.player, translated, System.currentTimeMillis());
+        SocialCheck.Found social = SocialCheck.check(List.of(translated));
+        String reason = findFlagReason(translated, verdict, social);
+        if (reason == null) return;
+        entry.flagged = true;
+        entry.flagReason = reason;
+        entry.flagDetail = detail(verdict, social);
+    }
+
+    private static String findFlagReason(String summary, GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social) {
         // Only what the player wrote: removed lines are often someone else's.
         String text = String.join(" ", GroomDetector.addedLines(summary));
         String normalized = GroomDetector.normalize(text);
         List<String> hits = new ArrayList<>();
         if (verdict.flagged()) hits.add(verdict.reason());
+        if (social != null) hits.add(social.tag());
         if (SUS_NSFW.matcher(normalized).find()) hits.add("NSFW");
         if (SUS_THREAT.matcher(normalized).find()) hits.add("THREAT");
         if (SUS_LINK.matcher(text).find()) hits.add("LINK");

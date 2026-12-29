@@ -12,6 +12,8 @@
     "ClientPacketListenerCrashMixin",
     "ClientPacketListenerKnockbackMixin",
     "ClientPacketListenerSoundMixin",
+    "ClientPacketListenerSpyMixin",
+    "ScreenSpyClickMixin",
     "FastNameSuggestionsMixin",
     "FittingSuggestionsMixin",
     "ItemBindBlocksMixin",

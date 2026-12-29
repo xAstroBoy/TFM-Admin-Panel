@@ -41,13 +41,17 @@ public final class SafetySigns {
         public ItemStack stack(int color) {
             ItemStack stack = new ItemStack(Items.DARK_OAK_SIGN);
             Toolkit.name(stack, String.format("&#%06X&l%s", color, title));
-            List<Component> messages = new ArrayList<>();
-            for (String line : lines) messages.add(Toolkit.text(line));
-            SignText text = new SignText(List.copyOf(messages), List.copyOf(messages), glow, true);
+            SignText text = text();
             stack.set(DataComponents.SIGN_TEXT_FRONT, text);
             stack.set(DataComponents.SIGN_TEXT_BACK, text);
             stack.set(DataComponents.WAXED, Unit.INSTANCE);
             return stack;
+        }
+
+        SignText text() {
+            List<Component> messages = new ArrayList<>();
+            for (String line : lines) messages.add(Toolkit.text(line));
+            return new SignText(List.copyOf(messages), List.copyOf(messages), glow, true);
         }
     }
 
@@ -116,6 +120,11 @@ public final class SafetySigns {
         }
     }
 
+    /** The warnings against e-dating as the text of a sign's side, for putting them on a sign that's already there. */
+    public static List<SignText> datingWarnings(boolean hanging) {
+        return (hanging ? NARROW_WARNINGS : WARNINGS.signs()).stream().map(Sign::text).toList();
+    }
+
     /** The items that build the walls. */
     static TfToolkit.Section walls() {
         List<TfToolkit.Entry> walls = new ArrayList<>();
@@ -145,6 +154,12 @@ public final class SafetySigns {
             red("NO GF / BF ADS", "Creeps look", "for them, and", RED + "&lthey answer."),
             red("\"JUST ONLINE\"", "The harm is real.", "Some kids carry", RED + "&lit for life."),
             red("LAST WARNING", "Admins are here.", "Keep flirting,", RED + "&lyou're out.")));
+
+    /** For hanging signs, which only have 60 pixels a line. */
+    private static final List<Sign> NARROW_WARNINGS = List.of(
+            red("NO", RED + "&lE-DATING", "It's a game.", RED + "&lSTOP."),
+            red("KIDS", "play here.", "No dating.", RED + "&lStop it."),
+            red("HOW OLD?", "Don't ask.", "Don't tell.", RED + "&lSTOP."));
 
     private static final Group TRUTH = new Group("truth", "E-dating truth signs", 0xFF9F0A, "orange", "E-Dating Truth Wall", List.of(
             orange("THE TRUTH", ORANGE + "&lOF E-DATING", "Kids get hurt", RED + "&levery day."),

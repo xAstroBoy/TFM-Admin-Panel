@@ -14,6 +14,7 @@ import tfmadminpanel.compat.LoaderPlatform;
 import tfmadminpanel.toolkit.Toolkit;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
+import tfmadminpanel.ui.CmdSpyOverlay;
 import tfmadminpanel.ui.OverlayStack;
 import tfmadminpanel.ui.PanelButton;
 import tfmadminpanel.ui.PunishmentHudOverlay;
@@ -46,6 +47,8 @@ public final class TfmAdminPanel implements ClientModInitializer {
         CreativeKillCheck.register();
         IpLookupService.register();
         SignBookSpyStore.register();
+        CmdSpyStore.register();
+        JoinNames.register();
         PunishmentHistoryStore.register();
         PunishmentLog.register();
         SmartPhLookup.register();
@@ -61,7 +64,10 @@ public final class TfmAdminPanel implements ClientModInitializer {
         bindsKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.binds", InputConstants.UNKNOWN.getValue(), CATEGORY));
         guardKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.kbguard", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
-        LoaderPlatform.onHudRender(SignBookOverlay::renderPinned);
+        LoaderPlatform.onHudRender(g -> {
+            SignBookOverlay.renderPinned(g);
+            CmdSpyOverlay.renderPinned(g);
+        });
 
         LoaderPlatform.onScreenInit((mc, screen, w, h, addWidget) -> {
             if (screen instanceof PauseScreen) {
@@ -84,6 +90,11 @@ public final class TfmAdminPanel implements ClientModInitializer {
                     PunishmentHudOverlay ph = new PunishmentHudOverlay(w, h);
                     addWidget.accept(ph);
                     overlays.add(ph);
+                }
+                if (AdminPresets.get().cmdSpyOverlayEnabled) {
+                    CmdSpyOverlay cs = new CmdSpyOverlay(w, h);
+                    addWidget.accept(cs);
+                    overlays.add(cs);
                 }
                 if (!overlays.isEmpty()) {
                     OverlayStack.attach(screen, overlays);

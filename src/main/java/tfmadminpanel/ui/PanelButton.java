@@ -3,15 +3,16 @@ package tfmadminpanel.ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import tfmadminpanel.compat.CompatButton;
 
-/** Sleek dark-slate & warm-amber button with smooth hover transitions. */
+/** Button, toggle or tab in the look of the boxes. Amber when chosen, red when dangerous. */
 public class PanelButton extends CompatButton {
     public static final int TEXT_PRIMARY = 0xFFF4F5EF;
     public static final int TEXT_MUTED = 0xFF939B93;
@@ -24,12 +25,16 @@ public class PanelButton extends CompatButton {
     public static final int BORDER = 0x7C68706A;
     public static final int BORDER_STRONG = 0xD7FFB347;
 
+    /** Button that is chosen, or a toggle that is on. */
+    public static final int LIT = 0xFF8F6222;
+
     private final Runnable action;
     private Runnable rightClickAction;
     private boolean selected;
     private boolean danger;
-    private float hoverAmount;
-    private long lastFrameMs;
+    private boolean tab;
+    private ItemStack icon;
+    private boolean hasTooltip;
 
     public PanelButton(int x, int y, int w, int h, Component text, Runnable action) {
         super(x, y, w, h, text);
@@ -55,6 +60,24 @@ public class PanelButton extends CompatButton {
         return this;
     }
 
+    /** Draws it as a tab: only the chosen one is raised. */
+    public PanelButton tab() {
+        this.tab = true;
+        return this;
+    }
+
+    /** Item shown before the label, or instead of it when the label doesn't fit. */
+    public PanelButton icon(ItemStack icon) {
+        this.icon = icon;
+        return this;
+    }
+
+    @Override
+    public void setTooltip(@Nullable Tooltip tooltip) {
+        hasTooltip = tooltip != null;
+        super.setTooltip(tooltip);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && rightClickAction != null && active && visible
@@ -73,48 +96,41 @@ public class PanelButton extends CompatButton {
 
     @Override
     protected void extractButton(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        boolean hovered = highlighted();
-        long now = Util.getMillis();
-        float dt = lastFrameMs == 0 ? 0.016f : Math.min(0.1f, (now - lastFrameMs) / 1000f);
-        lastFrameMs = now;
-        float target = hovered && active ? 1f : 0f;
-        hoverAmount += (target - hoverAmount) * Math.min(1f, dt * 14f);
-
-        float t = Math.clamp(hoverAmount, 0f, 1f);
-        int bg = lerpColor(selected ? SURFACE_SELECTED : SURFACE, SURFACE_HOVER, t);
-        g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), bg);
-        g.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + 2, 0x22FFFFFF);
-
-        int accent = danger ? DANGER : ACCENT;
-        int accentHover = danger ? 0xFFFF888D : ACCENT_HOVER;
-        int border = lerpColor(selected ? (danger ? DANGER : BORDER_STRONG) : BORDER, accentHover, t);
-        g.outline(getX(), getY(), getWidth(), getHeight(), border);
-        if (selected || t > 0.05f) {
-            int a = (int) (Math.max(selected ? 1f : 0f, t) * 255) & 0xFF;
-            g.fill(getX() + 1, getY() + 2, getX() + 3, getY() + getHeight() - 2, (a << 24) | (accent & 0x00FFFFFF));
-        }
-
+        boolean hovered = highlighted() && active;
         Font font = Minecraft.getInstance().font;
-        String label = ellipsize(font, getMessage().getString(), getWidth() - 6);
-        int color = hovered ? accentHover : (selected ? accent : TEXT_PRIMARY);
-        g.text(font, label, getX() + (getWidth() - font.width(label)) / 2, getY() + (getHeight() - 8) / 2, color);
+        int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+        String label = getMessage().getString();
+        int accent = danger ? 0xFFE05260 : ACCENT;
+        boolean cut;
+        if (icon != null) {
+            // The label goes beside the icon only when all of it fits.
+            int textW = font.width(label);
+            boolean named = w >= 16 + 3 + textW + 8;
+            int left = x + (w - (named ? 16 + 3 + textW : 16)) / 2;
+            if (tab) BoxLook.tab(g, font, x, y, w, h, "", selected, hovered, accent, 0);
+            else BoxLook.button(g, x, y, w, h, base(), hovered);
+            g.fakeItem(icon, left, y + (h - 16) / 2 - (tab ? 1 : 0));
+            if (named) g.text(font, label, left + 19, y + (h - 8) / 2, !tab || selected || hovered ? BoxLook.TEXT : BoxLook.TEXT_DIM);
+            cut = !named;
+        } else {
+            if (tab) BoxLook.tab(g, font, x, y, w, h, label, selected, hovered, accent, 0);
+            else BoxLook.button(g, font, x, y, w, h, label, base(), hovered);
+            cut = font.width(label) > w - 1;
+        }
+        // A label that was cut short is shown in full on hover.
+        if (cut && !hasTooltip && isHovered()) g.setTooltipForNextFrame(font, getMessage(), mouseX, mouseY);
+    }
+
+    private int base() {
+        if (!active) return BoxLook.OFF;
+        if (danger) return selected ? BoxLook.RED_LIT : BoxLook.RED;
+        return selected ? LIT : BoxLook.BASE;
     }
 
     public static String ellipsize(Font font, String s, int maxW) {
         if (maxW <= 4) return "";
         if (font.width(s) <= maxW) return s;
         return font.plainSubstrByWidth(s, Math.max(0, maxW - font.width("..."))) + "...";
-    }
-
-    private static int lerpColor(int a, int b, float t) {
-        if (t <= 0f) return a;
-        if (t >= 1f) return b;
-        int aa = (a >>> 24) & 0xFF, ar = (a >>> 16) & 0xFF, ag = (a >>> 8) & 0xFF, ab = a & 0xFF;
-        int ba = (b >>> 24) & 0xFF, br = (b >>> 16) & 0xFF, bg = (b >>> 8) & 0xFF, bb = b & 0xFF;
-        return ((int) Mth.lerp(t, aa, ba) << 24)
-                | ((int) Mth.lerp(t, ar, br) << 16)
-                | ((int) Mth.lerp(t, ag, bg) << 8)
-                | (int) Mth.lerp(t, ab, bb);
     }
 
     @Override

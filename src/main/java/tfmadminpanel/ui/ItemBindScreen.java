@@ -38,6 +38,12 @@ public class ItemBindScreen extends CompatScreen {
     private static final List<String> SNEAK = List.of("any", "yes", "no");
     private static final Pattern VARIABLE = Pattern.compile("\\{([a-z0-9]+)}");
 
+    /** Gap around the window, height of its title bar, where things start inside it, and how far up the bottom buttons are. */
+    private static final int EDGE = 3;
+    private static final int HEAD = 19;
+    private static final int PAD = EDGE + 4;
+    private static final int BAR = 24;
+
     private record Template(String name, Bind bind) {
     }
 
@@ -94,6 +100,10 @@ public class ItemBindScreen extends CompatScreen {
     private int actionOffset;
     private String actionsLabel = "";
     private int labelX, actionsLabelY, variablesLabelY;
+    /** Where the buttons in the title bar start, so the title stops before them. */
+    private int headerLeft;
+    /** Frame of the text area, when the binds are shown as text. */
+    private @Nullable PanelArea textFrame;
 
     private Component status = Component.empty();
     private int statusColor;
@@ -186,22 +196,29 @@ public class ItemBindScreen extends CompatScreen {
     protected void init() {
         if (!loaded && minecraft.player != null) load(minecraft.player.getMainHandItem());
         actionBoxes.clear();
-        addRenderableWidget(PanelButton.of(width - 52, height - 22, 46, 18, Component.literal("Close"), this::onClose));
+        textFrame = null;
+        int barY = height - BAR;
+        headerLeft = width - PAD;
+        addRenderableWidget(PanelButton.of(width - PAD - 46, barY, 46, 18, Component.literal("Close"), this::onClose));
         if (item.isEmpty()) return;
 
-        addRenderableWidget(PanelButton.of(width - 142, 4, 66, 16, Component.literal("Binds"), () -> setRaw(false)).selected(!raw));
-        addRenderableWidget(PanelButton.of(width - 72, 4, 66, 16, Component.literal("Text"), () -> setRaw(true)).selected(raw));
+        // In the title bar: the two ways to see the binds.
+        headerLeft = width - EDGE - 3 - 46 - 3 - 46;
+        addRenderableWidget(PanelButton.of(headerLeft, EDGE + 3, 46, 13, Component.literal("Binds"), () -> setRaw(false)).selected(!raw))
+                .setTooltip(Tooltip.create(Component.literal("Edit the binds with buttons")));
+        addRenderableWidget(PanelButton.of(headerLeft + 49, EDGE + 3, 46, 13, Component.literal("Text"), () -> setRaw(true)).selected(raw))
+                .setTooltip(Tooltip.create(Component.literal("All binds as text, to edit or share")));
 
-        PanelButton save = addRenderableWidget(PanelButton.of(6, height - 22, 46, 18, Component.literal("Save"), this::save)).selected(changed || blocked);
+        PanelButton save = addRenderableWidget(PanelButton.of(PAD, barY, 46, 18, Component.literal("Save"), this::save)).selected(changed || blocked);
         save.setTooltip(Tooltip.create(Component.literal(scope == Scope.ITEM ? "Saves these on the item. Anyone with this mod can use it."
                 : "Saves these on your computer. Nobody else can see or use them.")));
-        buildScope(56, Math.min(200, width - 148 - 56));
-        addRenderableWidget(PanelButton.of(width - 144, height - 22, 42, 18, Component.literal("Copy"), () -> {
+        buildScope(PAD + 50, Math.min(200, width - PAD - 142 - (PAD + 50)));
+        addRenderableWidget(PanelButton.of(width - PAD - 138, barY, 42, 18, Component.literal("Copy"), () -> {
             if (!commitRaw()) return;
             minecraft.keyboardHandler.setClipboard(asTag().toString());
             show("Copied all binds", true);
         }));
-        addRenderableWidget(PanelButton.of(width - 98, height - 22, 42, 18, Component.literal("Paste"), () -> {
+        addRenderableWidget(PanelButton.of(width - PAD - 92, barY, 42, 18, Component.literal("Paste"), () -> {
             CompoundTag pasted = parse(minecraft.keyboardHandler.getClipboard());
             if (pasted == null) return;
             List<Bind> read = ItemBinds.read(pasted);
@@ -232,7 +249,7 @@ public class ItemBindScreen extends CompatScreen {
         if (canBeOnItem() || ItemBinds.bindId(item) != null) scopes.add(Scope.ID);
         if (name != null) scopes.add(Scope.NAME);
         scopes.add(Scope.TYPE);
-        PanelButton button = PanelButton.of(x, height - 22, w, 18, Component.literal("For: " + switch (scope) {
+        PanelButton button = PanelButton.of(x, height - BAR, w, 18, Component.literal("For: " + switch (scope) {
             case ITEM -> "this item (shareable)";
             case ID -> "this item (only you)";
             case NAME -> name;
@@ -253,7 +270,10 @@ public class ItemBindScreen extends CompatScreen {
     }
 
     private void buildRaw() {
-        MultiLineEditBox box = addRenderableWidget(MultiLineEditBox.builder().setX(6).setY(38).build(font, width - 12, height - 38 - 28, Component.literal("Binds as text")));
+        int w = width - PAD * 2, h = height - 38 - BAR - 6;
+        PanelArea area = textFrame = new PanelArea(PAD, 38, w, h);
+        MultiLineEditBox box = addRenderableWidget(area.hold(MultiLineEditBox.builder().setX(PAD).setY(38).setShowBackground(false)
+                .build(font, w, h, Component.literal("Binds as text"))));
         box.setCharacterLimit(65536);
         box.setValue(rawText);
         box.setValueListener(text -> {
@@ -264,63 +284,65 @@ public class ItemBindScreen extends CompatScreen {
     }
 
     private void buildBinds() {
-        int top = 26, bottom = height - 28;
-        int listW = Math.clamp(width / 3, 110, 190);
+        int top = 25, bottom = height - BAR - 6;
+        int listW = listW();
         int buttonW = (listW - 12) / 4;
         if (pane == Pane.TRIGGERS && selected < binds.size()) {
             Bind bind = binds.get(selected);
-            PanelScrollList<Trigger> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 16, (g, t, i, x, y, w, h, hovered) -> {
-                if (t == bind.trigger) g.fill(x, y, x + w, y + h, 0x55FFB347);
-                else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-                g.text(font, PanelButton.ellipsize(font, t.label, w - 8), x + 4, y + 4, t == bind.trigger ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
-            }, (t, i, lx) -> {
-                bind.trigger = t;
-                pane = Pane.BINDS;
-                changed = true;
-                rebuildWidgets();
-            });
+            PanelScrollList<Trigger> shown = new PanelScrollList<>(PAD, top, listW, bottom - top - 20, 16, (g, t, i, x, y, w, h, hovered) ->
+                    g.text(font, BoxLook.fit(font, t.label, w - 10), x + 5, y + 4, t == bind.trigger ? PanelButton.ACCENT_HOVER : BoxLook.TEXT),
+                    (t, i, lx) -> {
+                        bind.trigger = t;
+                        pane = Pane.BINDS;
+                        changed = true;
+                        rebuildWidgets();
+                    });
+            shown.picked((t, i) -> t == bind.trigger);
             shown.setEntries(List.of(Trigger.values()));
             addRenderableWidget(shown);
         } else if (pane == Pane.IDEAS) {
-            PanelScrollList<Template> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 24, (g, t, i, x, y, w, h, hovered) -> {
-                if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-                g.text(font, PanelButton.ellipsize(font, t.name(), w - 8), x + 4, y + 3, PanelButton.ACCENT);
-                g.text(font, PanelButton.ellipsize(font, summary(t.bind()), w - 8), x + 4, y + 13, PanelButton.TEXT_MUTED);
+            PanelScrollList<Template> shown = new PanelScrollList<>(PAD, top, listW, bottom - top - 20, 24, (g, t, i, x, y, w, h, hovered) -> {
+                g.text(font, BoxLook.fit(font, t.name(), w - 10), x + 5, y + 3, PanelButton.ACCENT);
+                g.text(font, BoxLook.fit(font, summary(t.bind()), w - 10), x + 5, y + 13, BoxLook.TEXT_DIM);
             }, (t, i, lx) -> addBind(t.bind().copy()));
             shown.setEntries(TEMPLATES);
             addRenderableWidget(shown);
         } else {
-            PanelScrollList<Bind> shown = new PanelScrollList<>(6, top, listW, bottom - top - 20, 24, (g, b, i, x, y, w, h, hovered) -> {
-                if (i == selected) g.fill(x, y, x + w, y + h, 0x55FFB347);
-                else if (hovered) g.fill(x, y, x + w, y + h, 0x28FFFFFF);
-                g.text(font, PanelButton.ellipsize(font, b.trigger.label, w - 8), x + 4, y + 3, i == selected ? PanelButton.ACCENT : PanelButton.TEXT_PRIMARY);
-                g.text(font, PanelButton.ellipsize(font, summary(b), w - 8), x + 4, y + 13, PanelButton.TEXT_MUTED);
+            PanelScrollList<Bind> shown = new PanelScrollList<>(PAD, top, listW, bottom - top - 20, 24, (g, b, i, x, y, w, h, hovered) -> {
+                g.text(font, BoxLook.fit(font, b.trigger.label, w - 10), x + 5, y + 3, i == selected ? PanelButton.ACCENT_HOVER : BoxLook.TEXT);
+                g.text(font, BoxLook.fit(font, summary(b), w - 10), x + 5, y + 13, BoxLook.TEXT_DIM);
             }, (b, i, lx) -> {
                 selected = i;
                 actionOffset = 0;
                 rebuildWidgets();
             });
+            shown.picked((b, i) -> i == selected);
             shown.setEntries(binds);
             addRenderableWidget(shown);
         }
         int by = bottom - 16;
-        tip(PanelButton.of(6, by, buttonW, 16, Component.literal("+"), () -> addBind(Bind.of(Trigger.HIT_PLAYER, ""))), "New bind");
-        tip(PanelButton.of(6 + buttonW + 4, by, buttonW, 16, Component.literal("Copy"), () -> {
+        tip(PanelButton.of(PAD, by, buttonW, 16, Component.literal("+"), () -> addBind(Bind.of(Trigger.HIT_PLAYER, ""))), "New bind");
+        tip(PanelButton.of(PAD + buttonW + 4, by, buttonW, 16, Component.literal("Copy"), () -> {
             if (selected < binds.size()) addBind(binds.get(selected).copy());
         }), "Duplicate the selected bind");
-        tip(PanelButton.of(6 + 2 * (buttonW + 4), by, buttonW, 16, Component.literal("Del"), () -> {
+        tip(PanelButton.of(PAD + 2 * (buttonW + 4), by, buttonW, 16, Component.literal("Del"), () -> {
             if (selected >= binds.size()) return;
             binds.remove(selected);
             selected = Math.max(0, selected - 1);
             changed = true;
             rebuildWidgets();
         }).danger(true), "Remove the selected bind");
-        tip(PanelButton.of(6 + 3 * (buttonW + 4), by, listW - 3 * (buttonW + 4), 16, Component.literal("Ideas"), () -> {
+        tip(PanelButton.of(PAD + 3 * (buttonW + 4), by, listW - 3 * (buttonW + 4), 16, Component.literal("Ideas"), () -> {
             pane = pane == Pane.IDEAS ? Pane.BINDS : Pane.IDEAS;
             rebuildWidgets();
         }).selected(pane == Pane.IDEAS),"Ready-made binds to start from");
 
-        if (selected < binds.size()) buildEditor(binds.get(selected), listW + 14, top, width - listW - 20, bottom);
+        int editorX = PAD + listW + 8;
+        if (selected < binds.size()) buildEditor(binds.get(selected), editorX, top, width - PAD - editorX, bottom);
+    }
+
+    private int listW() {
+        return Math.clamp(width / 3, 110, 190);
     }
 
     private void tip(PanelButton button, String text) {
@@ -395,7 +417,7 @@ public class ItemBindScreen extends CompatScreen {
         lastAction = Math.min(lastAction, rows - 1);
         for (int i = 0; i < rows; i++) {
             int index = actionOffset + i;
-            EditBox box = addRenderableWidget(new EditBox(font, x, y + i * 18, w, 16, Component.literal("Action " + (index + 1))));
+            EditBox box = addRenderableWidget(new PanelField(font, x, y + i * 18, w, 16, Component.literal("Action " + (index + 1))));
             box.setMaxLength(32767);
             if (index == 0) box.setHint(Component.literal("/command, chat: text, wait 1s or @copy text").withStyle(ChatFormatting.DARK_GRAY));
             box.setValue(index < bind.actions.size() ? bind.actions.get(index) : "");
@@ -535,28 +557,43 @@ public class ItemBindScreen extends CompatScreen {
 
     @Override
     protected void extractScreen(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        g.fillGradient(0, 0, width, height, 0xD80E1113, 0xE61D2020);
-        extractWidgets(g, mouseX, mouseY, partialTick);
+        // The window: title bar with the item, and a line above the bottom buttons.
+        g.fill(0, 0, width, height, 0xA0000000);
+        BoxLook.panel(g, EDGE, EDGE, width - EDGE * 2, height - EDGE * 2, 0);
+        BoxLook.header(g, font, EDGE, EDGE, width - EDGE * 2, HEAD, item, "", PanelButton.ACCENT);
+        BoxLook.divider(g, PAD, height - BAR - 4, width - PAD * 2);
+        int titleX = EDGE + 22, titleW = headerLeft - titleX - 4;
         if (item.isEmpty()) {
-            g.centeredText(font, Component.literal("Hold the item you want to bind, then open this again."), width / 2, height / 2 - 4, PanelButton.TEXT_PRIMARY);
+            g.text(font, title, titleX, EDGE + 5, BoxLook.TEXT);
+            extractWidgets(g, mouseX, mouseY, partialTick);
+            g.centeredText(font, Component.literal("Hold the item you want to bind, then open this again."), width / 2, height / 2 - 4, BoxLook.TEXT);
             return;
         }
-        g.item(item, 6, 4);
-        String heading = title.getString() + ": " + item.getHoverName().getString() + (changed ? " (unsaved)" : "");
-        g.text(font, PanelButton.ellipsize(font, blocked ? "Someone else bound this. Save to use it" : heading, width - 176),
-                26, 8, blocked ? PanelButton.DANGER : PanelButton.ACCENT);
-        if (raw) {
-            g.text(font, "All binds as text, to edit or share", 6, 27, PanelButton.TEXT_MUTED);
-        } else if (selected < binds.size()) {
-            g.text(font, actionsLabel, labelX, actionsLabelY, PanelButton.TEXT_MUTED);
-            g.text(font, "Click to insert", labelX, variablesLabelY, PanelButton.TEXT_MUTED);
-        } else {
-            g.text(font, "Press + for a new bind, or Ideas for ready-made ones.", Math.clamp(width / 3, 110, 190) + 14, 32, PanelButton.TEXT_MUTED);
-        }
         if (System.currentTimeMillis() < statusUntil) {
-            int w = font.width(status), y = height - 38;
-            g.fill(width / 2 - w / 2 - 4, y - 2, width / 2 + w / 2 + 4, y + 10, 0xE0000000);
-            g.centeredText(font, status, width / 2, y, statusColor);
+            // The last message takes the place of the title for a moment.
+            BoxLook.light(g, titleX + 1, EDGE + 6, statusColor);
+            g.text(font, BoxLook.fit(font, status.getString(), titleW - 11), titleX + 11, EDGE + 5, statusColor);
+        } else if (blocked) {
+            g.text(font, BoxLook.fit(font, "Someone else bound this. Save to use it", titleW), titleX, EDGE + 5, PanelButton.DANGER);
+        } else {
+            String mark = changed ? "  unsaved" : "";
+            String heading = BoxLook.fit(font, title.getString() + ": " + item.getHoverName().getString(), titleW - font.width(mark));
+            g.text(font, heading, titleX, EDGE + 5, BoxLook.TEXT);
+            g.text(font, mark, titleX + font.width(heading), EDGE + 5, PanelButton.ACCENT);
+        }
+        if (!raw) BoxLook.dividerDown(g, PAD + listW() + 3, EDGE + HEAD, height - BAR - 4 - EDGE - HEAD);
+        if (textFrame != null) textFrame.extract(g, mouseX, mouseY);
+        extractWidgets(g, mouseX, mouseY, partialTick);
+
+        if (raw) {
+            g.text(font, "All binds as text, to edit or share", PAD, 27, BoxLook.TEXT_DIM);
+        } else if (selected < binds.size()) {
+            g.text(font, actionsLabel, labelX, actionsLabelY, BoxLook.TEXT_DIM);
+            g.text(font, "Click to insert", labelX, variablesLabelY, BoxLook.TEXT_DIM);
+        } else {
+            int room = width - PAD * 2 - listW() - 8;
+            String help = "Press + for a new bind, or Ideas for ready-made ones.";
+            g.text(font, font.width(help) <= room ? help : "Press + or Ideas to start.", PAD + listW() + 8, 32, BoxLook.TEXT_DIM);
         }
     }
 }

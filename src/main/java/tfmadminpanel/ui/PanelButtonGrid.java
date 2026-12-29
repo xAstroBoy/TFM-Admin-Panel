@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import tfmadminpanel.compat.CompatRenderable;
 
 import java.util.List;
@@ -20,7 +21,9 @@ public class PanelButtonGrid extends CompatRenderable implements GuiEventListene
     private final List<Item> items;
     private double scroll;
     private boolean focused;
+    private boolean barDrag;
 
+    private static final int BAR_W = 4;
     private static final int BTN_H = 20;
     private static final int GAP = 4;
     private static final int ROW_STEP = BTN_H + GAP;
@@ -62,39 +65,57 @@ public class PanelButtonGrid extends CompatRenderable implements GuiEventListene
 
             boolean hov = mouseX >= bx && mouseX < bx + cellW
                     && mouseY >= Math.max(y, by) && mouseY < Math.min(y + h, by + BTN_H);
-            int bg = item.selected() ? PanelButton.SURFACE_SELECTED
-                    : (hov ? PanelButton.SURFACE_HOVER : PanelButton.SURFACE);
-            g.fill(bx, by, bx + cellW, by + BTN_H, bg);
-            g.fill(bx + 1, by + 1, bx + cellW - 1, by + 2, 0x22FFFFFF);
-
-            int accent = item.danger() ? PanelButton.DANGER : PanelButton.ACCENT;
-            int border = (item.selected() || hov) ? accent : PanelButton.BORDER;
-            g.outline(bx, by, cellW, BTN_H, border);
-            if (item.selected() || hov) {
-                g.fill(bx + 1, by + 2, bx + 3, by + BTN_H - 2, accent);
+            // Red for what needs a second click, amber while it waits for that click.
+            int base = item.danger() ? (item.selected() ? BoxLook.RED_LIT : BoxLook.RED)
+                    : (item.selected() ? PanelButton.LIT : BoxLook.BASE);
+            BoxLook.button(g, font, bx, by, cellW, BTN_H, item.label(), base, hov);
+            // A label that was cut short is shown in full on hover.
+            if (hov && font.width(item.label()) > cellW - 1) {
+                g.setTooltipForNextFrame(font, Component.literal(item.label()), mouseX, mouseY);
             }
-
-            String text = PanelButton.ellipsize(font, item.label(), cellW - 8);
-            int colTxt = hov ? (item.danger() ? 0xFFFF888D : PanelButton.ACCENT_HOVER)
-                    : (item.selected() ? accent : PanelButton.TEXT_PRIMARY);
-            g.text(font, text, bx + (cellW - font.width(text)) / 2, by + (BTN_H - 8) / 2, colTxt);
         }
         g.disableScissor();
 
         if (hasBar) {
-            int barX = x + w - 4;
-            g.fill(barX, y, barX + 3, y + h, 0x33FFFFFF);
-            int contentH = totalContentH();
-            int barH = Math.max(18, (int) ((h / (double) contentH) * h));
-            int barY = y + (int) ((scroll / maxScroll()) * (h - barH));
-            g.fill(barX, barY, barX + 3, barY + barH, PanelButton.ACCENT);
+            BoxLook.scrollbar(g, x + w - BAR_W, y, BAR_W, h, h / (double) totalContentH(), scroll, maxScroll(),
+                    barDrag || overBar(mouseX, mouseY) ? PanelButton.ACCENT_HOVER : PanelButton.ACCENT);
         }
+    }
+
+    private boolean overBar(double mx, double my) {
+        return maxScroll() > 0 && mx >= x + w - BAR_W - 1 && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** Puts the middle of the bar under the mouse. */
+    private void dragBarTo(double my) {
+        int barH = BoxLook.thumb(h, h / (double) totalContentH());
+        if (h <= barH) return;
+        scroll = Math.clamp((my - y - barH / 2.0) / (h - barH), 0.0, 1.0) * maxScroll();
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!barDrag) return false;
+        dragBarTo(event.y());
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        boolean was = barDrag;
+        barDrag = false;
+        return was;
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         if (mx < x || mx >= x + w || my < y || my >= y + h) return false;
+        if (overBar(mx, my)) {
+            barDrag = true;
+            dragBarTo(my);
+            return true;
+        }
         boolean hasBar = maxScroll() > 0;
         int innerW = w - (hasBar ? 7 : 0);
         int cellW = (innerW - (cols - 1) * GAP) / cols;

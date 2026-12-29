@@ -41,7 +41,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private static final int ROW_H = 18;
     private static final int FOOTER_H = 22;
     private static final int MAX_VISIBLE_ROWS = 10;
-    private static final float[] SCALES = {0.65F, 0.75F, 0.85F, 1.0F};
+    private static final int ACCENT = 0xFF8C6EFF;
 
     private static final ItemStack BOOK_ICON = new ItemStack(Items.ENCHANTED_BOOK);
 
@@ -90,21 +90,11 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private static float uiScale() {
         if (!isExpanded()) return 1.0F;
         float s = AdminPresets.get().phHudScale;
-        return (s < 0.5F || s > 1.25F) ? 0.85F : s;
+        return BoxLook.crisp((s < 0.5F || s > 1.25F) ? 0.85F : s);
     }
 
     private static float nextScale(int delta) {
-        float cur = uiScale();
-        int best = 0;
-        float bestDiff = Float.MAX_VALUE;
-        for (int i = 0; i < SCALES.length; i++) {
-            float diff = Math.abs(SCALES[i] - cur);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                best = i;
-            }
-        }
-        return SCALES[(best + delta + SCALES.length) % SCALES.length];
+        return BoxLook.nextScale(uiScale(), delta);
     }
 
     private double toLocalX(double sx) {
@@ -185,19 +175,9 @@ public final class PunishmentHudOverlay extends CompatWidget {
         if (!isExpanded()) {
             int count = snap.entries().size();
             boolean hov = effMouseX >= x && effMouseX < x + COMPACT_SIZE && effMouseY >= y && effMouseY < y + COMPACT_SIZE;
-            int bg = highPts ? 0xEB2D1418 : (hov ? 0xEB22262E : 0xDE16191F);
-            int border = highPts ? 0xFFE05260 : (count > 0 ? 0xFF8C6EFF : (hov ? 0xFF4A5568 : 0xFF2D333D));
-            fillRounded(g, x, y, x + COMPACT_SIZE, y + COMPACT_SIZE, 4, bg);
-            drawRoundedBorder(g, x, y, COMPACT_SIZE, COMPACT_SIZE, border);
-            g.fakeItem(BOOK_ICON, x + 5, y + 5);
-
+            BoxLook.tile(g, x, y, COMPACT_SIZE, BOOK_ICON, ACCENT, hov, highPts);
             if (count > 0) {
-                String badge = String.valueOf(Math.min(count, 99));
-                int bw = Math.max(10, font.width(badge) + 4);
-                int bx = x + COMPACT_SIZE - bw + 2;
-                int by = y - 2;
-                fillRounded(g, bx, by, bx + bw, by + 10, 2, highPts ? 0xFFD93848 : 0xFF6B4FE0);
-                g.text(font, badge, bx + (bw - font.width(badge)) / 2, by + 1, 0xFFFFFFFF, false);
+                BoxLook.badge(g, font, x, y, COMPACT_SIZE, String.valueOf(Math.min(count, 99)), highPts ? 0xFFD93848 : 0xFF6B4FE0);
             }
 
             if (hov) {
@@ -224,37 +204,29 @@ public final class PunishmentHudOverlay extends CompatWidget {
             g.pose().translate(-x, -y);
         }
 
-        // CoreProtect-matching dark charcoal panel
-        fillRounded(g, x, y, x + w, y + h, 3, 0xEE14161A);
-        drawRoundedBorder(g, x, y, w, h, 0xFF2B303A);
-
-        // Header bar (draggable)
-        g.fill(x + 1, y + 1, x + w - 1, y + HEADER_H, 0xFF191C22);
-        g.fill(x + 1, y + HEADER_H, x + w - 1, y + HEADER_H + 1, 0xFF262B34);
-
+        BoxLook.panel(g, x, y, w, h, 0);
         String headerName = snap.target().isBlank() ? "PH" : ("PH · " + snap.target());
         int collapseX = x + w - 16;
         int clearX = collapseX - 31;
         int scaleX = clearX - 29;
         int bookX = scaleX - 49;
 
-        int maxTitleW = Math.max(40, bookX - (x + 6) - (pts.isEmpty() ? 4 : font.width(pts) + 12));
-        String clippedTitle = font.plainSubstrByWidth(headerName, maxTitleW);
-        g.text(font, clippedTitle, x + 6, y + 5, 0xFFF0F4F8, false);
+        int maxTitleW = Math.max(40, bookX - (x + 22) - (pts.isEmpty() ? 4 : font.width(pts) + 14));
+        String clippedTitle = PanelButton.ellipsize(font, headerName, maxTitleW);
+        BoxLook.header(g, font, x, y, w, HEADER_H, BOOK_ICON, clippedTitle, ACCENT);
         if (!pts.isEmpty()) {
-            int px = x + 6 + font.width(clippedTitle) + 5;
-            int pw = font.width(pts) + 6;
-            fillRounded(g, px, y + 3, px + pw, y + 16, 2, highPts ? 0xFF6E1E28 : 0xFF262D38);
-            g.text(font, pts, px + 3, y + 5, highPts ? 0xFFFF7A85 : 0xFFB8C4D4, false);
+            int px = x + 22 + font.width(clippedTitle) + 5;
+            BoxLook.field(g, px, y + 3, font.width(pts) + 6, 13, highPts, false, BoxLook.RED_LIT);
+            g.text(font, pts, px + 3, y + 6, highPts ? 0xFFFF7A85 : BoxLook.TEXT_DIM);
         }
 
         boolean takeoverOn = AdminPresets.get().phBookTakeover;
         String scaleStr = Math.round(s * 100) + "%";
         drawPillBtn(g, font, bookX, y + 3, 46, 13, takeoverOn ? "Book:HUD" : "Book:Off",
-                takeoverOn ? 0xFF2E2A5C : 0xFF2B313B, mx, my);
-        drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, 0xFF282E38, mx, my);
-        drawPillBtn(g, font, clearX, y + 3, 29, 13, "Clear", 0xFF3E242A, mx, my);
-        drawPillBtn(g, font, collapseX, y + 3, 13, 13, "-", 0xFF2B313B, mx, my);
+                takeoverOn ? 0xFF54479A : BoxLook.BASE, mx, my);
+        drawPillBtn(g, font, scaleX, y + 3, 27, 13, scaleStr, BoxLook.BASE, mx, my);
+        drawPillBtn(g, font, clearX, y + 3, 29, 13, "Clear", BoxLook.RED, mx, my);
+        drawPillBtn(g, font, collapseX, y + 3, 13, 13, "-", BoxLook.BASE, mx, my);
 
         // Filter tabs
         int tabY = y + HEADER_H + 1;
@@ -264,15 +236,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
             int tx = x + 4 + i * tabW;
             boolean active = (filterMode == i);
             boolean thov = hit(mx, my, tx, tabY, tabW - 2, TAB_H);
-            if (active) {
-                g.fill(tx, tabY, tx + tabW - 2, tabY + TAB_H, 0x26FFFFFF);
-                g.fill(tx + 2, tabY + TAB_H - 2, tx + tabW - 4, tabY + TAB_H, i == 1 ? 0xFFE05260 : 0xFF8C6EFF);
-            } else if (thov) {
-                g.fill(tx, tabY, tx + tabW - 2, tabY + TAB_H, 0x16FFFFFF);
-            }
-            int col = active ? 0xFFF2F5FA : (thov ? 0xFFD2DBE6 : 0xFF8C97A8);
-            int tw = font.width(filters[i]);
-            g.text(font, filters[i], tx + (tabW - 2 - tw) / 2, tabY + 3, col, false);
+            BoxLook.tab(g, font, tx, tabY + 1, tabW - 2, TAB_H - 1, filters[i], active, thov, i == 1 ? 0xFFE05260 : ACCENT, 0);
         }
 
         // Column header: Type | By | Reason | When
@@ -307,7 +271,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
                 boolean rev = isRevoked(e);
                 boolean rowHov = hit(mx, my, x + 4, ry, w - 8, ROW_H);
                 int rowBg = sel ? 0xFF272B42
-                        : (rowHov ? 0xFF222730 : ((i % 2 == 0) ? 0xFF181B22 : 0xFF14171D));
+                        : (rowHov ? 0xFF343C48 : ((i % 2 == 0) ? 0xFF1C2028 : 0xFF14171D));
                 g.fill(x + 4, ry, x + w - 4, ry + ROW_H - 1, rowBg);
                 int accent = rev ? 0xFF666F7D : PunishmentHistoryStore.typeColor(e.type());
                 g.fill(x + 4, ry, x + 6, ry + ROW_H - 1, sel ? 0xFF8C6EFF : accent);
@@ -333,6 +297,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
                 }
                 ry += ROW_H;
             }
+            BoxLook.scrollbar(g, x + w - 3, listY, footerY - listY - 1, MAX_VISIBLE_ROWS / (double) entries.size(), scrollOffset, maxScroll, ACCENT);
         }
 
         // Bottom action bar: Revoke | TPO | Alts | IP | Copy | .txt
@@ -353,21 +318,19 @@ public final class PunishmentHudOverlay extends CompatWidget {
         int txtW = availW - revW - tpoW - altsW - ipW - copyW - gap * 5;
 
         String revLbl = (sel != null && sel.number() > 0) ? ("Rev #" + sel.number()) : "Revoke";
-        drawPillBtn(g, font, bx, btnY, revW, btnH, revLbl, sel != null ? 0xFF4A2530 : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, revW, btnH, revLbl, sel != null ? BoxLook.RED : BoxLook.OFF, mx, my);
         bx += revW + gap;
-        drawPillBtn(g, font, bx, btnY, tpoW, btnH, "TPO", !target.isBlank() ? 0xFF1F543D : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, tpoW, btnH, "TPO", !target.isBlank() ? 0xFF2A6B50 : BoxLook.OFF, mx, my);
         bx += tpoW + gap;
-        drawPillBtn(g, font, bx, btnY, altsW, btnH, "Alts", !target.isBlank() ? 0xFF2D3958 : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, altsW, btnH, "Alts", !target.isBlank() ? 0xFF54479A : BoxLook.OFF, mx, my);
         bx += altsW + gap;
-        drawPillBtn(g, font, bx, btnY, ipW, btnH, "IP", !target.isBlank() ? 0xFF1E4454 : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, ipW, btnH, "IP", !target.isBlank() ? 0xFF28606F : BoxLook.OFF, mx, my);
         bx += ipW + gap;
-        drawPillBtn(g, font, bx, btnY, copyW, btnH, "Copy", sel != null ? 0xFF2D333E : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, copyW, btnH, "Copy", sel != null ? BoxLook.BASE : BoxLook.OFF, mx, my);
         bx += copyW + gap;
-        drawPillBtn(g, font, bx, btnY, txtW, btnH, ".txt", !snap.entries().isEmpty() ? 0xFF284632 : 0xFF232730, mx, my);
+        drawPillBtn(g, font, bx, btnY, txtW, btnH, ".txt", !snap.entries().isEmpty() ? BoxLook.BASE : BoxLook.OFF, mx, my);
 
-        // Resize grip
-        g.fill(x + w - 8, y + h - 3, x + w - 2, y + h - 2, 0xFF4F5A6B);
-        g.fill(x + w - 5, y + h - 6, x + w - 2, y + h - 5, 0xFF4F5A6B);
+        BoxLook.grip(g, x + w, y + h, resizing ? ACCENT : 0xFF7E8B9D);
 
         g.pose().popMatrix();
 
@@ -645,26 +608,6 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     private static void drawPillBtn(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h,
                                     String label, int bg, int mx, int my) {
-        boolean hov = hit(mx, my, x, y, w, h);
-        fillRounded(g, x, y, x + w, y + h, 2, hov ? (bg | 0x202020) : bg);
-        int tw = font.width(label);
-        g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, 0xFFEAF0F8, false);
-    }
-
-    private static void fillRounded(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int r, int color) {
-        if (r <= 1 || x1 - x0 < r * 2 || y1 - y0 < r * 2) {
-            g.fill(x0, y0, x1, y1, color);
-            return;
-        }
-        g.fill(x0 + 1, y0, x1 - 1, y1, color);
-        g.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
-        g.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
-    }
-
-    private static void drawRoundedBorder(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        g.fill(x + 1, y, x + w - 1, y + 1, color);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, color);
-        g.fill(x, y + 1, x + 1, y + h - 1, color);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+        BoxLook.button(g, font, x, y, w, h, label, bg, hit(mx, my, x, y, w, h));
     }
 }

@@ -7,16 +7,21 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 ## Features
 
 - **ChatPatches Right-Click Integration (optional):**
-  - **`Copy / Utils`** (Aqua): 1-click Copy IP (supports multi-IP `/ips` outputs), **`IP Lookup (ISP/Org/VPN)`**, **`Open IPLocation.net`**, Copy `/24` & `/16` ranges, Copy UUID, Copy User (resolves real username behind `/nick`), Copy/Fill Command, Copy/TP Coords, Copy URL, and Copy Clean Line.
-  - **`TFM: <target>`** (Gold):
-    - **`Check Creative Kill (/whois)`**: runs `/whois <player>` and flags Creative/God-mode killing with prefill-only punish buttons (automatically targets the killer on PvP kill messages).
-    - **`Smart PH (User+IPs)`**: runs `/ph <user> 1`, resolves all IPs via `/ips` (online) or `/seen` (offline), and runs `/ph <ip> 1` on each IP.
-    - **`Smart Alts (User+IPs)`** & **`Smart /seen <IPs>`**.
-    - **`IP Lookup (ISP/Org/VPN)`**: async factual lookup via `ip-api.com` + `proxycheck.io` (Location, ISP, Org, ASN, VPN/Proxy/Hosting/Mobile flags, Risk score, plus `[IPLocation]`, `[IPInfo]`, `[Scamalytics]`, `[AbuseIPDB]` links).
-    - **`TP (/tpo)`**, **`InvSee (/openinv)`**, **`EnderSee (/openender)`**.
-  - **`Noob: <target>`** (Gold, prefill-only): compact duration dropdown (`5m`, `30m`, `1h`, `6h`, `24h`) that pastes `/noob -rb <player> <time> ` into chat without auto-sending or auto-filling a reason.
-  - **`Danger: <target>`** (Red, prefill-only): `/gtfo -s`, `/noob -rb`, `/smite`, `/banname`, `/unban`, `/unban -r`, and `/banip <r24>` — always pastes into chat, never auto-sends.
+  - Look-ups, teleports and copies run on a click. Anything that changes a player goes into chat on a click and runs with `Shift` + click; the hover shows the exact command. Rows that don't fit the line are left out.
+  - **`Copy`**: also the clean text, IPs, coordinates and the line as `/tellraw`.
+  - **`<player>`**: `History` (`/ph` on the name and each IP), `Alts`, `Seen on IPs`, `/whois`, `/seen`, `/findip`, `/baninfo`, reports, and `IP info` via `ip-api.com` + `proxycheck.io` (location, provider, VPN/proxy flags, risk score). On a kill line also `Kill check` for creative or god mode.
+  - **`Go to`**: teleport, bring here, spectate, inventory, ender chest, an offline player's last place, and coordinates on the line.
+  - **`Warn`** and **`Smite`**: your own words or a usual reason. `Smite 2/3` is today's count.
+  - **`Mute & hold`**: mute, shush, block commands, freeze, cage, lock up and strikes, with their undos.
+  - **`Ban`**: `/noob`, kick, `/gtfo`, IP and name bans, `Undo my last ban` and unbans.
+  - **`More`**: CoreProtect look-up, rollback and restore for that player, title, premium check, reports, deop and others.
+  - Join and leave lines have `Ban name` near the top, command spy lines `Command`, and Sign Spy lines the server's own buttons.
+- **Bad names:** join and leave messages of players with an inappropriate name get a `[Ban Name]` button. Red is a sure one and bans on a click, yellow only fills chat. Shortly after you join, red names already online are listed once.
+- **Command Spy box (`Extras` tab, optional):** shows what `/cmdspy` prints in a box of its own beside chat.
 - **Sign & Book Spy Extractor Drawer:**
+  - Click an entry to open it at any distance, also after the server's own button ran out. `Edit sign` takes you to the sign and opens it, and warnings about e-dating can be put on it.
+  - `SOCIAL` marks a contact that was shared (Discord, Snapchat, phone number and so on), `SOCIAL?` one that was asked for.
+  - `Translate` puts a sign or book into your game's language. Only when you click it, and only the text without its writer's name and contacts is sent, to `mymemory.translated.net`.
   - Collects SignSpy & BookSpy messages in a compact draggable `Sign/Book` pill in the Chat screen, while preserving server `[View]` / `[Read]` actions and hover previews. With `Hide:ON`, they stay out of main chat, but only while the panel is open on screen.
   - Every sign and book is saved to `config/tfmadminpanel/signspy/<date>.log`, and hidden ones still go to the game's log. `Copy all` copies the whole tab.
   - Thumbtack button in the `Sign/Book` header pins it to the HUD so it stays on screen after chat is closed (display only; open chat to interact).
