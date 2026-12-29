@@ -6,7 +6,7 @@ license="MIT"
 modId="tfmadminpanel"
 version="${version}"
 displayName="TFM Admin Panel"
-authors="xAstroBoy"
+authors="xAstroBoy, Charamander22"
 description='''Client-side TotalFreedom admin command panel, chat macro dock, Smart PH/Alts/Seen lookup, coord click-to-TP, and Eagler bot detector.'''
 
 [[dependencies.tfmadminpanel]]
