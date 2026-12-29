@@ -86,6 +86,10 @@ public final class AdminPresets {
         public boolean crashGuard = false;
         /** Whether suggestions in chat wait for Tab instead of showing while typing. */
         public boolean suggestionsOnTab = false;
+        /** The single signs in the toolkit tab, one of {@link tfmadminpanel.toolkit.Toolkit#SINGLE_SIGNS}. */
+        public String singleSigns = "both";
+        /** Whether the toolkit tab has the shulker boxes with kits. */
+        public boolean toolkitKits = false;
         /** Hashes of binds on items that were allowed before binds moved to this computer, see {@link ItemBinds#mayRun}. */
         public List<String> trustedBinds = new ArrayList<>();
 

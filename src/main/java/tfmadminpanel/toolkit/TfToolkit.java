@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
+import tfmadminpanel.AdminPresets;
 import tfmadminpanel.BanUndo;
 import tfmadminpanel.ItemBinds;
 import tfmadminpanel.TfmAdminPanel;
@@ -338,9 +339,11 @@ final class TfToolkit {
 
     // ---------------------------------------------------------------- the words above
 
-    /** The sections with tools, then those with written signs. */
+    /** The sign walls, the sections with tools, then those with written signs. */
     private static List<Section> withSigns(Section... tools) {
-        List<Section> all = new ArrayList<>(List.of(tools));
+        List<Section> all = new ArrayList<>();
+        all.add(SafetySigns.walls());
+        all.addAll(List.of(tools));
         for (SafetySigns.Group group : SafetySigns.GROUPS) all.add(group.section());
         return List.copyOf(all);
     }
@@ -402,7 +405,7 @@ final class TfToolkit {
     }
 
     /** The game's item with this id, or another one in a version that doesn't have it. */
-    private static Item item(String id, Item otherwise) {
+    static Item item(String id, Item otherwise) {
         return BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(id)).orElse(otherwise);
     }
 
@@ -427,6 +430,15 @@ final class TfToolkit {
         return box;
     }
 
+    /** The sections without the single signs of a wall. Signs that have no wall of their own stay. */
+    private static List<Section> withoutSingleSigns() {
+        List<Section> sections = new ArrayList<>(SECTIONS);
+        for (SafetySigns.Group group : SafetySigns.GROUPS) {
+            if (group.wallName() != null) sections.removeIf(section -> section.title().equals(group.title()));
+        }
+        return sections;
+    }
+
     /**
      * Fills the tab.
      *
@@ -434,18 +446,32 @@ final class TfToolkit {
      * @param out     adds an item
      */
     static void add(BiConsumer<String, Integer> divider, Consumer<ItemStack> out) {
+        String signs = AdminPresets.get().singleSigns;
+        List<Section> sections = "hidden".equals(signs) ? withoutSingleSigns() : SECTIONS;
         Map<String, ItemStack> byName = new LinkedHashMap<>();
         Map<Section, List<ItemStack>> stacks = new LinkedHashMap<>();
-        for (Section section : SECTIONS) {
+        for (Section section : sections) {
             List<ItemStack> list = new ArrayList<>();
             for (Entry tool : section.tools()) {
                 ItemStack stack = tool.stack(section.color());
+                if ("front".equals(signs) && tool instanceof SafetySigns.Sign) stack.remove(DataComponents.SIGN_TEXT_BACK);
                 list.add(stack);
                 byName.put(stack.getHoverName().getString(), stack);
             }
             stacks.put(section, list);
         }
 
+        // The sign walls come first in the tab, before the kits.
+        for (Section section : sections) {
+            divider.accept(section.title(), section.color());
+            stacks.get(section).forEach(out);
+            if (section == sections.getFirst() && AdminPresets.get().toolkitKits) addKits(divider, out, sections, stacks, byName);
+        }
+    }
+
+    /** The shulker boxes: the first tools, the kits, and one for each section. */
+    private static void addKits(BiConsumer<String, Integer> divider, Consumer<ItemStack> out, List<Section> sections, Map<Section, List<ItemStack>> stacks,
+                                Map<String, ItemStack> byName) {
         divider.accept("Kits", 0xFDD835);
         out.accept(box("red", "&c&lTF Admin Toolkit", OLD.values().stream().map(tool -> tool.stack(0)).toList(),
                 "Contains 25 TFM Ban Hammers, BanIP Axes & Admin Wands", "Change what a tool does with Bind Command in the item editor",
@@ -459,13 +485,9 @@ final class TfToolkit {
             }
             out.accept(box(kit.box(), String.format("&#%06X&l%s", kit.color(), kit.name()), tools, kit.about(), tools.size() + " tools"));
         }
-        for (Section section : SECTIONS) {
+        for (Section section : sections) {
             List<ItemStack> tools = stacks.get(section);
             out.accept(box(section.box(), String.format("&#%06X&lAll of %s", section.color(), section.title()), tools, "Everything in this section", tools.size() + " tools"));
-        }
-        for (Section section : SECTIONS) {
-            divider.accept(section.title(), section.color());
-            stacks.get(section).forEach(out);
         }
     }
 

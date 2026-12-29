@@ -39,9 +39,9 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - An item bound by someone else first lists what it would run, with one click on `[Allow]`. The same binds are only asked about once.
   - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you, and lose their bind when dropped.
 - **TF Admin Toolkit (creative tab, needs [Infinity Item Editor](https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn)):**
-  - Ready-made tools that run TotalFreedom commands when you hit or use them: bans, rollbacks, lookups, lag cleanup, chat and more, sorted by what they do, plus shulker boxes with kits for common situations. Anything that affects the whole server needs `Shift`.
+  - Ready-made tools that run TotalFreedom commands when you hit or use them: bans, rollbacks, lookups, lag cleanup, chat and more, sorted by what they do, plus shulker boxes with kits for common situations (hidden until you turn on `Toolkit Kits` in the `Extras` tab). Anything that affects the whole server needs `Shift`.
   - `Shift` + right-click with a ban tool undoes the last ban made with it, the way it was made: silently, with builds put back, or with the strike removed. Click again for the one before. `Undo Last Ban` does this for any ban you made since the game started, typed ones too.
-  - Written signs with the server's rules, warnings about e-dating and tips against sharing private details, one by one or as a whole wall that one click builds. In the admin world it asks for a second click.
+  - Written signs with the server's rules, warnings about e-dating and tips against sharing private details, one by one or as a whole wall that one click builds. In the admin world it asks for a second click. `Single Signs` (`Extras` tab) chooses if signs you place one by one have text on both sides or only on the front, or hides them so the tab only has the walls and the `Good to know signs`.
   - Only the tab needs Infinity Item Editor. The tools and wall builders themselves work for anyone with this mod.
 - **Instant command suggestions:**
   - `Chat Suggestions` (`Extras` tab) chooses if the list pops up while you type (default) or only when you press `Tab`.

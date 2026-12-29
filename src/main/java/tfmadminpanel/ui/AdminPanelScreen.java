@@ -21,6 +21,7 @@ import tfmadminpanel.ServerFeed;
 import tfmadminpanel.TfmCommands;
 import tfmadminpanel.TfmCommands.CmdEntry;
 import tfmadminpanel.compat.CompatScreen;
+import tfmadminpanel.toolkit.Toolkit;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -969,6 +970,27 @@ public class AdminPanelScreen extends CompatScreen {
             rebuildWidgets();
         }).selected(data.suggestionsOnTab)).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
                 "ON TAB: the list in chat opens when you press Tab.\nWHILE TYPING: it pops up by itself, like in the normal game.")));
+
+        // What the TF Admin Toolkit tab shows, if it's there.
+        if (Toolkit.hasTab()) {
+            y += 22;
+            addRenderableWidget(PanelButton.of(x, y, half, 18, Component.literal("Toolkit Kits: " + (data.toolkitKits ? "SHOWN" : "HIDDEN")), () -> {
+                Toolkit.toggleKits();
+                rebuildWidgets();
+            }).selected(data.toolkitKits)).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                    "The shulker boxes with sets of tools in the TF Admin Toolkit tab.")));
+            addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Single Signs: " + switch (data.singleSigns) {
+                case "front" -> "FRONT ONLY";
+                case "hidden" -> "HIDDEN";
+                case null, default -> "BOTH SIDES";
+            }), () -> {
+                Toolkit.nextSingleSigns();
+                rebuildWidgets();
+            }).selected(!"both".equals(data.singleSigns))).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                    "The signs in the TF Admin Toolkit tab that you place one by one.\n"
+                            + "BOTH SIDES: the text is on the front and the back.\nFRONT ONLY: the back stays empty.\n"
+                            + "HIDDEN: the tab only has the sign walls and the Good to know signs.")));
+        }
         y += 24;
 
         // Show or hide each chat panel.

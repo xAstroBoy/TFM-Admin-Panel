@@ -49,11 +49,16 @@ public final class SafetySigns {
         }
     }
 
-    /** The item that builds all signs of a group at once. */
-    record Wall(String id, String name, int signs) implements TfToolkit.Entry {
+    /**
+     * The item that builds all signs of a group at once.
+     *
+     * @param color of its name
+     * @param dye   the color of the banner it looks like, as in the item's id
+     */
+    record Wall(String id, String name, int color, String dye, int signs) implements TfToolkit.Entry {
         @Override
-        public ItemStack stack(int color) {
-            ItemStack stack = new ItemStack(Items.DARK_OAK_HANGING_SIGN);
+        public ItemStack stack(int section) {
+            ItemStack stack = new ItemStack(TfToolkit.item(dye + "_banner", Items.DARK_OAK_HANGING_SIGN));
             Toolkit.name(stack, String.format("&#%06X&l%s", color, name));
             CompoundTag data = new CompoundTag();
             data.putString(WALL_KEY, id);
@@ -83,17 +88,23 @@ public final class SafetySigns {
         }
 
         TfToolkit.Section section() {
-            List<TfToolkit.Entry> entries = new ArrayList<>();
-            if (wallName != null) entries.add(new Wall(id, wallName, onWall().size()));
-            entries.addAll(signs);
-            return new TfToolkit.Section(title, color, box, List.copyOf(entries));
+            return new TfToolkit.Section(title, color, box, List.copyOf(signs));
         }
+    }
+
+    /** The items that build the walls. */
+    static TfToolkit.Section walls() {
+        List<TfToolkit.Entry> walls = new ArrayList<>();
+        for (Group group : GROUPS) {
+            if (group.wallName() != null) walls.add(new Wall(group.id(), group.wallName(), group.color(), group.box(), group.onWall().size()));
+        }
+        return new TfToolkit.Section("Sign walls", 0xFFD700, "yellow", List.copyOf(walls));
     }
 
     private static final String RED = "&#FF3B30", PALE = "&#FFD9D6", ORANGE = "&#FF9F0A", CREAM = "&#FFEBC8", YELLOW = "&#FFE620", ICE = "&#D6F0FF",
             VIOLET = "&#C77DFF", LILAC = "&#F0E0FF", GREEN = "&#5CE65C", MINT = "&#E0FFE0";
 
-    private static final Group WARNINGS = new Group("warnings", "E-dating warning signs", 0xFF3B30, "red", "Warning Wall", List.of(
+    private static final Group WARNINGS = new Group("warnings", "E-dating warning signs", 0xFF3B30, "red", "E-Dating Warning Wall", List.of(
             red("NO E-DATING", "This is a game,", "not a dating app.", RED + "&lSTOP."),
             red("NOBODY HERE", RED + "&lIS YOUR DATE", "You have no idea", "who they are."),
             red("THINK FIRST", "That \"cute\" name", "could be a child.", RED + "&lWalk away."),
@@ -105,7 +116,7 @@ public final class SafetySigns {
             red("\"JUST ONLINE\"", "The harm is real.", "Some kids carry", RED + "&lit for life."),
             red("LAST WARNING", "Admins are here.", "Keep flirting,", RED + "&lyou're out.")));
 
-    private static final Group TRUTH = new Group("truth", "E-dating truth signs", 0xFF9F0A, "orange", "Truth Wall", List.of(
+    private static final Group TRUTH = new Group("truth", "E-dating truth signs", 0xFF9F0A, "orange", "E-Dating Truth Wall", List.of(
             orange("THE TRUTH", ORANGE + "&lOF E-DATING", "Kids get hurt", RED + "&levery day."),
             orange("WHO IS IT?", "Could be 14.", "Could be 45.", RED + "&lYou can't tell."),
             orange("A SKIN", ORANGE + "&lIS NOT A FACE", "Anyone can wear", "any skin."),
@@ -126,7 +137,7 @@ public final class SafetySigns {
      * Two things that really happened on the server, a row each: someone who went after a 12-year-old's accounts, and
      * someone who asked a kid for their address. No names, accounts or places.
      */
-    private static final Group REAL = new Group("real", "Real case signs", 0xC77DFF, "purple", "Real Case Wall", List.of(
+    private static final Group REAL = new Group("real", "Real case signs", 0xC77DFF, "purple", "E-Dating Real Case Wall", List.of(
             purple("REAL CASE", "This happened", "on this server.", RED + "&lTo a kid."),
             purple("\"BE FRIENDS?\"", "Not one minute", "later: \"do u use", "Instagram?\""),
             purple("\"SHARE IT, IF", VIOLET + "&lUR COMFY\"", "Sounds kind.", RED + "&lIt's pressure."),
