@@ -169,6 +169,8 @@ public final class ChatMenuActions {
             }
             case "forget" -> PunishmentLog.forgetSmite(p);
             case "clear" -> PunishmentLog.clear(p);
+            case "takecoins" -> CoinShare.start(p, true, mc.hasShiftDown());
+            case "paycoins" -> CoinShare.start(p, false, mc.hasShiftDown());
             case "undo" -> BanUndo.undo(mc, null);
             case "tellraw" -> copyTellraw(mc, false);
             case "tellrawfull" -> copyTellraw(mc, true);

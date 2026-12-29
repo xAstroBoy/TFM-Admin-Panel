@@ -326,6 +326,14 @@ public final class ChatMenu {
             entries.add(ask("Clear inventory", "lava_bucket", Tone.STRONG, "/clearinventory " + p));
             entries.add(ask("Deop", "stick", Tone.MILD, "/deop " + p));
             entries.add(ask("Undisguise", "leather_helmet", Tone.MILD, "/undisguiseplayer " + p));
+            entries.gap();
+            entries.add(run("Wallet", "gold_nugget", "/wallet " + p));
+            entries.add(act("Take and share", "hopper", Tone.STRONG, "takecoins",
+                    "Takes all coins in " + p + "'s wallet, then you pay everyone online\nThey get a share back too. Can't be undone"
+                            + "\nClick: put in chat\nShift+click: run now"));
+            entries.add(act("Make them share", "sunflower", Tone.STRONG, "paycoins",
+                    "Makes " + p + " pay all their coins to everyone online\nYou get a share too. Can't be undone"
+                            + "\nClick: put in chat\nShift+click: run now"));
         }
         entries.gap();
         entries.add(act("Set as target", "compass", Tone.PLAIN, "target", "Makes " + p + " the player the panel's buttons act on"));

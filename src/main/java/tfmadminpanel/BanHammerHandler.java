@@ -53,6 +53,7 @@ public final class BanHammerHandler {
 
     public static void register() {
         BanUndo.register();
+        CoinShare.register();
         LoaderPlatform.registerBanHammerCommand(
                 BanHammerHandler::cmdStatus,
                 BanHammerHandler::cmdToggle,
