@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Supports two ways to run commands on a hit player:
  * <ol>
  *   <li><b>Bound items</b>: see {@link ItemBinds}. The older {@code custom_data.tfm_tool} and
- *       {@code custom_data.tfm_cmd} (e.g. from Infinity Item Editor's TF Admin Toolkit) are read as well.</li>
+ *       {@code custom_data.tfm_cmd} (e.g. from the first tools of the TF Admin Toolkit) are read as well.</li>
  *   <li><b>Client-side Whack Mode</b> ({@code /banhammer whack} + {@code /banhammer cmd <cmd>}):
  *       whacking any player runs/prefills the configured command on the hit player.</li>
  * </ol>

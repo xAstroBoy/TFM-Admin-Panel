@@ -6,5 +6,15 @@
   "key.tfmadminpanel.binds": "Edit Item Binds",
   "gui.tfmadminpanel.binds": "Item Binds",
   "gui.tfmadminpanel.title": "TFM Admin Panel",
-  "gui.tfmadminpanel.escape": "TFM Admin"
+  "gui.tfmadminpanel.escape": "TFM Admin",
+  "itemGroup.tfmadminpanel.toolkit": "TF Admin Toolkit",
+  "gui.tfmadminpanel.signwall.creative": "You need creative mode for that",
+  "gui.tfmadminpanel.signwall.done": "Wall finished: %s signs. They're waxed, so nobody can rewrite them",
+  "gui.tfmadminpanel.signwall.stopped": "The wall stopped halfway: that needs creative mode",
+  "gui.tfmadminpanel.signwall.missing": "%s of %s blocks and signs are missing: someone was in the way, you were too far away, or the server refused them",
+  "gui.tfmadminpanel.signwall.adminworld": "This is the admin world! Click again if you really want the wall here",
+  "gui.tfmadminpanel.signwall.noroom": "A chest or another block that holds something is in the way. Move it or pick another spot",
+  "gui.tfmadminpanel.signwall.far": "Too far away: click a block closer to you",
+  "gui.tfmadminpanel.signwall.close": "You're standing in the way: click a block a bit further from you",
+  "gui.tfmadminpanel.signwall.ceiling": "Click the ground or the side of a wall"
 }

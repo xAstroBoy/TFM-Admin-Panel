@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tfmadminpanel.compat.CompatWidget;
 import tfmadminpanel.compat.LoaderPlatform;
+import tfmadminpanel.toolkit.Toolkit;
 import tfmadminpanel.ui.AdminPanelScreen;
 import tfmadminpanel.ui.ChatMacroOverlay;
 import tfmadminpanel.ui.OverlayStack;
@@ -51,6 +52,8 @@ public final class TfmAdminPanel {
         BotDetector.register();
         InappBuildDetector.register();
         BanHammerHandler.register();
+        ReportCleaner.register();
+        Toolkit.register();
         bindsKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.binds", InputConstants.UNKNOWN.getValue(), CATEGORY));
         guardKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.kbguard", InputConstants.UNKNOWN.getValue(), CATEGORY));
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));

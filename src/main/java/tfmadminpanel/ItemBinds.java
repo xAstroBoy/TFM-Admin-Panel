@@ -531,7 +531,7 @@ public final class ItemBinds {
         }
     }
 
-    /** Binds of ready-made tools, such as those in Infinity Item Editor's toolkit tab. */
+    /** Binds of ready-made tools: those of the toolkit. */
     private static final Set<String> READY_MADE = new HashSet<>();
     /** The binds the last warning was about. */
     private static @Nullable String waiting;
@@ -546,7 +546,7 @@ public final class ItemBinds {
         return READY_MADE.contains(hash) || AdminPresets.get().trustedBinds.contains(hash);
     }
 
-    /** Lets the binds in this custom_data run without asking. Infinity Item Editor calls this for its own tools. */
+    /** Lets the binds in this custom_data run without asking. Older versions of Infinity Item Editor call this too, when the toolkit was in there. */
     public static void addReadyMade(CompoundTag customData) {
         READY_MADE.add(hash(read(customData)));
     }

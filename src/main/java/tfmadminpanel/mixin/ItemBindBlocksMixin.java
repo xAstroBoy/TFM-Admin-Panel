@@ -22,8 +22,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import tfmadminpanel.ItemBinds;
 import tfmadminpanel.ItemBinds.Target;
 import tfmadminpanel.ItemBinds.Trigger;
+import tfmadminpanel.toolkit.SignWall;
 
-/** Punching, breaking, placing and using, for {@link ItemBinds}. Hitting players and mobs is in MultiPlayerGameModeMixin. */
+/** Punching, breaking, placing and using, for {@link ItemBinds} and {@link SignWall}.Hitting players and mobs is in MultiPlayerGameModeMixin. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class ItemBindBlocksMixin {
     @Unique
@@ -65,6 +66,11 @@ public abstract class ItemBindBlocksMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private void tfm$useOnBlock(LocalPlayer player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
         tfm$placingAt = null;
+        InteractionResult wall = SignWall.click(player, hand, hit);
+        if (wall != null) {
+            cir.setReturnValue(wall);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (hand != InteractionHand.MAIN_HAND || mc.level == null) return;
         if (ItemBinds.fire(Trigger.USE_BLOCK, Target.of(hit.getBlockPos(), mc.level.getBlockState(hit.getBlockPos()), hit.getDirection()))) {
