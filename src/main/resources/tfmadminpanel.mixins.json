@@ -16,6 +16,7 @@
     "ItemBindBlocksMixin",
     "ItemBindSwingMixin",
     "MultiPlayerGameModeMixin",
+    "SentCommandsMixin",
     "SkyRendererNullGuardMixin",
     "CommandColorMixin",
     "SuggestionsOnTabMixin",

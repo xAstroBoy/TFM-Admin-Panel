@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.ItemLore;
+import tfmadminpanel.BanUndo;
 import tfmadminpanel.ItemBinds;
 import tfmadminpanel.TfmAdminPanel;
 
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -83,6 +85,7 @@ final class TfToolkit {
                 lore.add(line(what.how() + ": " + shown.getFirst() + (what.fill() ? " (finish it in chat)" : ""), ChatFormatting.DARK_GRAY));
                 for (String more : shown.subList(1, shown.size())) lore.add(line("  then " + more, ChatFormatting.DARK_GRAY));
             }
+            does.stream().flatMap(what -> what.actions().stream()).map(BanUndo::hint).filter(Objects::nonNull).findFirst().ifPresent(undo -> lore.add(undoLine(undo)));
             return made(item, String.format("&#%06X&l%s", color, name), data(), lore);
         }
     }
@@ -100,6 +103,8 @@ final class TfToolkit {
             root.put("tfm_tool", tool);
             List<Component> lore = new ArrayList<>();
             for (String text : about) lore.add(line(text, ChatFormatting.GRAY));
+            String undo = BanUndo.hint(cmd);
+            if (undo != null) lore.add(undoLine(undo));
             lore.add(line("NBT: custom_data.tfm_tool.cmd = \"" + cmd + "\"", ChatFormatting.DARK_GRAY));
             return made(item, name, root, lore);
         }
@@ -173,7 +178,7 @@ final class TfToolkit {
 
             section("Unban & release", 0x43A047, "lime",
                     old("unban {player}"), old("unban -r {player}"),
-                    tool("totem_of_undying", "Undo Last Ban", "For the last player you used a tool on, builds included", clickType("/unban -r {target}")),
+                    tool("totem_of_undying", "Undo Last Ban", "Your last ban, whatever you made it with", click("@undoban")),
                     tool("map", "Unban by Name", "Puts the command in chat", clickType("/unban").noShift(), clickType("/unban -r").shift()),
                     tool("shears", "Cut Loose", "Out of lockup, cage and freeze at once", hit("/lockup off {player}", "/cage -s {player}", "/freeze {player} off")),
                     tool("honey_bottle", "Clean Slate", "Clears their strikes", hit("/strikes clear {player}")),
@@ -379,8 +384,14 @@ final class TfToolkit {
         return Component.literal(text).withStyle(style -> style.withItalic(false).withColor(color));
     }
 
+    /** Ban tools do this without a bind for it, see {@link BanUndo}. */
+    private static Component undoLine(String commands) {
+        return line("Shift + right-click: undo its last ban (" + commands + ")", ChatFormatting.GREEN);
+    }
+
     /** An action as the tooltip shows it. */
     private static String readable(String action) {
+        if (action.equals("@undoban")) return "undo it, again for the one before";
         String text = action.replace("{player}", "<player>").replace("{self}", "<you>").replace("{target}", "<last target>").replace("{random}", "<someone random>")
                 .replace("{reason}", "<reason>").replace("{entity}", "<mob>").replace("{ip}", "<their IP>").replace("{range24}", "<their /24 range>")
                 .replace("{uuid}", "<UUID>");
@@ -461,6 +472,8 @@ final class TfToolkit {
         for (Section section : SECTIONS) {
             for (Entry entry : section.tools()) if (entry instanceof Tool tool) ItemBinds.addReadyMade(tool.data());
         }
+        // Undo Last Ban as it was before, for those who still carry it.
+        ItemBinds.addReadyMade(tool("totem_of_undying", "Undo Last Ban", "", clickType("/unban -r {target}")).data());
     }
 
     private TfToolkit() {

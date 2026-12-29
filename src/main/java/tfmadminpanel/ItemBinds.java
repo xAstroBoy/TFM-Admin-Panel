@@ -640,6 +640,12 @@ public final class ItemBinds {
         if (player == null || !AdminPresets.get().banHammerEnabled) return false;
         Found found = find(player.getMainHandItem());
         List<Bind> binds = found.binds();
+        if (undoes(binds, trigger, player)) {
+            // Once per click, however long the button is held.
+            if (!useTaken) BanUndo.undo(mc, hash(binds));
+            useTaken = true;
+            return true;
+        }
         if (binds.stream().noneMatch(b -> matches(b, trigger, player))) return false;
         if (!mayRun(found)) {
             askToAllow(player, found.binds());
@@ -655,10 +661,20 @@ public final class ItemBinds {
             Long last = LAST_FIRED.get(key);
             if (last != null && now - last < bind.cooldownMs) continue;
             LAST_FIRED.put(key, now);
-            run(mc, player, bind, target);
+            run(mc, player, bind, target, binds);
         }
         if (stop && trigger.use) useTaken = true;
         return stop;
+    }
+
+    /** If this is Shift + right-click with a ready-made or older ban tool that has no other use for it: that undoes its last ban. */
+    private static boolean undoes(List<Bind> binds, Trigger trigger, LocalPlayer player) {
+        return trigger.use && player.isShiftKeyDown() && undoesBans(binds, trigger) && isTool(binds);
+    }
+
+    static boolean undoesBans(List<Bind> binds, Trigger trigger) {
+        return binds.stream().noneMatch(b -> b.trigger == trigger && b.sneak.equals("yes"))
+                && binds.stream().anyMatch(b -> b.actions.stream().anyMatch(action -> BanUndo.bans(stripSlash(action))));
     }
 
     /** Lists everything someone else's item would run, with a button to allow it. */
@@ -688,7 +704,7 @@ public final class ItemBinds {
         player.sendSystemMessage(message);
     }
 
-    private static void run(Minecraft mc, LocalPlayer player, Bind bind, Target target) {
+    private static void run(Minecraft mc, LocalPlayer player, Bind bind, Target target, List<Bind> all) {
         String name = target.playerName();
         List<String> resolved = new ArrayList<>();
         try {
@@ -704,6 +720,7 @@ public final class ItemBinds {
             return;
         }
         if (name != null) AdminPresets.targetPlayer = name;
+        for (String action : resolved) if (BanUndo.bans(stripSlash(action))) BanUndo.expect(hash(all), stripSlash(action));
 
         // Shift swaps between running and filling, unless the bind already uses Shift for something.
         boolean flip = bind.trigger.player && bind.sneak.equals("any") && player.isShiftKeyDown();
@@ -771,6 +788,10 @@ public final class ItemBinds {
 
     private static void runInternal(Minecraft mc, String action) {
         String[] parts = action.split("\\s+", 2);
+        if (parts[0].equalsIgnoreCase("@undoban")) {
+            BanUndo.undo(mc, null);
+            return;
+        }
         String argument = parts.length > 1 ? parts[1] : AdminPresets.targetPlayer;
         if (argument == null || argument.isBlank()) {
             overlay(mc.player, parts[0] + " needs a player, such as " + parts[0] + " {player}", ChatFormatting.RED);

@@ -40,6 +40,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Items bound with older versions (`tfm_tool` / `tfm_cmd` in `custom_data`) keep working without asking, whoever gave them to you, and lose their bind when dropped.
 - **TF Admin Toolkit (creative tab, needs [Infinity Item Editor](https://github.com/xAstroBoy/Infinity-Item-Editor-Reborn)):**
   - Ready-made tools that run TotalFreedom commands when you hit or use them: bans, rollbacks, lookups, lag cleanup, chat and more, sorted by what they do, plus shulker boxes with kits for common situations. Anything that affects the whole server needs `Shift`.
+  - `Shift` + right-click with a ban tool undoes the last ban made with it, the way it was made: silently, with builds put back, or with the strike removed. Click again for the one before. `Undo Last Ban` does this for any ban you made since the game started, typed ones too.
   - Written signs with the server's rules, warnings about e-dating and tips against sharing private details, one by one or as a whole wall that one click builds. In the admin world it asks for a second click.
   - Only the tab needs Infinity Item Editor. The tools and wall builders themselves work for anyone with this mod.
 - **Instant command suggestions:**

@@ -52,6 +52,7 @@ public final class BanHammerHandler {
     }
 
     public static void register() {
+        BanUndo.register();
         LoaderPlatform.registerBanHammerCommand(
                 BanHammerHandler::cmdStatus,
                 BanHammerHandler::cmdToggle,
@@ -168,15 +169,19 @@ public final class BanHammerHandler {
         String base = parts.length > 0 ? parts[0].toLowerCase(Locale.ROOT) : "";
 
         switch (base) {
-            case "gtfo", "ban", "noob", "tempban", "tban" -> {
-                msg.append(undoRunButton(" [Undo /unban -r]", "/unban -r " + targetName, "Unban " + targetName + " and restore rolled-back builds", ChatFormatting.GREEN));
-                msg.append(undoRunButton(" [Unban]", "/unban " + targetName, "Unban " + targetName + " (without restore)", ChatFormatting.AQUA));
+            case "gtfo", "ban", "noob", "tempban", "tban", "banip", "banname" -> {
+                for (String undo : BanUndo.undoOf(resolvedCmd, name -> name)) {
+                    if (undo.startsWith("strikes ")) {
+                        msg.append(undoRunButton(" [Undo strike]", "/" + undo, "Takes back the strike this gave them", ChatFormatting.AQUA));
+                        continue;
+                    }
+                    boolean restores = undo.startsWith("unban ") && undo.contains(" -r ");
+                    msg.append(undoRunButton(" [Undo]", "/" + undo, restores ? "Unban them and put their builds back" : "Unban them", ChatFormatting.GREEN));
+                    if (restores) {
+                        msg.append(undoRunButton(" [Unban only]", "/" + undo.replace(" -r ", " "), "Unban them, but leave their builds rolled back", ChatFormatting.AQUA));
+                    }
+                }
             }
-            case "banip" -> {
-                String arg = parts.length > 1 ? parts[1] : targetName;
-                msg.append(undoRunButton(" [Undo /unbanip]", "/unbanip " + arg, "Unban IP: " + arg, ChatFormatting.GREEN));
-            }
-            case "banname" -> msg.append(undoRunButton(" [Undo /unban]", "/unban " + targetName, "Unban username " + targetName, ChatFormatting.GREEN));
             case "freeze" -> msg.append(undoRunButton(" [Undo /freeze off]", "/freeze " + targetName + " off", "Unfreeze " + targetName, ChatFormatting.GREEN));
             case "cage" -> msg.append(undoRunButton(" [Undo /cage -s]", "/cage -s " + targetName, "Uncage " + targetName, ChatFormatting.GREEN));
             case "stfu" -> msg.append(undoRunButton(" [Undo /stfu]", "/stfu " + targetName, "Unmute " + targetName, ChatFormatting.GREEN));
