@@ -67,7 +67,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - Toggleable in the **Spy** tab or via `/eaglerbot toggle` and `/eaglerbot autoban` (`autoban` is OFF by default).
 - **Draggable Chat Macro Dock & Full Admin Panel (`P`):**
   - Floating chat dock is **OFF by default** (can be enabled anytime from the `P` panel).
-  - Whole-window UI scaling (`65%–100%`), corner resize, and 7 tabs (**Macros**, **Punish**, **Spy**, **All Commands**, **PH**, **Rules**, **Intel**).
+  - Whole-window UI scaling (any size), corner resize, and 7 tabs (**Macros**, **Punish**, **Spy**, **All Commands**, **PH**, **Rules**, **Intel**).
 - **Readable Ban Timestamps:**
   - Rewrites raw UTC ban/history timestamps into human-readable durations (`for 1d 2h`, `3h 12m ago`) with the exact UTC timestamp preserved on hover.
 

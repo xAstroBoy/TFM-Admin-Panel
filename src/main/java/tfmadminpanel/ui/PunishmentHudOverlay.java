@@ -29,12 +29,11 @@ import java.util.Locale;
  * CoreProtect-styled scrollable Punishment History HUD that takes over TFM 7.0.0-Volt's /ph Written Book GUI.
  * - Collapsed: 26x26 rounded Enchanted Book icon square with record count / red points badge.
  * - Expanded: compact 18px single-line table (Type | By | Reason | When), filter tabs (All | Bans | Temp | Other | Revoked),
- *   full-details hover card, whole-window scale (65%-100%), draggable header, corner resize, and bottom action bar.
+ *   full-details hover card, whole-window scale (any size), draggable header, corner resize, and bottom action bar.
  */
 public final class PunishmentHudOverlay extends CompatWidget {
     private static final int COMPACT_SIZE = 26;
     private static final int MIN_W = 280;
-    private static final int MAX_W = 500;
     private static final int HEADER_H = 19;
     private static final int TAB_H = 15;
     private static final int COL_H = 13;
@@ -56,6 +55,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
     private int resizeStartX, resizeStartW;
+    private float resizeStartScale;
 
     public static void requestExpand() {
         setExpanded(true);
@@ -90,7 +90,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private static float uiScale() {
         if (!isExpanded()) return 1.0F;
         float s = AdminPresets.get().phHudScale;
-        return BoxLook.crisp((s < 0.5F || s > 1.25F) ? 0.85F : s);
+        return BoxLook.limit(s <= 0 ? 0.85F : s);
     }
 
     private static float nextScale(int delta) {
@@ -115,8 +115,8 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     private void syncBounds() {
         Data d = AdminPresets.get();
-        int lw = isExpanded() ? Math.clamp(d.phHudW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : COMPACT_SIZE;
-        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(96, screenH - 42)) : COMPACT_SIZE;
+        int lw = isExpanded() ? Math.clamp(d.phHudW, MIN_W, Math.max(MIN_W, Math.round((screenW - 8) / uiScale()))) : COMPACT_SIZE;
+        int lh = isExpanded() ? Math.min(desiredExpandedHeight(), Math.max(96, Math.round((screenH - 42) / uiScale()))) : COMPACT_SIZE;
         float s = uiScale();
         int visW = Math.round(lw * s);
         int visH = Math.round(lh * s);
@@ -393,6 +393,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
             resizing = true;
             resizeStartX = (int) smx;
             resizeStartW = w;
+            resizeStartScale = uiScale();
             return true;
         }
 
@@ -548,10 +549,10 @@ public final class PunishmentHudOverlay extends CompatWidget {
 
     private void updateActiveDrag(int mouseX, int mouseY) {
         if (resizing) {
-            float s = uiScale();
-            int dw = Math.round((float) (mouseX - resizeStartX) / s);
             Data d = AdminPresets.get();
-            d.phHudW = Math.clamp(resizeStartW + dw, MIN_W, MAX_W);
+            BoxLook.Resized r = BoxLook.resize(resizeStartScale, resizeStartW, 0, mouseX - resizeStartX, 0, MIN_W, 0, false);
+            d.phHudScale = r.scale();
+            d.phHudW = r.w();
             syncBounds();
             return;
         }

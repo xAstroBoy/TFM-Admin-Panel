@@ -28,28 +28,41 @@ public final class BoxLook {
 
     // ---------------------------------------------------------------- Scale
 
-    private static int guiScale() {
-        return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+    /** Only there so a box can't vanish or grow without end. */
+    private static final float MIN_SCALE = 0.05F;
+    private static final float MAX_SCALE = 10.0F;
+    /** Size that a shrunk box grows back to before dragging starts to widen it. */
+    private static final float NORMAL = 0.85F;
+
+    public static float limit(float wanted) {
+        return Math.clamp(wanted, MIN_SCALE, MAX_SCALE);
     }
 
-    /** Not quite sharp at most GUI scales, but a favourite size. */
-    private static final float SMALL = 0.65F;
-
-    /** The nearest size at which every font pixel covers whole screen pixels. Anything between looks lumpy, so only 65% is let through. */
-    public static float crisp(float wanted) {
-        if (Math.abs(wanted - SMALL) < 0.005F) return SMALL;
-        int gui = guiScale();
-        return Math.clamp(Math.round(wanted * gui), (gui + 1) / 2, gui) / (float) gui;
-    }
-
-    /** The next size from half to full, wrapping around: the crisp ones and 65%. */
+    /** The next step of 5%. Sizes that don't match whole screen pixels look a bit uneven. */
     public static float nextScale(float current, int delta) {
-        int gui = guiScale();
-        java.util.TreeSet<Float> sizes = new java.util.TreeSet<>();
-        for (int i = (gui + 1) / 2; i <= gui; i++) sizes.add(i / (float) gui);
-        sizes.add(SMALL);
-        Float next = delta > 0 ? sizes.higher(crisp(current)) : sizes.lower(crisp(current));
-        return next != null ? next : delta > 0 ? sizes.first() : sizes.last();
+        double steps = limit(current) * 20.0;
+        double next = delta > 0 ? Math.floor(steps + 0.001) + 1 : Math.ceil(steps - 0.001) - 1;
+        return limit((float) (next / 20.0));
+    }
+
+    /** Size and scale of a box after a corner drag. */
+    public record Resized(float scale, int w, int h) {
+    }
+
+    /**
+     * Keeps the corner under the mouse: the box gets narrower or shorter down to what its layout needs,
+     * and past that the whole box shrinks. dx and dy are screen distances since the drag started.
+     * With useHeight off, the height neither shrinks the box nor needs to be saved.
+     */
+    public static Resized resize(float startScale, int startW, int startH, double dx, double dy, int minW, int minH, boolean useHeight) {
+        boolean shrunk = startW <= minW || (useHeight && startH <= minH);
+        float keep = shrunk ? Math.max(startScale, NORMAL) : startScale;
+        double seenW = startW * startScale + dx;
+        double seenH = startH * startScale + dy;
+        float s = (float) Math.min(keep, seenW / minW);
+        if (useHeight) s = (float) Math.min(s, seenH / minH);
+        s = limit(s);
+        return new Resized(s, Math.max(minW, (int) Math.round(seenW / s)), Math.max(minH, (int) Math.round(seenH / s)));
     }
 
     /** As much of a label as fits. No dots: on small buttons they would cost three letters. */

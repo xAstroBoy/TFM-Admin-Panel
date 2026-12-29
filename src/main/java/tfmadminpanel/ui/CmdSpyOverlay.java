@@ -29,7 +29,7 @@ import static tfmadminpanel.ui.SignBookOverlay.wrapText;
 /** The box beside chat with the commands from /cmdspy. An icon until it's opened, and pinned it stays when chat is closed. */
 public final class CmdSpyOverlay extends CompatWidget {
     private static final int TILE = 26, HEADER_H = 19, FOOTER_H = 22, GAP = 3, TIME_W = 44;
-    private static final int MIN_W = 248, MAX_W = 440, MIN_H = 95;
+    private static final int MIN_W = 248, MIN_H = 95;
     private static final int ACCENT = 0xFF5CC8D8, ALERT = 0xFFE05260;
     private static final String[] BAR = {"Only", "TPO", "PH", "IP", "Copy", "Copy all"};
     private static final int[] BAR_COLORS = {0xFF2B6293, 0xFF2A6B50, 0xFF54479A, 0xFF28606F, BoxLook.BASE, BoxLook.BASE};
@@ -44,6 +44,7 @@ public final class CmdSpyOverlay extends CompatWidget {
     private final int screenW, screenH;
     private boolean dragging, moved, resizing;
     private int grabX, grabY, startX, startY, startW, startH;
+    private float startScale;
 
     public CmdSpyOverlay(int screenW, int screenH) {
         super(0, 0, TILE, TILE, Component.literal("CmdSpy"));
@@ -79,7 +80,7 @@ public final class CmdSpyOverlay extends CompatWidget {
     }
 
     private static float scale() {
-        return expanded() ? BoxLook.crisp(AdminPresets.get().cmdSpyScale) : 1.0F;
+        return expanded() ? BoxLook.limit(AdminPresets.get().cmdSpyScale) : 1.0F;
     }
 
     private double localX(double x) {
@@ -92,8 +93,8 @@ public final class CmdSpyOverlay extends CompatWidget {
 
     private void syncBounds() {
         Data d = AdminPresets.get();
-        int w = expanded() ? Math.clamp(d.cmdSpyW, MIN_W, Math.min(MAX_W, Math.max(MIN_W, screenW - 8))) : TILE;
-        int h = expanded() ? Math.min(Math.max(MIN_H, d.cmdSpyH), Math.max(90, screenH - 42)) : TILE;
+        int w = expanded() ? Math.clamp(d.cmdSpyW, MIN_W, Math.max(MIN_W, Math.round((screenW - 8) / scale()))) : TILE;
+        int h = expanded() ? Math.min(Math.max(MIN_H, d.cmdSpyH), Math.max(90, Math.round((screenH - 42) / scale()))) : TILE;
         int seenW = Math.round(w * scale()), seenH = Math.round(h * scale());
         setPosition(Math.clamp(getX(), 4, Math.max(4, screenW - seenW - 4)), Math.clamp(getY(), 4, Math.max(4, screenH - seenH - 28)));
         setWidth(w);
@@ -290,6 +291,7 @@ public final class CmdSpyOverlay extends CompatWidget {
             startY = (int) event.y();
             startW = w;
             startH = h;
+            startScale = scale();
             return true;
         }
         if (my < y + HEADER_H) {
@@ -395,10 +397,13 @@ public final class CmdSpyOverlay extends CompatWidget {
     private void updateDrag(int mouseX, int mouseY) {
         if (resizing) {
             Data d = AdminPresets.get();
-            d.cmdSpyW = Math.clamp(startW + Math.round((mouseX - startX) / scale()), MIN_W, MAX_W);
-            int dh = Math.round((mouseY - startY) / scale());
             // A sideways drag that wobbles doesn't change the height.
-            if (Math.abs(dh) > 3) d.cmdSpyH = Math.clamp(startH + dh, MIN_H, Math.max(MIN_H, screenH - 42));
+            boolean tall = Math.abs(mouseY - startY) > 3;
+            BoxLook.Resized r = BoxLook.resize(startScale, startW, startH,
+                    mouseX - startX, tall ? mouseY - startY : 0, MIN_W, MIN_H, tall);
+            d.cmdSpyScale = r.scale();
+            d.cmdSpyW = r.w();
+            if (tall) d.cmdSpyH = r.h();
             syncBounds();
         } else if (dragging) {
             if (Math.abs(mouseX - startX) > 3 || Math.abs(mouseY - startY) > 3) moved = true;
