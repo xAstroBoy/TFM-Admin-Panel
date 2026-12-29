@@ -6,7 +6,7 @@ license="MIT"
 modId="tfmadminpanel"
 version="${version}"
 displayName="TFM Admin Panel"
-authors="xAstroBoy"
+authors="xAstroBoy, Charamander22"
 description='''Client-side admin overlay, macro dock, smart PH/Alts/Seen lookups, Eagler bot detector, and chat utilities for TotalFreedom.'''
 
 [[mixins]]

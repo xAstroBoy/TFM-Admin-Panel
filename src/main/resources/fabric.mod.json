@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "TFM Admin Panel",
   "description": "Standalone TotalFreedomMod & CoreProtect admin control panel with live player selector, ban assist, server toggles, command browser, and programmable macros.",
-  "authors": ["xAstroBoy"],
+  "authors": ["xAstroBoy", "Charamander22"],
   "license": "GPL-3.0-only",
   "environment": "client",
   "entrypoints": {
