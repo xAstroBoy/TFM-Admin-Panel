@@ -54,7 +54,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private boolean dragMoved;
     private boolean resizing;
     private int dragOffX, dragOffY, dragStartX, dragStartY;
-    private int resizeStartX, resizeStartW;
+    private int resizeStartX, resizeStartY, resizeStartW, resizeStartH;
     private float resizeStartScale;
 
     public static void requestExpand() {
@@ -107,7 +107,16 @@ public final class PunishmentHudOverlay extends CompatWidget {
         return s == 1.0F ? sy : getY() + (sy - getY()) / s;
     }
 
+    private static final int CHROME_H = HEADER_H + TAB_H + COL_H + FOOTER_H + 8;
+
+    /** Rows that fit: the dragged height decides, otherwise up to the default. */
+    private int visibleRows() {
+        return AdminPresets.get().phHudH > 0 ? Math.max(1, (getHeight() - CHROME_H) / ROW_H) : MAX_VISIBLE_ROWS;
+    }
+
     private int desiredExpandedHeight() {
+        int saved = AdminPresets.get().phHudH;
+        if (saved > 0) return Math.max(CHROME_H + ROW_H, saved);
         int count = filteredEntries().size();
         int rows = Math.clamp(Math.max(1, count), 1, MAX_VISIBLE_ROWS);
         return HEADER_H + TAB_H + COL_H + rows * ROW_H + FOOTER_H + 8;
@@ -257,7 +266,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
         int footerY = y + h - FOOTER_H - 2;
         List<Entry> entries = filteredEntries();
         if (selectedIndex >= entries.size()) selectedIndex = Math.max(0, entries.size() - 1);
-        int maxScroll = Math.max(0, entries.size() - MAX_VISIBLE_ROWS);
+        int maxScroll = Math.max(0, entries.size() - visibleRows());
         if (scrollOffset > maxScroll) scrollOffset = maxScroll;
         if (scrollOffset < 0) scrollOffset = 0;
 
@@ -298,7 +307,7 @@ public final class PunishmentHudOverlay extends CompatWidget {
                 }
                 ry += ROW_H;
             }
-            BoxLook.scrollbar(g, x + w - 3, listY, footerY - listY - 1, MAX_VISIBLE_ROWS / (double) entries.size(), scrollOffset, maxScroll, ACCENT);
+            BoxLook.scrollbar(g, x + w - 3, listY, footerY - listY - 1, visibleRows() / (double) entries.size(), scrollOffset, maxScroll, ACCENT);
         }
 
         // Bottom action bar: Revoke | TPO | Alts | IP | Copy | .txt
@@ -393,7 +402,9 @@ public final class PunishmentHudOverlay extends CompatWidget {
         if (isLeft && hit(mx, my, x + w - 12, y + h - 12, 12, 12)) {
             resizing = true;
             resizeStartX = (int) smx;
+            resizeStartY = (int) smy;
             resizeStartW = w;
+            resizeStartH = h;
             resizeStartScale = uiScale();
             return true;
         }
@@ -551,7 +562,10 @@ public final class PunishmentHudOverlay extends CompatWidget {
     private void updateActiveDrag(int mouseX, int mouseY) {
         if (resizing) {
             Data d = AdminPresets.get();
-            BoxLook.Resized r = BoxLook.resize(resizeStartScale, resizeStartW, 0, mouseX - resizeStartX, 0, MIN_W, 0, false);
+            boolean tall = Math.abs(mouseY - resizeStartY) > 3;
+            BoxLook.Resized r = BoxLook.resize(resizeStartScale, resizeStartW, resizeStartH,
+                    mouseX - resizeStartX, tall ? mouseY - resizeStartY : 0, MIN_W, CHROME_H + ROW_H, tall);
+            if (tall) d.phHudH = r.h();
             d.phHudScale = r.scale();
             d.phHudW = r.w();
             syncBounds();
