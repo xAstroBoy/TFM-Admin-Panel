@@ -42,7 +42,7 @@ public final class TfmCommands {
                 case "permbanlist" -> "/permbanlist [page]";
                 case "stfu" -> "/stfu <<player> [reason] | list | purge | all>";
                 case "lockup" -> "/lockup <<player> | off <p|ip> | list | all | purge>";
-                case "freeze" -> "/freeze <[on|off] | <player> [on|off]>";
+                case "freeze" -> "/freeze [on | off | purge | <player> [on|off]]";
                 case "cage" -> "/cage <<player> [outer inner] | -s <player> | purge>";
                 case "blockcmd" -> "/blockcmd <-a | purge | <player>>";
                 case "strikes" -> "/strikes <add | remove | clear <player> | purge>";
@@ -65,7 +65,7 @@ public final class TfmCommands {
                 case "enchant" -> "/enchant <list|addall|reset|add <e> [lvl]|remove <e>>";
                 case "tag" -> "/tag <set [-s] <tag> | list | off | clear <player> | clearall>";
                 case "nickname" -> "/nick <<nick> | set <p> <nick> | clean | clear [p] | clearall | off>";
-                case "title" -> "/title [list | info <title> | of <player> | grant <player> <title> | revoke <player> <title> | set <title> <property> <value> | remove <title>]";
+                case "title" -> "/title [list | info <title> | of <player>]";
                 case "fuckoff" -> "/fuckoff <on [radius=25] | off>";
                 case "invis" -> "/invis [clear]";
                 case "expel" -> "/expel [radius=20] [strength=5]";
@@ -79,7 +79,7 @@ public final class TfmCommands {
                 case "pay" -> "/pay <player> <amount>";
                 case "baltop" -> "/baltop [page]";
                 case "coinflip" -> "/coinflip <heads | tails> <amount>";
-                case "gravitygun" -> "/gravitygun [optin | optout]";
+                case "gravitygun" -> "/gravitygun [optin | optout | release <player>]";
                 case "portalgun" -> "/portalgun [menu | mode <any | restrictive>]";
                 case "bank" -> "/bank [deposit | withdraw | save | unsave] [amount]";
                 case "economy" -> "/economy [info <player> | pay <player> <amount> | loan <player> <amount> <interest%> <frequency> <installments> | tax <player> <percent> | mint <amount> | apy <percent>]";
@@ -106,6 +106,44 @@ public final class TfmCommands {
                 case "broadcast" -> "/broadcast <message>";
                 case "me" -> "/me <action>";
                 case "powertool" -> "/powertool [command]";
+                case "adminchat" -> "/adminchat [message]";
+                case "ptime" -> "/ptime <get | reset | time> [player]";
+                case "chat", "announce", "say", "rawsay", "consolesay", "r" -> "/" + name + " <message>";
+                case "gchat", "msg" -> "/" + name + " <player> <message>";
+                case "gcmd" -> "/gcmd <player> <command>";
+                case "wildcard" -> "/wildcard <command with ? for the name>";
+                case "mail" -> "/mail [read [page] | send <player> <message> | clear [number] | sendall <message>]";
+                case "pweather" -> "/pweather <get | reset | sun | storm> [player]";
+                case "speed", "walkspeed", "flyspeed" -> "/" + name + " <0-10> [player]";
+                case "god", "fly", "heal", "feed", "back", "afk", "spawn", "homes", "tptoggle", "msgtoggle", "tpaccept", "tpdeny", "tpacancel", "rank", "op", "findip",
+                     "deafen" -> "/" + name + " [player]";
+                case "warn" -> "/warn <player> <reason>";
+                case "crash" -> "/crash <player> [method]";
+                case "alts" -> "/alts [player <player> | ip <ip>]";
+                case "alts ip" -> "/alts ip <ip>";
+                case "unbanip" -> "/unbanip <ip>";
+                case "tp" -> "/tp <player> [target]";
+                case "tppos" -> "/tppos <x> <y> <z>";
+                case "home" -> "/home [name] | /home <player> <name>";
+                case "delhome" -> "/delhome <name> | /delhome <player> <name>";
+                case "sethome" -> "/sethome [name]";
+                case "warp" -> "/warp [name]";
+                case "setwarp", "delwarp", "createkit", "delkit", "showkit" -> "/" + name + " <name>";
+                case "warps", "kits" -> "/" + name + " [page]";
+                case "kit" -> "/kit [name] [player]";
+                case "worldtp" -> "/worldtp <world>";
+                case "entitywipe" -> "/entitywipe [world]";
+                case "spawnmob" -> "/spawnmob <mob> [amount]";
+                case "landmine" -> "/landmine [radius | list]";
+                case "mp44" -> "/mp44 <draw | sling>";
+                case "trail" -> "/trail [on | off]";
+                case "realname" -> "/realname <nickname>";
+                case "nicknyan" -> "/nicknyan <nick | off>";
+                case "vanish" -> "/vanish [-s]";
+                case "totalfreedommod" -> "/totalfreedommod [reload]";
+                case "plugincontrol" -> "/plugincontrol <list | enable <plugin> | disable <plugin> | reload <plugin>>";
+                case "rankconfig" -> "/rankconfig [list | create <id> | edit <rank> | delete <rank> | set <rank> <property> <value> | setrank <player> <rank> | reload | save]";
+                case "sshtotp" -> "/sshtotp <identity>";
                 default -> {
                     String s = usage.startsWith("/") ? usage : "/" + usage;
                     yield s.replace("{player}", "<player>")
@@ -120,172 +158,9 @@ public final class TfmCommands {
 
         /** Human-readable breakdown of what each flag/argument does, shown on hover in the All/Commands tab. */
         public List<String> argHelp() {
-            return switch (name) {
-                case "ban" -> List.of(
-                        "-s : Silent (hide public chat broadcast)",
-                        "-nrb : No Rollback (ban rolls back by default)",
-                        "<player> : Online or offline player name",
-                        "[reason] : Optional ban reason"
-                );
-                case "tempban" -> List.of(
-                        "-s : Silent (hide public chat broadcast)",
-                        "-rb : Rollback builds (off by default on tempban)",
-                        "-b : Server kick-ban instead of shadow-banishing",
-                        "<player> : Online or offline player name",
-                        "[duration] : e.g. 30s, 5m, 1h. The server allows 24h at most",
-                        "[reason] : Optional ban reason"
-                );
-                case "kick" -> List.of(
-                        "-s : Silent (hide public chat broadcast)",
-                        "<player> : Target player",
-                        "[reason] : Optional kick message"
-                );
-                case "unban" -> List.of(
-                        "-s : Silent (hide public chat broadcast)",
-                        "-r : Restore CoreProtect rolled-back blocks",
-                        "<player> : Banned or banished player name"
-                );
-                case "banip" -> List.of(
-                        "<player|ip> : Player name or exact IP, for 24h. Ranges with * don't work",
-                        "[reason] : Optional ban reason"
-                );
-                case "permban" -> List.of(
-                        "add <name> [ip...] : Permanently ban player (+ optional IPs)",
-                        "ip <ip> [reason] : Permanently ban an IP/range",
-                        "remove <name|ip> : Remove permanent ban | reload : Reload list"
-                );
-                case "baninfo" -> List.of("<name|ip> : Username or partial IP to look up");
-                case "banlist" -> List.of("purge : (SrA) Clear the entire ban list");
-                case "permbanlist" -> List.of("[page] : Page number to view");
-                case "stfu" -> List.of(
-                        "<player> [reason] : Mute/unmute a player",
-                        "list : Show all muted players",
-                        "all : Mute everyone | purge : Unmute all"
-                );
-                case "lockup" -> List.of(
-                        "<player> : 24h mute + blind + freeze + blockcmd",
-                        "off <p|ip> : Release player/IP",
-                        "list : Show locked | all : Lock all | purge : Clear all"
-                );
-                case "freeze" -> List.of(
-                        "<player> [on|off] : Freeze/unfreeze a player",
-                        "on | off : Freeze/unfreeze everyone"
-                );
-                case "cage" -> List.of(
-                        "-s : Stop/guarantee uncage (without -s it toggles)",
-                        "<player> : Target player",
-                        "[outer inner] : Wall & fill block types (default: glass air)",
-                        "purge : Uncage everyone"
-                );
-                case "blockcmd" -> List.of(
-                        "<player> : Toggle command block for player",
-                        "-a : Block commands for ALL players",
-                        "purge : Unblock commands for everyone"
-                );
-                case "strikes" -> List.of(
-                        "add | remove | clear <player> : Change a player's strikes",
-                        "purge : Clear everyone's strikes"
-                );
-                case "punishmenthistory" -> List.of(
-                        "<player|ip> : Opens book GUI (up to 99 entries) with punishment points",
-                        "[page] : Console page number",
-                        "revoke <id> : (SrA) Revoke punishment on appeal (removes points)"
-                );
-                case "ro" -> List.of(
-                        "<block> : Block to remove, e.g. tnt",
-                        "[radius] : Blocks around each player (default 50, at most 100)",
-                        "[player] : Only around this player (omit = everyone)"
-                );
-                case "whohas" -> List.of(
-                        "-clear : Also delete the item from their inventories",
-                        "<item> : Material/item name (e.g. tnt)"
-                );
-                case "restrictblock" -> List.of(
-                        "on | off : Toggle block restriction system",
-                        "block <blk> | remove <blk> : Add/remove block",
-                        "clear : Clear all restricted blocks"
-                );
-                case "protectarea" -> List.of(
-                        "list | clear : Show or wipe all protected regions",
-                        "create <name> : Protect your WorldEdit selection",
-                        "info | update | delete <region> : Manage region"
-                );
-                case "settings" -> List.of(
-                        "toggle <flag> : Flip boolean flag (redstone, explosives, etc.)",
-                        "set <flag> <val> : Set numeric value (radius, range, count)"
-                );
-                case "whitelist" -> List.of(
-                        "on | off : Enable or disable server whitelist",
-                        "add | remove <p> : Edit whitelist | addall : Add online",
-                        "list | count : View whitelist (purge only works from the console)"
-                );
-                case "moblimiter" -> List.of(
-                        "(no args) : Show the limits and blocked mobs",
-                        "true | false : Turn the limiter on or off",
-                        "limit <n> : Most mobs in each world (1 to 2000)",
-                        "block <mob> | allow <mob> : Stop a mob from spawning, or let it again",
-                        "chunk <entity> <n> | clearchunk <entity> : Limit one type per chunk",
-                        "global <entity> <n> | clearglobal <entity> : Limit one type on the server"
-                );
-                case "vanish" -> List.of("-s : Silent, without the fake leave or join message");
-                case "tppos" -> List.of("<x> <y> <z> : Coordinates in this world");
-                case "cmdspy", "signspy", "bookspy", "potionspy" -> List.of(
-                        "ops : Spy on non-admin OPs only",
-                        "admins : Spy on admins | all : Everyone | off : Disable"
-                );
-                case "list" -> List.of(
-                        "-a : Show admins only",
-                        "-i : Show impostors | -f : Full formatted list"
-                );
-                case "opall" -> List.of(
-                        "-c : Also set everyone to Creative",
-                        "-s : Also set everyone to Survival"
-                );
-                case "creative", "survival", "adventure", "spectator" -> List.of(
-                        "-a : Apply gamemode to ALL online players",
-                        "[player] : Target player (omit = yourself)"
-                );
-                case "tag" -> List.of(
-                        "set <tag> : Set your prefix",
-                        "set -s <tag> : Set it and keep it after you leave",
-                        "list | off | clear <player> | clearall"
-                );
-                case "wildcard" -> List.of(
-                        "<command> : Command to run for every online player",
-                        "? : Replaced with each player's username"
-                );
-                case "invis" -> List.of(
-                        "(no args) : List currently invisible players",
-                        "clear : Strip invisibility from all non-admins"
-                );
-                case "fuckoff" -> List.of(
-                        "on [radius] : Push players away (default radius 25)",
-                        "off : Disable push field"
-                );
-                case "saconfig" -> List.of(
-                        "list | reload | info <admin> : View or reload the admin list",
-                        "add, remove, setrank, rekey and clean only work from the console"
-                );
-                case "myadmin" -> List.of(
-                        "clearips : Forget your saved IPs",
-                        "setlogin <msg> | clearlogin | display <title|rank|auto>"
-                );
-                case "title" -> List.of(
-                        "list | info <title> | of <player> : Look up titles",
-                        "grant | revoke | set | remove : (SrA) Manage titles"
-                );
-                case "bank" -> List.of(
-                        "deposit | withdraw <amount> : Between your wallet and checking account",
-                        "save | unsave <amount> : Between your checking and savings account"
-                );
-                case "loom" -> List.of("-a : (SrA) Open a loom for everyone");
-                case "manageworld" -> List.of(
-                        "guest <add|remove> <world> <player> | guest <purge|list> <world>",
-                        "time <world> <t> | weather <world> <w>",
-                        "wipe only works from the console"
-                );
-                default -> List.of(desc);
-            };
+            List<String> out = new ArrayList<>(List.of(desc));
+            out.addAll(CommandArgs.help(name));
+            return out;
         }
 
         public boolean matches(String query, String catFilter, String rankFilter) {
@@ -412,7 +287,7 @@ public final class TfmCommands {
             new CmdEntry("nickname", "nick", "Player", Rank.OP, "nickname ", "Manage nicknames: <nick> | set <p> <nick> | clean | clear | clearall"),
             new CmdEntry("nicknyan", "", "Player", Rank.OP, "nicknyan ", "Nyanify your nickname (<nick> | off)"),
             new CmdEntry("tag", "", "Player", Rank.OP, "tag ", "Set prefix: set [-s] <tag> | list | off | clear <p> | clearall"),
-            new CmdEntry("title", "titles", "Player", Rank.SA,"title list", "Look up player titles: list | info <title> | of <player>"),
+            new CmdEntry("title", "titles", "Player", Rank.OP,"title list", "Look up player titles: list | info <title> | of <player>"),
             new CmdEntry("op", "", "Player", Rank.OP, "op {player}", "Make a player operator"),
             new CmdEntry("opall", "", "Player", Rank.OP, "opall", "Op everyone on the server (flags: -c, -s)"),
             new CmdEntry("ops", "", "Player", Rank.OP, "ops", "Manage operators"),
@@ -434,7 +309,7 @@ public final class TfmCommands {
             new CmdEntry("landmine", "", "Fun", Rank.OP, "landmine", "Set a landmine trap"),
             new CmdEntry("mp44", "", "Fun", Rank.OP, "mp44 draw", "Modern weaponry: draw | sling"),
             new CmdEntry("spawnmob", "", "Fun", Rank.OP, "spawnmob ", "Spawn any mob <type> [amount]"),
-            new CmdEntry("trail", "", "Fun", Rank.SA, "trail on", "Pretty rainbow trails: on | off"),
+            new CmdEntry("trail", "", "Fun", Rank.SA, "trail on", "Pretty rainbow trails, on or off"),
             new CmdEntry("cake", "", "Fun", Rank.SA, "cake", "For the people that are still alive"),
             new CmdEntry("cookie", "", "Fun", Rank.SA, "cookie", "For those who have no friends"),
             new CmdEntry("hack", "", "Fun", Rank.OP, "hack", "Easter egg: pretend to hack the server"),
@@ -445,7 +320,7 @@ public final class TfmCommands {
             new CmdEntry("pay", "", "Shop", Rank.PLAYER, "pay {player} ", "Pay another player from your wallet"),
             new CmdEntry("baltop", "", "Shop", Rank.PLAYER, "baltop", "Show the richest players"),
             new CmdEntry("bank", "", "Shop", Rank.PLAYER, "bank", "Your accounts: deposit | withdraw | save | unsave <amount>"),
-            new CmdEntry("economy", "", "Shop", Rank.SRA, "economy", "Manage the server's economy: info | pay | loan | tax | mint | apy (SrA)"),
+            new CmdEntry("economy", "", "Shop", Rank.SRA, "economy", "Manage the server's bank and economy. Alone, it shows all coins there are"),
             new CmdEntry("coinflip", "", "Shop", Rank.PLAYER, "coinflip heads ", "Wager coins on a coin flip"),
             new CmdEntry("loginmessages", "", "Shop", Rank.PLAYER, "loginmessages", "Browse and select custom login messages"),
             new CmdEntry("gravitygun", "", "Shop", Rank.PLAYER, "gravitygun", "Get the Gravity Gun, or choose if others may pick you up"),
@@ -500,56 +375,56 @@ public final class TfmCommands {
             new CmdEntry("depth", "height", "World", Rank.OP, "depth", "Show how far you are above or below sea level"),
             new CmdEntry("jump", "j", "World", Rank.OP, "jump", "Teleport to the block you're looking at"),
             new CmdEntry("bottom", "", "World", Rank.OP, "bottom", "Teleport to the lowest safe spot below you"),
-            new CmdEntry("tp", "teleport, tp2p, tpo", "World", Rank.PLAYER, "tp {player}", "Teleport to a player, or one player to another: <player> [target]"),
+            new CmdEntry("tp", "teleport, tp2p, tpo", "World", Rank.OP, "tp {player}", "Teleport to a player, or one player to another. For coordinates use /tppos"),
             new CmdEntry("tphere", "s, tpohere", "World", Rank.SA, "tphere {player}", "Teleport a player to you"),
             new CmdEntry("tpoffline", "otp, offlinetp, tpoff", "World", Rank.SA, "tpoffline {player}", "Teleport to where a player logged out"),
             new CmdEntry("tppos", "", "World", Rank.SA, "tppos ", "Teleport to coordinates: <x> <y> <z>"),
-            new CmdEntry("tpa", "call, tpask", "World", Rank.PLAYER, "tpa {player}", "Ask to teleport to a player"),
-            new CmdEntry("tpahere", "", "World", Rank.PLAYER, "tpahere {player}", "Ask a player to teleport to you"),
-            new CmdEntry("tpaccept", "tpyes", "World", Rank.PLAYER, "tpaccept", "Accept a teleport request [player]"),
-            new CmdEntry("tpdeny", "tpno", "World", Rank.PLAYER, "tpdeny", "Refuse a teleport request [player]"),
-            new CmdEntry("tptoggle", "", "World", Rank.PLAYER, "tptoggle", "Turn being teleported to on or off"),
-            new CmdEntry("tpacancel", "", "World", Rank.PLAYER, "tpacancel", "Take back your teleport requests [player]"),
-            new CmdEntry("tpauto", "", "World", Rank.PLAYER, "tpauto", "Accept every /tpa request by itself, on or off"),
-            new CmdEntry("tpr", "tprandom, rtp", "World", Rank.PLAYER, "tpr", "Teleport to a random place"),
-            new CmdEntry("back", "return", "World", Rank.PLAYER, "back", "Return to where you were before the last teleport"),
-            new CmdEntry("top", "", "World", Rank.PLAYER, "top", "Teleport to the highest block above you"),
-            new CmdEntry("home", "", "World", Rank.PLAYER, "home ", "Teleport to a home: [name] | <player> <name>"),
-            new CmdEntry("homes", "", "World", Rank.PLAYER, "homes", "List your homes, or a player's"),
-            new CmdEntry("sethome", "createhome", "World", Rank.PLAYER, "sethome ", "Save a home where you are [name]"),
-            new CmdEntry("delhome", "remhome, rmhome", "World", Rank.PLAYER, "delhome ", "Delete a home"),
-            new CmdEntry("warp", "", "World", Rank.PLAYER, "warp ", "Teleport to a warp"),
-            new CmdEntry("warps", "", "World", Rank.PLAYER, "warps", "List the warps [page]"),
-            new CmdEntry("setwarp", "createwarp", "World", Rank.PLAYER, "setwarp ", "Create a warp where you are"),
-            new CmdEntry("delwarp", "remwarp, rmwarp", "World", Rank.PLAYER, "delwarp ", "Delete a warp"),
-            new CmdEntry("kit", "", "Player", Rank.PLAYER, "kit ", "Get a kit: [name] [player]"),
-            new CmdEntry("kits", "", "Player", Rank.PLAYER, "kits", "List the kits [page]"),
-            new CmdEntry("createkit", "kitcreate, createk, kc, ck", "Player", Rank.PLAYER, "createkit ", "Save your inventory as a kit"),
-            new CmdEntry("showkit", "kitpreview, preview, kitshow", "Player", Rank.PLAYER, "showkit ", "See what is in a kit"),
-            new CmdEntry("delkit", "remkit, rmkit, deletekit", "Player", Rank.PLAYER, "delkit ", "Delete one of your kits"),
-            new CmdEntry("repair", "fix", "Player", Rank.PLAYER, "repair", "Repair the item you hold, or everything: hand | all"),
-            new CmdEntry("workbench", "craft, wb", "Player", Rank.PLAYER, "workbench", "Open a crafting table"),
-            new CmdEntry("anvil", "", "Player", Rank.PLAYER, "anvil", "Open an anvil"),
-            new CmdEntry("smithing", "smithingtable", "Player", Rank.PLAYER, "smithing", "Open a smithing table"),
-            new CmdEntry("grindstone", "", "Player", Rank.PLAYER, "grindstone", "Open a grindstone"),
-            new CmdEntry("cartography", "cartographytable", "Player", Rank.PLAYER, "cartography", "Open a cartography table"),
-            new CmdEntry("loom", "", "Player", Rank.PLAYER, "loom", "Open a loom (SrA: 'loom -a' for everyone)"),
-            new CmdEntry("disposal", "trash", "Player", Rank.PLAYER, "disposal", "Open a bin. What is left in it is deleted when you close it"),
-            new CmdEntry("suicide", "", "Player", Rank.PLAYER, "suicide", "Kill yourself in the game"),
-            new CmdEntry("god", "godmode, tgm", "Player", Rank.PLAYER, "god", "Toggle invulnerability [player]"),
-            new CmdEntry("fly", "", "Player", Rank.PLAYER, "fly", "Toggle flight [player]"),
-            new CmdEntry("heal", "", "Player", Rank.PLAYER, "heal", "Heal yourself, or a player"),
-            new CmdEntry("feed", "eat", "Player", Rank.PLAYER, "feed", "Fill your hunger bar, or a player's"),
-            new CmdEntry("speed", "speednt", "Player", Rank.PLAYER, "speed 2", "Set walk or fly speed: 0 to 10 [player]"),
-            new CmdEntry("walkspeed", "wspeed", "Player", Rank.PLAYER, "walkspeed 2", "Set only your walk speed: 0 to 10 [player]"),
-            new CmdEntry("flyspeed", "fspeed", "Player", Rank.PLAYER, "flyspeed 2", "Set only your fly speed: 0 to 10 [player]"),
-            new CmdEntry("ptime", "playertime", "Player", Rank.PLAYER, "ptime day", "Change the time only for you: day, noon, sunset, midnight, reset"),
-            new CmdEntry("pweather", "playerweather", "Player", Rank.PLAYER, "pweather sun", "Change the weather only for you: sun, storm, reset"),
+            new CmdEntry("tpa", "call, tpask", "World", Rank.OP, "tpa {player}", "Ask to teleport to a player"),
+            new CmdEntry("tpahere", "", "World", Rank.OP, "tpahere {player}", "Ask a player to teleport to you"),
+            new CmdEntry("tpaccept", "tpyes", "World", Rank.OP, "tpaccept", "Accept a teleport request"),
+            new CmdEntry("tpdeny", "tpno", "World", Rank.OP, "tpdeny", "Refuse a teleport request"),
+            new CmdEntry("tptoggle", "", "World", Rank.OP, "tptoggle", "Turn being teleported to on or off"),
+            new CmdEntry("tpacancel", "", "World", Rank.OP, "tpacancel", "Take back your teleport requests"),
+            new CmdEntry("tpauto", "", "World", Rank.OP, "tpauto", "Accept every /tpa request by itself, on or off"),
+            new CmdEntry("tpr", "tprandom, rtp", "World", Rank.OP, "tpr", "Teleport to a random place"),
+            new CmdEntry("back", "return", "World", Rank.OP, "back", "Return to where you were before the last teleport"),
+            new CmdEntry("top", "", "World", Rank.OP, "top", "Teleport to the highest block above you"),
+            new CmdEntry("home", "", "World", Rank.OP, "home ", "Teleport to a home"),
+            new CmdEntry("homes", "", "World", Rank.OP, "homes", "List your homes, or a player's"),
+            new CmdEntry("sethome", "createhome", "World", Rank.OP, "sethome ", "Save a home where you are"),
+            new CmdEntry("delhome", "remhome, rmhome", "World", Rank.OP, "delhome ", "Delete a home"),
+            new CmdEntry("warp", "", "World", Rank.OP, "warp ", "Teleport to a warp"),
+            new CmdEntry("warps", "", "World", Rank.OP, "warps", "List the warps"),
+            new CmdEntry("setwarp", "createwarp", "World", Rank.OP, "setwarp ", "Create a warp where you are"),
+            new CmdEntry("delwarp", "remwarp, rmwarp", "World", Rank.OP, "delwarp ", "Delete a warp"),
+            new CmdEntry("kit", "", "Player", Rank.OP, "kit ", "Get a kit"),
+            new CmdEntry("kits", "", "Player", Rank.OP, "kits", "List the kits"),
+            new CmdEntry("createkit", "kitcreate, createk, kc, ck", "Player", Rank.OP, "createkit ", "Save your inventory as a kit"),
+            new CmdEntry("showkit", "kitpreview, preview, kitshow", "Player", Rank.OP, "showkit ", "See what is in a kit"),
+            new CmdEntry("delkit", "remkit, rmkit, deletekit", "Player", Rank.OP, "delkit ", "Delete one of your kits"),
+            new CmdEntry("repair", "fix", "Player", Rank.OP, "repair", "Repair the item you hold, or everything"),
+            new CmdEntry("workbench", "craft, wb", "Player", Rank.OP, "workbench", "Open a crafting table"),
+            new CmdEntry("anvil", "", "Player", Rank.OP, "anvil", "Open an anvil"),
+            new CmdEntry("smithing", "smithingtable", "Player", Rank.OP, "smithing", "Open a smithing table"),
+            new CmdEntry("grindstone", "", "Player", Rank.OP, "grindstone", "Open a grindstone"),
+            new CmdEntry("cartography", "cartographytable", "Player", Rank.OP, "cartography", "Open a cartography table"),
+            new CmdEntry("loom", "", "Player", Rank.OP, "loom", "Open a loom"),
+            new CmdEntry("disposal", "trash", "Player", Rank.OP, "disposal", "Open a bin. What is left in it is deleted when you close it"),
+            new CmdEntry("suicide", "", "Player", Rank.OP, "suicide", "Kill yourself in the game"),
+            new CmdEntry("god", "godmode, tgm", "Player", Rank.OP, "god", "Toggle invulnerability"),
+            new CmdEntry("fly", "", "Player", Rank.OP, "fly", "Toggle flight"),
+            new CmdEntry("heal", "", "Player", Rank.OP, "heal", "Heal yourself, or a player"),
+            new CmdEntry("feed", "eat", "Player", Rank.OP, "feed", "Fill your hunger bar, or a player's"),
+            new CmdEntry("speed", "speednt", "Player", Rank.OP, "speed 2", "Set your fly speed while you fly, or your walk speed"),
+            new CmdEntry("walkspeed", "wspeed", "Player", Rank.OP, "walkspeed 2", "Set only your walk speed"),
+            new CmdEntry("flyspeed", "fspeed", "Player", Rank.OP, "flyspeed 2", "Set only your fly speed"),
+            new CmdEntry("ptime", "playertime", "Player", Rank.OP, "ptime day", "Change the time only for you"),
+            new CmdEntry("pweather", "playerweather", "Player", Rank.OP, "pweather sun", "Change the weather only for you"),
             new CmdEntry("afk", "away", "Player", Rank.PLAYER, "afk", "Mark yourself as away"),
-            new CmdEntry("msg", "tell, t, w, m, pm, whisper", "Player", Rank.PLAYER, "msg {player} ", "Send a private message (/r to reply)"),
-            new CmdEntry("r", "reply", "Player", Rank.PLAYER, "r ", "Reply to the last private message"),
-            new CmdEntry("rtoggle", "", "Player", Rank.PLAYER, "rtoggle", "Choose if /r answers the last sender or the last person you wrote to"),
-            new CmdEntry("msgtoggle", "", "Player", Rank.PLAYER, "msgtoggle", "Turn receiving private messages on or off [player]"),
+            new CmdEntry("msg", "tell, t, w, m, pm, whisper", "Player", Rank.OP, "msg {player} ", "Send a private message (/r to reply)"),
+            new CmdEntry("r", "reply", "Player", Rank.OP, "r ", "Reply to the last private message"),
+            new CmdEntry("rtoggle", "", "Player", Rank.OP, "rtoggle", "Choose if /r answers the last sender or the last person you wrote to"),
+            new CmdEntry("msgtoggle", "", "Player", Rank.OP, "msgtoggle", "Turn receiving private messages on or off"),
             new CmdEntry("mail", "email", "Player", Rank.PLAYER, "mail read", "Messages for offline players: read | send <player> <message> | clear"),
             new CmdEntry("/undo", "", "Plugins", Rank.OP, "/undo", "[FAWE] Undo your last WorldEdit action"),
             new CmdEntry("/redo", "", "Plugins", Rank.OP, "/redo", "[FAWE] Redo your last WorldEdit action"),

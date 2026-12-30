@@ -112,9 +112,9 @@ public final class RemoteSign {
         }
         if (pos == null) return null;
         String world = switch (level.dimension().identifier().getPath()) {
-            case "overworld" -> "world";
-            case "the_nether" -> "world_nether";
-            case "the_end" -> "world_the_end";
+            // As /tps lists them.
+            case "the_nether" -> "overworld_nether";
+            case "the_end" -> "overworld_the_end";
             case String other -> other;
         };
         return new Place(world, pos, teleport(world, pos));
@@ -184,8 +184,8 @@ public final class RemoteSign {
         String path = level.dimension().identifier().getPath();
         return path.equalsIgnoreCase(name) || switch (name) {
             case "world" -> path.equals("overworld");
-            case "world_nether" -> path.equals("the_nether");
-            case "world_the_end" -> path.equals("the_end");
+            case "world_nether", "overworld_nether" -> path.equals("the_nether");
+            case "world_the_end", "overworld_the_end" -> path.equals("the_end");
             default -> false;
         };
     }

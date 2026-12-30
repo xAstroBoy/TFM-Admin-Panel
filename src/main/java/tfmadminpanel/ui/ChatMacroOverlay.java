@@ -694,13 +694,18 @@ public class ChatMacroOverlay extends CompatWidget {
     }
 
     private void drawArgTooltip(GuiGraphicsExtractor g, Font font, CmdEntry e, int mx, int my) {
-        List<String> lines = new ArrayList<>();
-        lines.add(e.syntax());
-        lines.addAll(e.argHelp());
-        drawTooltipLines(g, font, lines, mx, my);
+        List<String> lines = new ArrayList<>(BoxLook.wrap(font, e.syntax(), 268));
+        int head = lines.size();
+        for (String help : e.argHelp()) lines.addAll(BoxLook.wrap(font, help, 268));
+        drawTooltipLines(g, font, lines, head, mx, my);
     }
 
     private void drawTooltipLines(GuiGraphicsExtractor g, Font font, List<String> lines, int mx, int my) {
+        drawTooltipLines(g, font, lines, 1, mx, my);
+    }
+
+    /** @param head how many lines are the title */
+    private void drawTooltipLines(GuiGraphicsExtractor g, Font font, List<String> lines, int head, int mx, int my) {
         int maxW = 0;
         for (String s : lines) maxW = Math.max(maxW, font.width(s));
         int tw = Math.min(280, maxW + 10);
@@ -709,7 +714,7 @@ public class ChatMacroOverlay extends CompatWidget {
         int ty = Math.clamp(my - 4, 2, Math.max(2, screenH - th - 4));
         BoxLook.panel(g, tx, ty, tw, th, 0);
         for (int i = 0; i < lines.size(); i++) {
-            int col = (i == 0) ? 0xFF7CC8FF : PanelButton.TEXT_PRIMARY;
+            int col = i < head ? 0xFF7CC8FF : PanelButton.TEXT_PRIMARY;
             g.text(font, PanelButton.ellipsize(font, lines.get(i), tw - 8), tx + 5, ty + 4 + i * 10, col);
         }
     }

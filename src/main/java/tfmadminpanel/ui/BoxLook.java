@@ -5,6 +5,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The shared look of the boxes beside chat: dark panels with Minecraft-style bevels.
  * CoreProtectGUI-Fork has a copy, so the boxes of both mods match.
@@ -63,6 +66,22 @@ public final class BoxLook {
         if (useHeight) s = (float) Math.min(s, seenH / minH);
         s = limit(s);
         return new Resized(s, Math.max(minW, (int) Math.round(seenW / s)), Math.max(minH, (int) Math.round(seenH / s)));
+    }
+
+    /** The text in lines that fit, those after the first moved in a little. */
+    public static List<String> wrap(Font font, String s, int w) {
+        List<String> out = new ArrayList<>();
+        String line = "";
+        for (String word : s.split(" ")) {
+            String longer = line.isEmpty() ? word : line + " " + word;
+            if (!line.isBlank() && font.width(longer) > w) {
+                out.add(line);
+                longer = "   " + word;
+            }
+            line = longer;
+        }
+        out.add(line);
+        return out;
     }
 
     /** As much of a label as fits. No dots: on small buttons they would cost three letters. */

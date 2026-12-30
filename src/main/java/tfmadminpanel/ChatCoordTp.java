@@ -34,11 +34,14 @@ public final class ChatCoordTp {
             // "(-73706, 64, -455963)" or "-73706,64,-455963"
             Pattern.compile("(?:^|[\\s(\\[])" + COMMAS + "(?:$|[\\s)\\]])"));
 
+    /** "- flatlands 104368, 535312: 5 entities", a chunk in what /tps prints for admins. */
+    private static final Pattern CHUNK = Pattern.compile("^\\s*- ([A-Za-z0-9_-]{1,64}) (-?\\d{1,8}), (-?\\d{1,8}): \\d+ entit(?:y|ies)\\b");
+
     /**
      * A place written in chat.
      *
      * @param world  the world's name, or empty if the line doesn't say
-     * @param coords "x y z"
+     * @param coords "x y z", or "x z" for a chunk: CoreProtect then keeps your height, or goes up to where it's free
      */
     record Place(String world, String coords) {
         /** Sundries' /tp only takes players and its /tppos only this world, so CoreProtect goes to the others. */
@@ -148,6 +151,9 @@ public final class ChatCoordTp {
 
     /** The first place in a line without formatting codes, or null. */
     static @Nullable Place place(String line) {
+        Matcher chunk = CHUNK.matcher(line);
+        // Its corner is what's printed, so 8 further is the middle.
+        if (chunk.find()) return new Place(chunk.group(1), (Integer.parseInt(chunk.group(2)) + 8) + " " + (Integer.parseInt(chunk.group(3)) + 8));
         for (Pattern pattern : PLACES) {
             Matcher m = pattern.matcher(line);
             if (!m.find()) continue;

@@ -51,6 +51,7 @@ public final class ChatMenuActions {
         String uuid = !lineUuid.isEmpty() || player.isEmpty() ? lineUuid : Objects.requireNonNullElse(IntelStore.uuidFor(player), "");
         String coords = Objects.requireNonNullElse(IntelStore.extractCoordsFromLine(raw), "");
         ChatCoordTp.Place place = ChatCoordTp.place(IntelStore.stripNoise(raw));
+        if (coords.isEmpty() && place != null) coords = place.coords();
         Set<String> labels = new HashSet<>();
         List<ChatMenu.Reason> reasons = AdminPresets.SMITE_REASONS.stream()
                 .filter(reason -> labels.add(reason.shortLabel()))

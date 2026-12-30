@@ -284,7 +284,7 @@ public final class NameSuggester {
             }
         }
         if (word.startsWith("-") || word.isEmpty() && args.before().isEmpty()) {
-            for (String flag : args.flags()) if (flag.startsWith(lower)) add(out, range, flag, null);
+            for (String flag : args.flags()) if (flag.startsWith(lower)) add(out, range, flag, CommandArgs.note(args, flag));
         }
         if (found != null && found.getRange().equals(range)) {
             boolean live = args.has(CommandArgs.Kind.LIVE) || args.has(CommandArgs.Kind.FRESH);

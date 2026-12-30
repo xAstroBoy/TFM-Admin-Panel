@@ -52,6 +52,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - `Chat Suggestions` (`Extras` tab) chooses if the list pops up while you type (default) or only when you press `Tab`.
   - Subcommands, flags, player names, durations and your saved reasons show at once instead of waiting for the server. The server's answer is added when it arrives.
   - For TotalFreedom's own commands only what fits is listed: `/moblimiter allow` lists the blocked mobs, `/moblimiter block` only mobs, `/enchant add` what fits the held item, and numbers have useful values. The blocked mobs and limits are read from what `/moblimiter` prints, so run it once after joining.
+  - Every subcommand, flag and useful value of TotalFreedomMod and Sundries says what it does, such as `/economy apy` (the yearly interest on savings), its limits and who can use it. The `All Commands` tab shows the same when you hover a command.
   - Options of other plugins are remembered after the server has listed them once (`config/tfmadminpanel/suggestions.json`; names, IPs and messages aren't saved).
   - Player names also match on the middle of a name or a nickname.
 - **Hidden killers in death messages:**
@@ -61,7 +62,8 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**
-  - Appends clickable `[TP]` to server coordinate alerts (e.g. `[ItemValidator]`, `[EntitySizeGuard]`, CoreProtect headers). It uses `/co teleport` if the line names the world, so it also works from another one, and `/tppos` if it doesn't.
+  - Appends clickable `[TP]` to server coordinate alerts (e.g. `[ItemValidator]`, `[EntitySizeGuard]`, CoreProtect headers) and to the chunks with the most entities in `/tps`. It uses `/co teleport` if the line names the world, so it also works from another one, and `/tppos` if it doesn't.
+  - On tfreedom.org, clicked commands that only teleport you or look something up run at once, without the game asking first. It still asks for everything else, as anyone can hide a command in a message.
 - **Integrated Eagler Bot Detector:**
   - Prepends red **`[BOT] `** to Tab list entries and above-head nametags + sends clickable alerts.
   - Toggleable in the **Spy** tab or via `/eaglerbot toggle` and `/eaglerbot autoban` (`autoban` is OFF by default).

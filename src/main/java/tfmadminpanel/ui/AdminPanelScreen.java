@@ -1278,9 +1278,9 @@ public class AdminPanelScreen extends CompatScreen {
         hoveredCmd = null;
         extractWidgets(g, mouseX, mouseY, partialTick);
         if (activeTab == 4 && hoveredCmd != null) {
-            List<String> lines = new ArrayList<>();
-            lines.add(hoveredCmd.syntax());
-            lines.addAll(hoveredCmd.argHelp());
+            List<String> lines = new ArrayList<>(BoxLook.wrap(font, hoveredCmd.syntax(), 268));
+            int head = lines.size();
+            for (String help : hoveredCmd.argHelp()) lines.addAll(BoxLook.wrap(font, help, 268));
             int maxW = 0;
             for (String s : lines) maxW = Math.max(maxW, font.width(s));
             int tw = Math.min(280, maxW + 10);
@@ -1290,7 +1290,7 @@ public class AdminPanelScreen extends CompatScreen {
             BoxLook.panel(g, tx, ty, tw, th, 0);
             for (int i = 0; i < lines.size(); i++) {
                 g.text(font, BoxLook.fit(font, lines.get(i), tw - 8), tx + 5, ty + 4 + i * 10,
-                        i == 0 ? 0xFF7CC8FF : BoxLook.TEXT);
+                        i < head ? 0xFF7CC8FF : BoxLook.TEXT);
             }
         }
 
