@@ -257,16 +257,17 @@ public final class SafetySigns {
             green("IN DANGER?", "Tell a parent or", "a teacher. Call", RED + "&lthe police.")));
 
     /**
-     * The server's conduct policy of 1 August 2026 in short: what gets a permanent ban, a temporary one, or a warning.
+     * The server's conduct policy in short: what gets a permanent ban, a temporary one, or a warning. Creepy behaviour is a
+     * permanent one since 31 July 2026, as the book in the game says; the website's text still has it as a temporary one.
      * Fair PvP isn't in the policy, but it's a rule too. On the wall every seven signs are a row, each in one color: red for
      * a permanent ban, orange for a temporary one, yellow for a warning, and green for what helps.
      */
     private static final Group RULES = new Group("rules", "Server rules signs", 0xFFD700, "yellow", "Server Rules Wall", List.of(
-            red("PERMANENT BAN", "Break red rules,", "or any rule too", "often: forever."),
+            red("PERMANENT BAN", "Break red rules,", "dodge a ban, or", "never stop."),
             red("DON'T CRASH IT", "Don't try to", "crash or break", "the server."),
             red("LAG MACHINES", "Never build one.", "Redstone abuse", "counts as well."),
-            red("NO DOXXING", "Never leak where", "someone lives or", "who they are."),
-            red("NO ATTACKS", "Don't attack", "anyone's PC or", "internet."),
+            red("NO CREEPS", "No creepy talk,", "no tricking kids.", RED + "&lNot even once."),
+            red("NO DOXXING", "Don't leak names", "or addresses, or", "attack their PC."),
             red("NO CRIMES", "Don't break the", "law. No fake", "police calls."),
             red("NO BAD LINKS", "Nothing gross,", "cruel or illegal.", RED + "&lNot ever."),
             orange("TEMPORARY BAN", "From 3 seconds", "up to 24 hours.", "It adds up."),
@@ -275,10 +276,10 @@ public final class SafetySigns {
             orange("NO THREATS", "Don't threaten", "to hurt others", "or yourself."),
             orange("NO ROMANCE", "No e-dating, no", "flirting. This", "is a game."),
             orange("BE YOURSELF", "Don't pretend to", "be an admin or", "another player."),
-            orange("NO CREEPS", "No creepy talk,", "no bullying, no", "tricking kids."),
+            orange("NO SETUPS", "Don't trick others", "into breaking", "a rule."),
             gold("MINOR RULES", "First a warning", "or a mute. Keep", "going: a ban."),
             gold("FAIR PVP", "No creative mode", "and no god mode", "in fights."),
-            gold("NO TROLLING", "Don't annoy or", "trick players, or", "bug the admins."),
+            gold("NO TROLLING", "Don't annoy or", "bully players, or", "bug the admins."),
             gold("TROLL POTIONS", "Don't throw bad", "potions at other", "players."),
             gold("SOUND SPAM", "No sound", "machines that", "never stop."),
             gold("KEEP IT CLEAN", "No hateful words", "or dirty talk.", "Kids play here."),
