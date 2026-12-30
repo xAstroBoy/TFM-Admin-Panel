@@ -57,6 +57,7 @@ public final class TfmAdminPanel implements ClientModInitializer {
         BotDetector.register();
         InappBuildDetector.register();
         BanHammerHandler.register();
+        Confiscate.register();
         ReportCleaner.register();
         Toolkit.register();
         openKey = LoaderPlatform.registerKey(new KeyMapping("key.tfmadminpanel.open", InputConstants.KEY_P, CATEGORY));

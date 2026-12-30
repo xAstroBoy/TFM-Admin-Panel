@@ -3,10 +3,13 @@ package tfmadminpanel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 import tfmadminpanel.compat.LoaderPlatform;
+import tfmadminpanel.ui.ShareCoinsScreen;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,6 +31,9 @@ public final class CoinShare {
 
     /** Whose wallet is being read before the question, or empty. */
     private static String reading = "";
+    /** What to fill in when it asks how many of your own coins to share, and who gets none, or empty. */
+    private static long suggestion;
+    private static String without = "";
     private static @Nullable Job job;
     private static long until;
 
@@ -41,14 +47,28 @@ public final class CoinShare {
     }
 
     /** Reads the balance and then asks, with the amounts. Nothing is paid without a yes. */
-    static void start(String target) {
+    public static void start(String target) {
         Minecraft mc = Minecraft.getInstance();
+        if (Confiscate.busy()) {
+            say(mc, "Still busy with someone else's coins", ChatFormatting.RED);
+            return;
+        }
+        if (!NAME.matcher(target).matches()) {
+            say(mc, "Pick a player first", ChatFormatting.RED);
+            return;
+        }
         if (job != null) {
             say(mc, "Still sharing the coins of " + job.player, ChatFormatting.RED);
             return;
         }
+        suggestion = 0;
+        without = "";
         reading = target;
         send("wallet " + target);
+    }
+
+    static boolean busy() {
+        return job != null || !reading.isEmpty();
     }
 
     /** Every client tick: gives up if the server doesn't answer. */
@@ -96,27 +116,28 @@ public final class CoinShare {
 
     private static void ask(Minecraft mc, String me, Coins found) {
         String player = found.player();
-        boolean own = player.equalsIgnoreCase(me);
+        if (player.equalsIgnoreCase(me)) {
+            // Of your own you choose how many.
+            mc.gui.setScreen(new ShareCoinsScreen(found.amount(), Math.min(suggestion, found.amount()), without));
+            return;
+        }
         int others = others(mc, me);
         long each = share(found.amount(), others);
         if (each == 0) {
             say(mc, player + " has " + found.amount() + " coins, too few to share between " + others + " players", ChatFormatting.RED);
             return;
         }
-        String text = own
-                ? String.format(Locale.ROOT, "%,d coins in the wallet.\nYou pay %,d coins to each of %d players online.\n\n", found.amount(), each, others)
-                : String.format(Locale.ROOT, "%,d coins in the wallet.\n%s pays %,d coins to each of the %d others online, you too.\nWhat's left over goes to you, and %s ends up with 0.\n\n",
-                        found.amount(), player, each, others, player);
+        String text = String.format(Locale.ROOT, "%,d coins in the wallet.\n%s pays %,d coins to each of the %d others online, you too.\nWhat's left over goes to you, and %s ends up with 0.\n\n",
+                found.amount(), player, each, others, player);
         ConfirmScreen ask = new ConfirmScreen(yes -> {
             mc.gui.setScreen(null);
             if (!yes) say(mc, "Cancelled, no coins were moved", ChatFormatting.GRAY);
-            else if (own) payOwn(mc, me, found.amount(), each);
             else {
                 job = new Job(player, me, each);
                 // Once more, as they may have spent or won some since the question.
                 send("wallet " + player);
             }
-        }, Component.literal(own ? "Share all your coins?" : "Share all of " + player + "'s coins?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+        }, Component.literal("Share all of " + player + "'s coins?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 Component.literal(text).append(Component.literal("This can't be undone.").withStyle(ChatFormatting.RED)),
                 Component.literal("Share the coins"), Component.literal("Cancel"));
         mc.gui.setScreen(ask);
@@ -124,11 +145,48 @@ public final class CoinShare {
         ask.setDelay(20);
     }
 
-    private static void payOwn(Minecraft mc, String me, long amount, long asked) {
+    /**
+     * Asks how many of your own coins to share.
+     *
+     * @param suggested the amount to fill in, or 0 for none
+     * @param nothingTo who gets none, such as the one the coins were taken from, or empty
+     */
+    public static void startOwn(long suggested, String nothingTo) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        if (busy() || Confiscate.busy()) {
+            say(mc, "Still busy with other coins, try again in a moment", ChatFormatting.RED);
+            return;
+        }
+        start(mc.player.getScoreboardName());
+        suggestion = suggested;
+        without = nothingTo;
+    }
+
+    /**
+     * Pays everyone online from your wallet.
+     *
+     * @param amount the most to spend in total
+     * @param asked  the most that each gets
+     * @param nothingTo who gets none, or empty. "/wildcard" can't leave anyone out, so their part is taken back right after
+     */
+    public static void payOwn(long amount, long asked, String nothingTo) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        String me = mc.player.getScoreboardName();
         // Never more each than the question said, and less if more players have joined.
         long each = Math.min(asked, share(amount, others(mc, me)));
-        if (each > 0) AdminPresets.enqueue(payAll(me, each));
-        else say(mc, "Too many players online now, no coins were moved", ChatFormatting.RED);
+        if (each <= 0) {
+            say(mc, "Too many players online now, no coins were moved", ChatFormatting.RED);
+            return;
+        }
+        PlayerInfo out = nothingTo.isEmpty() ? null : Confiscate.online(mc, nothingTo);
+        payments(me, each, out == null ? null : out.getProfile().id().toString()).forEach(AdminPresets::enqueue);
+    }
+
+    /** @param nothingTo the UUID of who gets none, or null. By name it could hit someone else once they left */
+    static List<String> payments(String me, long each, @Nullable String nothingTo) {
+        return nothingTo == null ? List.of(payAll(me, each)) : List.of(payAll(me, each), "gcmd " + nothingTo + " pay " + me + " " + each);
     }
 
     /** What happens after the yes, from one line of the server to the next. */
@@ -231,8 +289,32 @@ public final class CoinShare {
         }
     }
 
+    /** Reads "500", "1,000" or "5k", or gives -1. */
+    public static long amount(String typed) {
+        Matcher number = Pattern.compile("(\\d{1,15})([km]?)").matcher(typed.toLowerCase(Locale.ROOT).replaceAll("[\\s,.'’_]", ""));
+        if (!number.matches()) return -1;
+        // "1.5k" would lose its point here and become 15k.
+        if (!number.group(2).isEmpty() && typed.matches(".*[.,].*")) return -1;
+        return Long.parseLong(number.group(1)) * switch (number.group(2)) {
+            case "k" -> 1_000;
+            case "m" -> 1_000_000;
+            default -> 1;
+        };
+    }
+
+    /** How many players online would get something from you. */
+    public static int others() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player == null ? 0 : others(mc, mc.player.getScoreboardName());
+    }
+
+    /** If this player is online now, so the server would pay them too. */
+    public static boolean paidToo(String player) {
+        return !player.isEmpty() && Confiscate.online(Minecraft.getInstance(), player) != null;
+    }
+
     /** What each of them gets. The rest that can't be split stays with you. */
-    static long share(long coins, int players) {
+    public static long share(long coins, int players) {
         return players <= 0 ? 0 : coins / players;
     }
 

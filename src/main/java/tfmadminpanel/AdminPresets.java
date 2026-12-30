@@ -103,6 +103,8 @@ public final class AdminPresets {
         public boolean toolkitKits = false;
         /** Hashes of binds on items that were allowed before binds moved to this computer, see {@link ItemBinds#mayRun}. */
         public List<String> trustedBinds = new ArrayList<>();
+        /** Offline players whose coins are to be taken, see {@link Confiscate}. */
+        public List<String> confiscateLater = new ArrayList<>();
 
         public String getRankFilter() {
             return (rankFilter == null || rankFilter.isBlank()) ? "All" : rankFilter;
@@ -307,6 +309,7 @@ public final class AdminPresets {
                     if (data.durations == null || data.durations.isEmpty()) data.durations = defaultDurations();
                     if (data.overlayPrefillMode == null) data.overlayPrefillMode = true;
                     if (data.trustedBinds == null) data.trustedBinds = new ArrayList<>();
+                    if (data.confiscateLater == null) data.confiscateLater = new ArrayList<>();
                     return;
                 }
             } catch (Exception e) {
@@ -433,6 +436,7 @@ public final class AdminPresets {
         ItemBinds.tick(mc);
         ArgOptions.tick();
         CoinShare.tick(mc);
+        Confiscate.tick(mc);
         // Forget the target once chat closes, so an old name can't be punished by accident.
         // Opening the admin panel from chat keeps it until you leave the panel too.
         if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {

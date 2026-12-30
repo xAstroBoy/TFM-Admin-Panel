@@ -115,6 +115,7 @@ public final class ChatMenu {
                 rows.add(holdRow(p));
             }
             rows.add(banRow(line));
+            rows.add(coinsRow(line));
             rows.add(moreRow(line));
         } else {
             if (!line.coords().isEmpty()) rows.add(goRow(line));
@@ -309,6 +310,37 @@ public final class ChatMenu {
         return new Row("Ban", "mace", Tone.SEVERE, null, null, entries.list, false);
     }
 
+    /** The server only knows the accounts of players who are online. */
+    private static Row coinsRow(Line line) {
+        String p = line.player();
+        Section entries = new Section();
+        if (!line.online()) {
+            entries.add(act("Confiscate when back", "gold_ingot", Tone.SEVERE, "confiscate",
+                    p + " is offline, and the server can't take coins from offline accounts.\nClick: you get a button once they're back online"));
+            return new Row("Coins", "gold_ingot", Tone.PLAIN, null, null, entries.list, false);
+        }
+        Entry wallet = run("Wallet", "gold_nugget", "/wallet " + p);
+        entries.add(wallet);
+        entries.add(senior(run("All accounts", "gold_ingot", "/economy info " + p)));
+        entries.gap();
+        entries.add(act("Confiscate all", "gold_block", Tone.SEVERE, "confiscate",
+                "Takes everything: wallet, checking and savings, into the server's bank.\nBelow Senior Admin only the wallet, and it goes to you"
+                        + "\nClick: shows the amounts and asks first"));
+        entries.add(act("Share their coins", "sunflower", Tone.STRONG, "sharecoins",
+                "Takes all coins in " + p + "'s wallet, checks that it's at 0, then pays everyone online with one /wildcard"
+                        + "\nClick: shows the amounts and asks first"));
+        entries.gap();
+        entries.add(senior(ask("Take 25%", "iron_nugget", Tone.STRONG, "/economy tax " + p + " 25")));
+        entries.add(senior(ask("Take 50%", "copper_ingot", Tone.STRONG, "/economy tax " + p + " 50")));
+        entries.add(senior(fill("Give from the bank", "emerald", Tone.GOOD, "/economy pay " + p)));
+        entries.add(senior(fill("Lend from the bank", "paper", Tone.PLAIN, "/economy loan " + p)));
+        return new Row("Coins", "gold_ingot", Tone.PLAIN, wallet.hover(), wallet.action(), entries.list, false);
+    }
+
+    private static Entry senior(Entry entry) {
+        return new Entry(entry.label(), entry.icon(), entry.tone(), entry.action(), entry.hover() + "\nSenior Admins only", entry.divider());
+    }
+
     private static Row moreRow(Line line) {
         String p = line.player();
         String time = line.coTime().isBlank() ? "1h" : line.coTime();
@@ -329,11 +361,6 @@ public final class ChatMenu {
             entries.add(ask("Clear inventory", "lava_bucket", Tone.STRONG, "/clearinventory " + p));
             entries.add(ask("Deop", "stick", Tone.MILD, "/deop " + p));
             entries.add(ask("Undisguise", "leather_helmet", Tone.MILD, "/undisguiseplayer " + p));
-            entries.gap();
-            entries.add(run("Wallet", "gold_nugget", "/wallet " + p));
-            entries.add(act("Share their coins", "sunflower", Tone.STRONG, "sharecoins",
-                    "Takes all coins in " + p + "'s wallet, checks that it's at 0, then pays everyone online with one /wildcard"
-                            + "\nClick: shows the amounts and asks first"));
         }
         entries.gap();
         entries.add(act("Set as target", "compass", Tone.PLAIN, "target", "Makes " + p + " the player the panel's buttons act on"));

@@ -17,6 +17,8 @@ import tfmadminpanel.AdminPresets;
 import tfmadminpanel.AdminPresets.Macro;
 import tfmadminpanel.AdminPresets.PolicyReason;
 import tfmadminpanel.ChatPrefill;
+import tfmadminpanel.CoinShare;
+import tfmadminpanel.Confiscate;
 import tfmadminpanel.CrashGuard;
 import tfmadminpanel.ExpelGuard;
 import tfmadminpanel.IntelStore;
@@ -38,10 +40,10 @@ import java.util.Locale;
  * Standalone TotalFreedomMod + CoreProtect Admin Control Panel.
  */
 public class AdminPanelScreen extends CompatScreen {
-    private static final String[] TABS = {"Punish", "CoreProt", "Server", "Spy", "Cmds", "Macros", "Feed", "History", "Extras"};
+    private static final String[] TABS = {"Punish", "CoreProt", "Server", "Spy", "Cmds", "Macros", "Feed", "History", "Extras", "Coins"};
     /** Shown on hover and in the title, because a narrow tab is only its icon. */
     private static final String[] TAB_NAMES = {"Punish", "CoreProtect", "Server & World", "Spy & Chat", "All Commands",
-            "Macros", "Live Feed", "Punishment History", "Extras"};
+            "Macros", "Live Feed", "Punishment History", "Extras", "Coins & Economy"};
 
     /** Gap around the window, height of its title bar, and where the rows under it start. */
     private static final int EDGE = 3;
@@ -139,7 +141,7 @@ public class AdminPanelScreen extends CompatScreen {
         titleIcon = new ItemStack(Items.MACE);
         tabIcons = new ItemStack[]{new ItemStack(Items.MACE), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.GRASS_BLOCK),
                 new ItemStack(Items.SPYGLASS), new ItemStack(Items.COMMAND_BLOCK), new ItemStack(Items.WRITABLE_BOOK),
-                new ItemStack(Items.PAPER), new ItemStack(Items.ENCHANTED_BOOK), new ItemStack(Items.NETHER_STAR)};
+                new ItemStack(Items.PAPER), new ItemStack(Items.ENCHANTED_BOOK), new ItemStack(Items.NETHER_STAR), new ItemStack(Items.GOLD_INGOT)};
         int sideX = SIDE_X;
         int sideW = sideW();
 
@@ -237,6 +239,7 @@ public class AdminPanelScreen extends CompatScreen {
             case 6 -> buildLiveFeedTab(mainX, bodyY, mainW, bodyH);
             case 7 -> buildHistoryTab(mainX, bodyY, mainW, bodyH);
             case 8 -> buildExtrasTab(mainX, bodyY, mainW, bodyH);
+            case 9 -> buildCoinsTab(mainX, bodyY, mainW, bodyH);
         }
 
         if (miniFeedH > 0) {
@@ -1138,12 +1141,6 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("GravGun Opt Out", false, () -> runCmd("gravitygun optout")),
 
                 new ActionBtn("Shop", false, () -> runCmd("shop")),
-                new ActionBtn("My Wallet", false, () -> runCmd("wallet")),
-                new ActionBtn("Target Wallet", false, () -> runPlayerCmd("wallet {player}")),
-                new ActionBtn("Baltop", false, () -> runCmd("baltop")),
-
-                new ActionBtn("Pay Target", false, () -> ChatPrefill.prefill(minecraft, "pay {player} ")),
-                new ActionBtn("Coinflip", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads ")),
                 new ActionBtn("Login Messages", false, () -> runCmd("loginmessages")),
                 new ActionBtn("Portal Gun", false, () -> runCmd("portalgun")),
 
@@ -1163,6 +1160,59 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Orbit Target", false, () -> runPlayerCmd("orbit {player}"))
         );
         layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
+    }
+
+    // ---------------------------------------------------------------- Tab 9: Coins & Economy
+
+    /** "SrA" is on what the server only lets Senior Admins do, which is all of "/economy". */
+    private void buildCoinsTab(int x, int y, int w, int h) {
+        int half = (w - 4) / 2;
+        // These two count the coins and ask, whatever AutoSend says.
+        addRenderableWidget(PanelButton.of(x, y, half, 18, Component.literal("Confiscate All"), () -> takeCoins(() -> Confiscate.start(AdminPresets.targetPlayer))).danger(true))
+                .setTooltip(Tooltip.create(Component.literal("Takes all of the target's coins: wallet, checking and savings, into the server's bank. "
+                        + "Shows the amounts and asks first.\n\nBelow Senior Admin only the wallet, and it goes to you.\n\n"
+                        + "Offline: the server can't do it, so they go on the waiting list and you get a button when they're back.")));
+        int waiting = AdminPresets.get().confiscateLater.size();
+        addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Waiting List: " + waiting), () -> takeCoins(Confiscate::showList)).selected(waiting > 0))
+                .setTooltip(Tooltip.create(Component.literal("Offline players whose coins you want to take. Shows them in chat, where you can also take them off.")));
+        y += 26;
+
+        List<ActionBtn> actions = List.of(
+                new ActionBtn("Target Wallet", false, () -> runPlayerCmd("wallet {player}")),
+                new ActionBtn("SrA: Accounts", false, () -> runPlayerCmd("economy info {player}")),
+                new ActionBtn("Pay Target", false, () -> ChatPrefill.prefill(minecraft, "pay {player} ")),
+                // Asks how many.
+                new ActionBtn("Share My Coins", false, () -> takeCoins(() -> CoinShare.startOwn(0, ""))),
+                // All of the target's.
+                new ActionBtn("Share Target's", false, () -> takeCoins(() -> CoinShare.start(AdminPresets.targetPlayer))),
+
+                new ActionBtn("SrA: Take 10%", true, () -> runPlayerCmd("economy tax {player} 10")),
+                new ActionBtn("SrA: Take 50%", true, () -> runPlayerCmd("economy tax {player} 50")),
+                new ActionBtn("SrA: Take %", false, () -> ChatPrefill.prefill(minecraft, "economy tax {player} ")),
+                new ActionBtn("SrA: Bank Pays", false, () -> ChatPrefill.prefill(minecraft, "economy pay {player} ")),
+
+                new ActionBtn("SrA: Bank Lends", false, () -> ChatPrefill.prefill(minecraft, "economy loan {player} ")),
+                new ActionBtn("SrA: All Coins", false, () -> runCmd("economy")),
+                new ActionBtn("SrA: Mint", false, () -> ChatPrefill.prefill(minecraft, "economy mint ")),
+                new ActionBtn("SrA: Interest", false, () -> ChatPrefill.prefill(minecraft, "economy apy ")),
+
+                new ActionBtn("My Accounts", false, () -> runCmd("bank")),
+                new ActionBtn("Deposit", false, () -> ChatPrefill.prefill(minecraft, "bank deposit ")),
+                new ActionBtn("Withdraw", false, () -> ChatPrefill.prefill(minecraft, "bank withdraw ")),
+                new ActionBtn("Save", false, () -> ChatPrefill.prefill(minecraft, "bank save ")),
+
+                new ActionBtn("Unsave", false, () -> ChatPrefill.prefill(minecraft, "bank unsave ")),
+                new ActionBtn("My Wallet", false, () -> runCmd("wallet")),
+                new ActionBtn("Baltop", false, () -> runCmd("baltop")),
+                new ActionBtn("Coinflip", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads "))
+        );
+        layoutGrid(x, y, w, h - (y - BODY_Y), 4, actions);
+    }
+
+    /** Closes the panel first, so the answer in chat and the question can be seen. */
+    private void takeCoins(Runnable action) {
+        minecraft.gui.setScreen(null);
+        action.run();
     }
 
     private void panelToggle(int x, int y, int w, String name, ItemStack icon, boolean on, Runnable flip) {

@@ -14,8 +14,10 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
   - **`Warn`** and **`Smite`**: your own words or a usual reason. `Smite 2/3` is today's count.
   - **`Mute & hold`**: mute, shush, block commands, freeze, cage, lock up and strikes, with their undos.
   - **`Ban`**: `/noob`, kick, `/gtfo`, IP and name bans, `Undo my last ban` and unbans.
+  - **`Coins`**: wallet and bank accounts, `Confiscate all`, share their coins with everyone, and what Senior Admins can do with `/economy`: take a part, give or lend from the bank.
   - **`More`**: CoreProtect look-up, rollback and restore for that player, title, premium check, reports, deop and others.
   - Join and leave lines have `Ban name` near the top, command spy lines `Command`, and Sign Spy lines the server's own buttons.
+- **Coins & Economy (`Coins` tab):** every `/economy` and `/bank` command, and `Confiscate All`. That shows the amounts, asks, takes wallet, checking and savings into the server's bank, and checks that nothing is left. Without the Senior Admin rank it can only take the wallet, which goes to you, with a button to share those coins with everyone but the one they were taken from, and one to give them back if it was a mistake. `Share My Coins` asks how many of your own coins to split between everyone online, and shows what each player gets. The server can't touch the accounts of players who are offline, so those go on a waiting list and you get a `[Confiscate]` button once they're back online.
 - **Bad names:** join and leave messages of players with an inappropriate name get a `[Ban Name]` button. Red is a sure one and bans on a click, yellow only fills chat. Shortly after you join, red names already online are listed once.
 - **Command Spy box (`Extras` tab, optional):** shows what `/cmdspy` prints in a box of its own beside chat.
 - **Sign & Book Spy Extractor Drawer:**
