@@ -9,7 +9,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **ChatPatches Right-Click Integration (optional):**
   - Look-ups, teleports and copies run on a click. Anything that changes a player goes into chat on a click and runs with `Shift` + click; the hover shows the exact command. Rows that don't fit the line are left out.
   - **`Copy`**: also the clean text, IPs, coordinates and the line as `/tellraw`.
-  - **`<player>`**: `History` (`/ph` on the name and each IP), `Alts`, `Seen on IPs`, `/whois`, `/seen`, `/findip`, `/baninfo`, reports, and `IP info` via `ip-api.com` + `proxycheck.io` (location, provider, VPN/proxy flags, risk score). On a kill line also `Kill check` for creative or god mode.
+  - **`<player>`**: `History` (`/ph` on the name and each IP), `Alts`, `/whois`, `/seen`, `/findip`, `/baninfo`, reports, and `IP info` via `ip-api.com` + `proxycheck.io` (location, provider, VPN/proxy flags, risk score). On a kill line also `Kill check` for creative or god mode.
   - **`Go to`**: teleport, bring here, spectate, inventory, ender chest, an offline player's last place, and coordinates on the line.
   - **`Warn`** and **`Smite`**: your own words or a usual reason. `Smite 2/3` is today's count.
   - **`Mute & hold`**: mute, shush, block commands, freeze, cage, lock up and strikes, with their undos.
@@ -61,7 +61,7 @@ Client-side **Fabric, NeoForge & Forge** administration overlay, smart lookup pi
 - **Creative Kill Check (`[Check CK]`):**
   - Appends clickable `[Check CK]` (`/whois <killer>`) to PvP kill messages and prints a verdict banner with prefill-only buttons.
 - **Clickable `[TP]` on Coordinate Alerts:**
-  - Appends clickable `[TP]` (and `[TP:<world>]`) to server coordinate alerts (e.g. `[EntitySizeGuard]`, CoreProtect headers).
+  - Appends clickable `[TP]` to server coordinate alerts (e.g. `[ItemValidator]`, `[EntitySizeGuard]`, CoreProtect headers). It uses `/co teleport` if the line names the world, so it also works from another one, and `/tppos` if it doesn't.
 - **Integrated Eagler Bot Detector:**
   - Prepends red **`[BOT] `** to Tab list entries and above-head nametags + sends clickable alerts.
   - Toggleable in the **Spy** tab or via `/eaglerbot toggle` and `/eaglerbot autoban` (`autoban` is OFF by default).

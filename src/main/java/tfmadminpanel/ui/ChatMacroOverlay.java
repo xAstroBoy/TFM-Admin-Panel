@@ -307,7 +307,6 @@ public class ChatMacroOverlay extends CompatWidget {
                 new QuickAction("PotSpy: " + spyMode, false, false, "pspy", "potionspy " + spyMode),
                 new QuickAction("PotSpy Off", false, false, "pspyo", "potionspy off"),
                 new QuickAction("AdminChat (/o)", false, false, "ac", "o"),
-                new QuickAction("SocialSpy", false, false, "socspy", "socialspy"),
                 new QuickAction("Vanish (/v)", false, false, "vanish", "vanish"),
                 new QuickAction("CleanChat", false, false, "cc", "cleanchat"),
                 new QuickAction("Invis List", false, false, "invis", "invis"),

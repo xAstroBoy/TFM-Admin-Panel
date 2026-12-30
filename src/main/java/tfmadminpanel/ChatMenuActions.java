@@ -49,6 +49,8 @@ public final class ChatMenuActions {
 
         String ip = !ips.isEmpty() ? ips.getFirst() : player.isEmpty() ? "" : IntelStore.ipFor(player);
         String uuid = !lineUuid.isEmpty() || player.isEmpty() ? lineUuid : Objects.requireNonNullElse(IntelStore.uuidFor(player), "");
+        String coords = Objects.requireNonNullElse(IntelStore.extractCoordsFromLine(raw), "");
+        ChatCoordTp.Place place = ChatCoordTp.place(IntelStore.stripNoise(raw));
         Set<String> labels = new HashSet<>();
         List<ChatMenu.Reason> reasons = AdminPresets.SMITE_REASONS.stream()
                 .filter(reason -> labels.add(reason.shortLabel()))
@@ -56,7 +58,7 @@ public final class ChatMenuActions {
                 .toList();
 
         this.line = new ChatMenu.Line(IntelStore.stripNoise(raw).trim(), player, info(player) != null, uuid, ips, ip,
-                Objects.requireNonNullElse(IntelStore.extractCoordsFromLine(raw), ""),
+                coords, coords.isEmpty() ? "" : place != null && place.coords().equals(coords) ? place.command() : "/tppos " + coords,
                 Objects.requireNonNullElse(IntelStore.extractCommandFromLine(raw), ""),
                 JOIN_LEAVE.matcher(raw).find(), kill != null,
                 spy == null ? "" : spy.kind == SignBookSpyStore.Kind.SIGN ? "Sign" : "Book",
@@ -156,7 +158,6 @@ public final class ChatMenuActions {
         switch (name) {
             case "history" -> SmartPhLookup.run(p);
             case "alts" -> SmartPhLookup.runAlts(p);
-            case "seenip" -> SmartPhLookup.runSeenIp(p);
             case "killcheck" -> CreativeKillCheck.check(p);
             case "ipinfo" -> {
                 if (p.isEmpty()) IpLookupService.lookupIp(line.ip());
@@ -169,8 +170,7 @@ public final class ChatMenuActions {
             }
             case "forget" -> PunishmentLog.forgetSmite(p);
             case "clear" -> PunishmentLog.clear(p);
-            case "takecoins" -> CoinShare.start(p, true);
-            case "paycoins" -> CoinShare.start(p, false);
+            case "sharecoins" -> CoinShare.start(p);
             case "undo" -> BanUndo.undo(mc, null);
             case "tellraw" -> copyTellraw(mc, false);
             case "tellrawfull" -> copyTellraw(mc, true);

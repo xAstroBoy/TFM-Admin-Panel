@@ -217,7 +217,7 @@ final class TfToolkit {
                             touch("/whois {player}", "wait 1s", "/findip {player}", "wait 1s", "/premium {player}", "wait 1s", "/ph {player}")),
                     tool("book", "Punishment History", "Opens the book", touch("/ph {player}")),
                     tool("goat_horn", "Who's This?", "Real name, IP, place and status", touch("/whois {player}")),
-                    tool("recovery_compass", "Last Seen", "When, from where, and their alts", touch("/seen {player}")),
+                    tool("recovery_compass", "Last Seen", "When, how long they played, and their IP", touch("/seen {player}")),
                     tool("filled_map", "All Their IPs", "Every IP they joined from", touch("/findip {player}")),
                     tool("diamond", "Premium Check", "If the account is a paid one", touch("/premium {player}")),
                     tool("ink_sac", "Copy Name", "To your clipboard, or their UUID", touch("@copy {player}").noShift(), touch("@copy {uuid}").shift()),

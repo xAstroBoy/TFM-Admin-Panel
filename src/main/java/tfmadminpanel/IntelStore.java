@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 /**
  * Automatically extracts and remembers usernames (including offline players) and IPv4 addresses
- * from TFM/Essentials command output (/findip, /seen, /whois, /alts, /baninfo, /ph, bans, joins, chat).
+ * from TFM/Sundries command output (/findip, /seen, /whois, /alts, /baninfo, /ph, bans, joins, chat).
  */
 public final class IntelStore {
     private static final Pattern IPV4 = Pattern.compile("(?<![\\d.])((?:\\d{1,3}\\.){3}\\d{1,3}|(?:\\d{1,3}\\.){2,3}\\*(?:\\.\\*)?)(?![\\d.])");
@@ -32,11 +32,14 @@ public final class IntelStore {
     private static final Pattern FINDIP = Pattern.compile("^([A-Za-z0-9_]{3,16})'s IP\\(s\\):\\s*(.+)$");
     private static final Pattern HISTORY = Pattern.compile("^History for ([A-Za-z0-9_.*:]{3,32}) \\(");
     private static final Pattern PH_ENTRY = Pattern.compile("^\\d+\\.\\s+\\d{2}/\\d{2}/\\d{2}\\s+\\S+\\s+by\\s+([A-Za-z0-9_]{3,16})\\b");
-    private static final Pattern SEEN = Pattern.compile("^Player\\s+[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:is|has been)\\s+(?:online|offline)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern JOIN_LEAVE = Pattern.compile("^(?:\\[[+-]\\]\\s*)?[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:has\\s+)?(?:joined|left) the game");
+    /** "Name has been offline for 3d 4h 12m.", the first line of Sundries' /seen. Its IP and UUID follow on their own lines. */
+    static final Pattern SEEN = Pattern.compile("^([A-Za-z0-9_]{1,16}) has been (?:online|offline) for ");
+    /** Admins see a vanished admin's with [fake] or [vanished] in front. */
+    private static final Pattern JOIN_LEAVE = Pattern.compile("^(?:\\[(?:[+-]|fake|vanished)\\]\\s*)?[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:has\\s+)?(?:joined|left) the game");
     private static final Pattern COREPROTECT_ROW = Pattern.compile("^[\\d.]+/[smhd]\\s+ago\\s+[+-]\\s+([A-Za-z0-9_]{3,16})\\s+");
     private static final Pattern EDIT_ACTION = Pattern.compile("^([A-Za-z0-9_]{3,16})\\s+(?:edited sign|edited book|signed book|threw a)\\b");
-    private static final Pattern MSG_FROM = Pattern.compile("^\\[([A-Za-z0-9_]{3,16})\\s*->\\s*me\\]");
+    private static final Pattern MSG_FROM = Pattern.compile("^\\[([A-Za-z0-9_]{3,16}) -> you\\]");
+    private static final Pattern MSG_TO = Pattern.compile("^\\[you -> ([A-Za-z0-9_]{3,16})\\]");
     private static final Pattern ACTION_PLAYER = Pattern.compile(
             "(?:Banning|Temporarily banning|Unbanning|Kicking|Muting|Unmuting|Smiting|Warning|Freezing|Unfreezing|Caging|Uncaging|Locking up|Deopping|Opping)\\s+([A-Za-z0-9_]{3,16})\\b",
             Pattern.CASE_INSENSITIVE);
@@ -82,6 +85,13 @@ public final class IntelStore {
         }
         if (linePlayer == null) {
             m = SEEN.matcher(line);
+            if (m.find()) {
+                linePlayer = m.group(1);
+                setSubject(linePlayer, now);
+            }
+        }
+        if (linePlayer == null) {
+            m = CreativeKillCheck.WHOIS_HEADER.matcher(line);
             if (m.find()) {
                 linePlayer = m.group(1);
                 setSubject(linePlayer, now);
@@ -353,7 +363,7 @@ public final class IntelStore {
     private static final Pattern EXACT_USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
 
     private static final List<Pattern> STRUCTURED_LINE_PATTERNS = List.of(
-            FINDIP, SEEN, HISTORY, PH_ENTRY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, ACTION_PLAYER
+            FINDIP, SEEN, CreativeKillCheck.WHOIS_HEADER, HISTORY, PH_ENTRY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, MSG_TO, ACTION_PLAYER
     );
 
     /**

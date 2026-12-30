@@ -57,6 +57,7 @@ public final class ChatMenu {
      * @param ips        the addresses on the line
      * @param ip         the first of them, or else the player's known address, or empty
      * @param coords     "x y z" or empty
+     * @param travel     the command that goes there, or empty
      * @param command    the command on the line with its slash, or empty
      * @param spy        "Sign" or "Book" for a line of Sign Spy, else empty
      * @param spyActions the buttons the server put on that line
@@ -67,7 +68,7 @@ public final class ChatMenu {
      * @param reply      if the menu has its own way to message the player
      */
     public record Line(String clean, String player, boolean online, String uuid, List<String> ips, String ip,
-                       String coords, String command, boolean joinLeave, boolean kill,
+                       String coords, String travel, String command, boolean joinLeave, boolean kill,
                        String spy, List<String> spyActions, boolean spyPlace,
                        int smites, int smiteLimit, String record, boolean counted,
                        boolean ownName, boolean reply, String coTime, List<Reason> reasons) {
@@ -186,7 +187,6 @@ public final class ChatMenu {
         if (line.kill()) entries.add(killCheck);
         entries.add(history);
         entries.add(act("Alts", "armor_stand", Tone.PLAIN, "alts", "/alts on " + p + " and on each of their IPs"));
-        entries.add(act("Seen on IPs", "spyglass", Tone.PLAIN, "seenip", "/seen on each IP of " + p));
         entries.gap();
         entries.add(run("Who is", "book", "/whois " + p));
         entries.add(run("Seen", "clock", "/seen " + p));
@@ -209,7 +209,6 @@ public final class ChatMenu {
         entries.gap();
         entries.add(run("History", "writable_book", "/ph " + ip));
         entries.add(run("Alts", "armor_stand", "/alts ip " + ip));
-        entries.add(run("Seen", "clock", "/seen " + ip));
         entries.add(run("Ban info", "iron_bars", "/baninfo " + ip));
         return new Row(ip, "ender_eye", Tone.PLAIN, info.hover(), info.action(), entries.list, false);
     }
@@ -229,7 +228,7 @@ public final class ChatMenu {
         }
         if (!line.coords().isEmpty()) {
             entries.gap();
-            entries.add(run("To " + line.coords(), "compass", "/tppos " + line.coords()));
+            entries.add(run("To " + line.coords(), "compass", line.travel()));
         }
         Entry first = entries.list.getFirst();
         return new Row("Go to", "ender_pearl", Tone.GOOD, first.hover(), first.action(), entries.list, false);
@@ -332,11 +331,8 @@ public final class ChatMenu {
             entries.add(ask("Undisguise", "leather_helmet", Tone.MILD, "/undisguiseplayer " + p));
             entries.gap();
             entries.add(run("Wallet", "gold_nugget", "/wallet " + p));
-            entries.add(act("Take and share", "hopper", Tone.STRONG, "takecoins",
-                    "Takes all coins in " + p + "'s wallet, then you pay everyone online\nThey get a share back too"
-                            + "\nClick: shows the amounts and asks first"));
-            entries.add(act("Make them share", "sunflower", Tone.STRONG, "paycoins",
-                    "Makes " + p + " pay all their coins to everyone online\nYou get a share too"
+            entries.add(act("Share their coins", "sunflower", Tone.STRONG, "sharecoins",
+                    "Takes all coins in " + p + "'s wallet, checks that it's at 0, then pays everyone online with one /wildcard"
                             + "\nClick: shows the amounts and asks first"));
         }
         entries.gap();

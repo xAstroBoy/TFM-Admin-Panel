@@ -432,6 +432,7 @@ public final class AdminPresets {
     public static void tick(Minecraft mc) {
         ItemBinds.tick(mc);
         ArgOptions.tick();
+        CoinShare.tick(mc);
         // Forget the target once chat closes, so an old name can't be punished by accident.
         // Opening the admin panel from chat keeps it until you leave the panel too.
         if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) {

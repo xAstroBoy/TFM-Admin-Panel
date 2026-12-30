@@ -23,13 +23,11 @@ import java.util.regex.Pattern;
  * Automated multi-IP lookup pipeline for TotalFreedom:
  * - Smart PH:   /ph <user> 1   + resolve ALL IPs via /ips (online) or /seen (offline) -> /ph <ip> 1 for each IP
  * - Smart Alts: /alts player <user> + resolve ALL IPs via /ips (online) or /seen (offline) -> /alts ip <ip> for each IP
- * - Smart Seen: resolve ALL IPs via /ips (online) or /seen (offline) -> /seen <ip> for each IP
  */
 public final class SmartPhLookup {
     public enum Mode {
         PH("Smart PH"),
-        ALTS("Smart Alts"),
-        SEEN_IP("Smart /seen IP");
+        ALTS("Smart Alts");
 
         final String label;
 
@@ -41,8 +39,7 @@ public final class SmartPhLookup {
     private static final int MAX_IPS_PER_RUN = 8;
     private static final Pattern IPV4 = Pattern.compile("(?<![\\d.])((?:\\d{1,3}\\.){3}\\d{1,3})(?![\\d.])");
     private static final Pattern IPS_LINE = Pattern.compile("^([A-Za-z0-9_]{3,16})'s IP\\(s\\):\\s*(.+)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SEEN_HEADER = Pattern.compile("^Player\\s+[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:is|has been)\\s+(?:online|offline)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SEEN_IP = Pattern.compile("^-?\\s*IP Address:\\s*/?((?:\\d{1,3}\\.){3}\\d{1,3})\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SEEN_IP = Pattern.compile("^-\\s*IP:\\s*((?:\\d{1,3}\\.){3}\\d{1,3})\\b", Pattern.CASE_INSENSITIVE);
 
     private static Mode activeMode = Mode.PH;
     private static String pendingPlayer = "";
@@ -92,10 +89,6 @@ public final class SmartPhLookup {
         run(target, Mode.ALTS);
     }
 
-    public static void runSeenIp(String target) {
-        run(target, Mode.SEEN_IP);
-    }
-
     public static void run(String target, Mode mode) {
         if (target == null || target.isBlank()) return;
         String clean = IntelStore.cleanTarget(target);
@@ -113,7 +106,7 @@ public final class SmartPhLookup {
             waitingForIp = false;
             queue(cmdForIp(mode, clean));
             String owner = IntelStore.playerForIp(clean);
-            if (!owner.isBlank() && mode != Mode.SEEN_IP) {
+            if (!owner.isBlank()) {
                 queue(cmdForUser(mode, owner));
                 toast(mc, mode.label + ": checking " + clean + " & " + owner);
             } else {
@@ -122,10 +115,8 @@ public final class SmartPhLookup {
             return;
         }
 
-        // Username target: run user-level command immediately (for PH / ALTS)
-        if (mode == Mode.PH || mode == Mode.ALTS) {
-            queue(cmdForUser(mode, clean));
-        }
+        // Username target: run user-level command immediately
+        queue(cmdForUser(mode, clean));
 
         // If online, ALWAYS query /ips so we capture ALL IPs (not just 1 cached IP).
         // If offline, use cached IPs if we already have them, or query /seen.
@@ -158,7 +149,6 @@ public final class SmartPhLookup {
         return switch (mode) {
             case PH -> "ph " + user + " 1";
             case ALTS -> "alts player " + user;
-            case SEEN_IP -> "seen " + user;
         };
     }
 
@@ -166,7 +156,6 @@ public final class SmartPhLookup {
         return switch (mode) {
             case PH -> "ph " + ip + " 1";
             case ALTS -> "alts ip " + ip;
-            case SEEN_IP -> "seen " + ip;
         };
     }
 
@@ -185,7 +174,7 @@ public final class SmartPhLookup {
         }
 
         // 2) /seen header + IP line
-        Matcher mSeen = SEEN_HEADER.matcher(line);
+        Matcher mSeen = IntelStore.SEEN.matcher(line);
         if (mSeen.find() && mSeen.group(1).equalsIgnoreCase(pendingPlayer)) {
             sawSeenHeader = true;
             return;

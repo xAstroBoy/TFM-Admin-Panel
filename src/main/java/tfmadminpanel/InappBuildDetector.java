@@ -589,7 +589,7 @@ public final class InappBuildDetector {
         msg.append(Component.literal(" "))
                 .append(Component.literal("[TP]").withStyle(Style.EMPTY
                         .withColor(ChatFormatting.GREEN).withBold(true)
-                        .withClickEvent(new ClickEvent.RunCommand("/tp " + coords))
+                        .withClickEvent(new ClickEvent.RunCommand("/tppos " + coords))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal("Teleport to " + coords)))))
                 .append(Component.literal(" "))
                 .append(Component.literal("[CO Lookup]").withStyle(Style.EMPTY

@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Every command of TotalFreedomMod (aa1e6e5) and Sundries (e234a9f), checked against their source and ranks.json on
- * 29 December 2026, plus the server's other plugins, tagged with category and minimum required rank access.
+ * Every command of TotalFreedomMod (09b17b3) and Sundries (a79d927), checked against their source and ranks.json on
+ * 30 December 2026, plus the server's other plugins, tagged with category and minimum required rank access.
  */
 public final class TfmCommands {
     public enum Rank {
@@ -87,6 +87,25 @@ public final class TfmCommands {
                 case "repair" -> "/repair [hand | all]";
                 case "loom" -> "/loom [-a]";
                 case "sundries" -> "/sundries [reload]";
+                case "clearinventory" -> "/clearinventory [all | player]";
+                case "enderchest" -> "/enderchest [player]";
+                case "exp" -> "/exp [<player> | set|give|take <amount>[L] [player] | reset [player]]";
+                case "itemlore" -> "/itemlore <add <text> | set <line> <text> | clear>";
+                case "itemname" -> "/itemname [name]";
+                case "item" -> "/item <item> [amount]";
+                case "more" -> "/more [amount]";
+                case "book" -> "/book [title <title> | author <author>]";
+                case "hat" -> "/hat [remove]";
+                case "skull" -> "/skull [player]";
+                case "ignore" -> "/ignore [player]";
+                case "ping" -> "/ping [message]";
+                case "info" -> "/info [page]";
+                case "radar" -> "/radar [radius=200]";
+                case "getpos" -> "/getpos [player]";
+                case "playtime" -> "/playtime [player]";
+                case "broadcast" -> "/broadcast <message>";
+                case "me" -> "/me <action>";
+                case "powertool" -> "/powertool [command]";
                 default -> {
                     String s = usage.startsWith("/") ? usage : "/" + usage;
                     yield s.replace("{player}", "<player>")
@@ -322,13 +341,12 @@ public final class TfmCommands {
             new CmdEntry("strikes", "strike", "Punish", Rank.SA, "strikes add {player}", "Manage strikes: add / remove / clear <player>, or purge"),
             new CmdEntry("punishmenthistory", "ph", "Punish", Rank.SA, "punishmenthistory {player}", "Open punishment history book GUI (or: /ph revoke <id>)"),
             new CmdEntry("findip", "ips, ip", "Punish", Rank.SA, "findip {player}", "Show all IPs registered to a player"),
-            new CmdEntry("seen", "", "Punish", Rank.SA, "seen {player}", "Check last seen time, IP, and alt accounts for a player/IP"),
+            new CmdEntry("seen", "", "Punish", Rank.OP, "seen {player}", "When a player was last online, first join and playtime (SA: ban reason, UUID and IP). Takes names only"),
             new CmdEntry("alts", "", "Punish", Rank.SA, "alts player {player}", "TFM 7.0 fast alt check by player (/alts player <player>)"),
             new CmdEntry("alts ip", "", "Punish", Rank.SA, "alts ip ","TFM 7.0 fast alt check by IP (/alts ip <ip>)"),
-            new CmdEntry("whois", "", "Punish", Rank.SA, "whois {player}", "Show player info, nickname, IP, location, and status"),
+            new CmdEntry("whois", "", "Punish", Rank.SA, "whois {player}", "Everything about an online player: nickname, IP, place, coins, game mode, god mode, vanish, mute..."),
             new CmdEntry("premium", "prem", "Punish", Rank.SA, "premium {player}", "Validate if an account is premium"),
             new CmdEntry("deop", "", "Punish", Rank.SA, "deop {player}", "Deop a player"),
-            new CmdEntry("adventure", "gma", "Punish", Rank.SA, "adventure {player}", "Set gamemode to adventure (or -a)"),
             new CmdEntry("autoclear", "", "Punish", Rank.SA, "autoclear {player}", "Toggle auto inventory clear on join"),
             new CmdEntry("autotp", "", "Punish", Rank.SA, "autotp {player}", "Toggle auto teleport on join"),
             new CmdEntry("crash", "fuckup", "Punish", Rank.SA, "crash {player}", "Crash the specified player [method]"),
@@ -387,7 +405,8 @@ public final class TfmCommands {
 
             // --- Player & Utility ---
             new CmdEntry("list", "who", "Player", Rank.PLAYER, "list", "List real names of online players (flags: -a, -i, -f)"),
-            new CmdEntry("radar", "", "Player", Rank.PLAYER, "radar", "Show nearby players sorted by distance [radius]"),
+            new CmdEntry("radar", "near, nearby", "Player", Rank.PLAYER, "radar", "Show nearby players sorted by distance [radius]"),
+            new CmdEntry("playtime", "", "Player", Rank.OP, "playtime {player}", "How long you or a player played: total, active and AFK"),
             new CmdEntry("rank", "", "Player", Rank.PLAYER, "rank {player}", "Show rank of yourself or a player"),
             new CmdEntry("realname", "", "Player", Rank.OP, "realname {player}", "Find the real name of a nicknamed player"),
             new CmdEntry("nickname", "nick", "Player", Rank.OP, "nickname ", "Manage nicknames: <nick> | set <p> <nick> | clean | clear | clearall"),
@@ -399,6 +418,7 @@ public final class TfmCommands {
             new CmdEntry("ops", "", "Player", Rank.OP, "ops", "Manage operators"),
             new CmdEntry("creative", "gmc", "Player", Rank.OP, "creative {player}", "Set gamemode to creative (or -a)"),
             new CmdEntry("survival", "gms", "Player", Rank.OP, "survival {player}", "Set gamemode to survival (or -a)"),
+            new CmdEntry("adventure", "gma", "Player", Rank.OP, "adventure {player}", "Set gamemode to adventure (or -a)"),
             new CmdEntry("spectator", "gmsp", "Player", Rank.OP, "spectator {player}", "Set gamemode to spectator (or -a)"),
             new CmdEntry("gamemode", "gm", "Player", Rank.OP, "gamemode creative {player}", "Set any gamemode: <mode> [player | -a]"),
             new CmdEntry("enchant", "", "Player", Rank.OP, "enchant list", "Enchant held item: list | addall | reset | add <ench> [lvl] | remove"),
@@ -448,10 +468,38 @@ public final class TfmCommands {
             new CmdEntry("anychest", "anycontainer", "Plugins", Rank.SA, "anychest", "[OpenInv] Toggle opening blocked chests silently"),
             new CmdEntry("vanish", "v", "Spy", Rank.SA, "vanish", "Turn invisible to other players, or visible again (flag: -s)"),
             new CmdEntry("socialspy", "", "Plugins", Rank.SA, "socialspy", "[Essentials] Toggle spying on private messages"),
-            new CmdEntry("invsee", "", "Plugins", Rank.SA, "invsee {player}", "[Essentials] Inspect a player's inventory"),
-            new CmdEntry("clearinventory", "ci", "Plugins", Rank.SA, "clearinventory {player}", "[Essentials] Clear a player's inventory"),
             new CmdEntry("sudo", "", "Plugins", Rank.SA, "sudo {player} ", "[Essentials] Force a player to run a command or chat"),
-            // Sundries, the server's own replacement for most of Essentials
+            // Sundries, the server's own replacement for Essentials
+            new CmdEntry("invsee", "", "Player", Rank.SA, "invsee {player}", "Open a player's inventory, also when they're offline"),
+            new CmdEntry("enderchest", "ec, echest, endersee", "Player", Rank.OP, "enderchest {player}", "Open your ender chest (SA: or a player's, also when they're offline)"),
+            new CmdEntry("clearinventory", "ci, clear, clean, clearinvent", "Player", Rank.OP, "clearinventory {player}", "Clear your inventory but not your armor, or with 'all' that too (SA: or a player's)"),
+            // Its other alias, /bc, belongs to /blockcmd
+            new CmdEntry("broadcast", "bcast", "Player", Rank.OP, "broadcast ", "Send a message to the whole server"),
+            new CmdEntry("me", "action, describe", "Player", Rank.OP, "me ", "Say in chat what you're doing"),
+            new CmdEntry("ignore", "", "Player", Rank.OP, "ignore {player}", "Hide a player's chat, messages, mail and teleport requests, or stop it. Doesn't work on admins"),
+            new CmdEntry("item", "i", "Player", Rank.OP, "item ", "Get an item: <item> [amount up to 64]"),
+            new CmdEntry("itemname", "iname, itemrename, irename", "Player", Rank.OP, "itemname ", "Name the item you hold, with colors, or clear its name"),
+            new CmdEntry("itemlore", "lore, ilore", "Player", Rank.OP, "itemlore add ", "Edit the lore of the item you hold: add | set | clear"),
+            new CmdEntry("book", "", "Player", Rank.OP, "book", "Unlock a signed book for editing or lock it again, or change its title (SA: or author)"),
+            new CmdEntry("hat", "", "Player", Rank.OP, "hat", "Wear the item you hold, or take it off with 'remove'"),
+            new CmdEntry("more", "", "Player", Rank.OP, "more", "Fill up the stack you hold [amount]"),
+            new CmdEntry("skull", "head", "Player", Rank.OP, "skull {player}", "Get your head, or any player's"),
+            new CmdEntry("exp", "xp", "Player", Rank.OP, "exp", "Show or change experience: set | give | take | reset. 30L is 30 levels"),
+            new CmdEntry("powertool", "pt", "Player", Rank.OP, "powertool ", "Make the item you hold run a command on left click, or stop it with no command"),
+            new CmdEntry("powertoollist", "ptlist", "Player", Rank.OP, "powertoollist", "List your powertools"),
+            new CmdEntry("powertooltoggle", "ptt, pttoggle", "Player", Rank.OP, "powertooltoggle", "Turn all your powertools on or off"),
+            new CmdEntry("ping", "pong, echo", "Player", Rank.OP, "ping", "Show your ping"),
+            new CmdEntry("tps", "lagcheck, lagsource", "Server", Rank.OP, "tps", "How well the server runs (SA: also the chunks with the most entities)"),
+            new CmdEntry("info", "", "Player", Rank.PLAYER, "info", "Pages about the server: rules, discord, vote, forum"),
+            new CmdEntry("rules", "", "Player", Rank.PLAYER, "rules", "Show the server's rules"),
+            new CmdEntry("discord", "", "Player", Rank.PLAYER, "discord", "Show the link to the Discord"),
+            new CmdEntry("vote", "", "Player", Rank.PLAYER, "vote", "Show where to vote for the server"),
+            new CmdEntry("forum", "", "Player", Rank.PLAYER, "forum", "Show the link to the forum"),
+            new CmdEntry("getpos", "coords, position, whereami", "World", Rank.OP, "getpos {player}", "Show your coordinates (SA: or a player's)"),
+            new CmdEntry("compass", "direction", "World", Rank.OP, "compass", "Show which way you're facing"),
+            new CmdEntry("depth", "height", "World", Rank.OP, "depth", "Show how far you are above or below sea level"),
+            new CmdEntry("jump", "j", "World", Rank.OP, "jump", "Teleport to the block you're looking at"),
+            new CmdEntry("bottom", "", "World", Rank.OP, "bottom", "Teleport to the lowest safe spot below you"),
             new CmdEntry("tp", "teleport, tp2p, tpo", "World", Rank.PLAYER, "tp {player}", "Teleport to a player, or one player to another: <player> [target]"),
             new CmdEntry("tphere", "s, tpohere", "World", Rank.SA, "tphere {player}", "Teleport a player to you"),
             new CmdEntry("tpoffline", "otp, offlinetp, tpoff", "World", Rank.SA, "tpoffline {player}", "Teleport to where a player logged out"),

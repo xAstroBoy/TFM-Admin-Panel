@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * Detects PvP kill messages, adds a clickable [Check CK] button (/whois <killer>),
- * and parses Essentials /whois output to flag Creative/God-mode killing with
+ * and parses Sundries' /whois output to flag Creative/God-mode killing with
  * prefill-only punish buttons (never autosends).
  */
 public final class CreativeKillCheck {
@@ -34,8 +34,8 @@ public final class CreativeKillCheck {
     private static final Pattern KILL_ADDED = Pattern.compile(
             "^([A-Za-z0-9_]{3,16})\\s.*, killed by (?:\\[[^\\]]*\\]\\s*)*([A-Za-z0-9_]{3,16})(?:\\s+using\\b|$)");
 
-    // "====== WhoIs: kuro_vn_reborn ======"
-    private static final Pattern WHOIS_HEADER = Pattern.compile("=+\\s*WhoIs:\\s*([A-Za-z0-9_]{3,16})\\s*=+", Pattern.CASE_INSENSITIVE);
+    /** "Who is kuro_vn_reborn:", the first line of Sundries' /whois. */
+    static final Pattern WHOIS_HEADER = Pattern.compile("^Who is ([A-Za-z0-9_]{1,16}):$");
     private static final Pattern WHOIS_GM = Pattern.compile("^\\s*-\\s*Gamemode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHOIS_GOD = Pattern.compile("^\\s*-\\s*God mode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern WHOIS_FLY = Pattern.compile("^\\s*-\\s*Fly mode:\\s*([A-Za-z]+)", Pattern.CASE_INSENSITIVE);
@@ -160,7 +160,7 @@ public final class CreativeKillCheck {
             return false;
         }
 
-        // Essentials /whois detail lines all start with "- "
+        // The detail lines of /whois all start with "- "
         boolean isDetailLine = clean.startsWith("-") || clean.startsWith("•");
         if (!isDetailLine) {
             return false;
@@ -206,7 +206,7 @@ public final class CreativeKillCheck {
         String godVal = activeGod;
         String flyVal = activeFly;
         boolean creative = "creative".equals(gmVal) || "spectator".equals(gmVal);
-        boolean godOn = "true".equals(godVal);
+        boolean godOn = "yes".equals(godVal);
         boolean violation = creative || godOn;
         String details = " (GM: " + gmVal + ", God: " + godVal + (flyVal != null ? ", Fly: " + flyVal : "") + ")";
 

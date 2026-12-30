@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What each argument of TotalFreedom's commands takes, checked against the source of TotalFreedomMod (aa1e6e5)
- * and Sundries (e234a9f) of 28 December 2026. The server's own suggestions list every entity, player or word that
+ * What each argument of TotalFreedom's commands takes, checked against the source of TotalFreedomMod (09b17b3)
+ * and Sundries (a79d927) of 30 December 2026. The server's own suggestions list every entity, player or word that
  * remotely fits; with this only what the command accepts at that spot is offered.
  */
 final class CommandArgs {
@@ -166,7 +166,7 @@ final class CommandArgs {
             opall | -c -s |
             ops ||
             list who | -a -i -f |
-            radar || {200,100,50,25}
+            playtime || <player>
             attributelist ||
             admininfo ai staffinfo ||
             enchant || add <enchant> <level>; remove <held>; list/addall/reset
@@ -176,7 +176,7 @@ final class CommandArgs {
             survival gms || <player>; -a
             adventure gma || <player>; -a
             spectator gmsp || <player>; -a
-            gamemode gm || creative/survival/adventure/spectator <player>; creative/survival/adventure/spectator -a
+            gamemode gm || creative/survival/adventure/spectator/c/s/a/sp <player>; creative/survival/adventure/spectator/c/s/a/sp -a
 
             expel || {20,10,50,100} {5,1,10,100}
             jumppads launchpads jp || on/off/info; mode {normal,both,off}; strength {1,2,3,5,10}
@@ -257,6 +257,37 @@ final class CommandArgs {
             smithing smithingtable ||
             workbench craft wb ||
             vanish v || -s
+            whois || <player>
+            seen || <player>
+            invsee || <player>
+            enderchest ec echest endersee || <player>
+            clearinventory ci clear clean clearinvent || all; <player>
+            broadcast bcast || <text>
+            me action describe || <text>
+            ignore || <player>
+            ping pong echo || <text>
+            info || {rules,discord,vote,forum}
+            rules ||
+            discord ||
+            vote ||
+            forum ||
+            tps lagcheck lagsource ||
+            radar near nearby || {200,100,50,25}
+            getpos coords position whereami || <player>
+            compass direction ||
+            depth height ||
+            jump j ||
+            bottom ||
+            item i || <item> {1,16,32,64}
+            itemname iname itemrename irename || <text>
+            itemlore lore ilore || add <text>; set {1,2,3} <text>; clear
+            book || title <text>; author <text>
+            hat || remove
+            more || {1,16,32,64}
+            skull head || <player>
+            exp xp || set {0,100,1000,30L,100L} <player>; give {100,1000,30L,100L} <player>; take {100,1000,30L,100L} <player>; reset <player>; <player>
+            powertoollist ptlist ||
+            powertooltoggle ptt pttoggle ||
             sundries tfs || reload; !import
             """;
 
@@ -301,6 +332,15 @@ final class CommandArgs {
             Map.entry("cage -s", "let them out"),
             Map.entry("tag set -s", "keep it after you leave"),
             Map.entry("vanish -s", "no fake leave or join message"),
+            Map.entry("clearinventory all", "your armor too"),
+            Map.entry("book author", "admins only"),
+            Map.entry("exp set 30L", "levels"),
+            Map.entry("exp set 100L", "levels"),
+            Map.entry("exp give 30L", "levels"),
+            Map.entry("exp give 100L", "levels"),
+            Map.entry("exp take 30L", "levels"),
+            Map.entry("exp take 100L", "levels"),
+            Map.entry("radar 200", "the most, and the default"),
             Map.entry("bank deposit", "wallet to checking"),
             Map.entry("bank withdraw", "checking to wallet"),
             Map.entry("bank save", "checking to savings"),

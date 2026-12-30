@@ -443,7 +443,7 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("TPO", false, () -> runPlayerCmd("tpo {player}")),
                 new ActionBtn("TPOHere", false, () -> runPlayerCmd("tpohere {player}")),
                 new ActionBtn("Vanish (/v)", false, () -> runCmd("vanish")),
-                new ActionBtn("SocialSpy", false, () -> runCmd("socialspy")),
+                new ActionBtn("Last Place", false, () -> runPlayerCmd("tpoffline {player}")),
 
                 new ActionBtn("Lockup 24h", true, () -> runPlayerCmd("lockup {player}")),
                 new ActionBtn("Lockup Off", false, () -> runPlayerCmd("lockup off {player}")),

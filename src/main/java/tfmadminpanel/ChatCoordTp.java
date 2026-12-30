@@ -7,7 +7,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,16 +19,33 @@ import java.util.regex.Pattern;
  *   ----- CoreProtect ----- (x-207436/y79/z800468)
  */
 public final class ChatCoordTp {
-    // e.g. "flatlands:-73706,64,-455963" or "CAT@flatlands:-73706,64,-455963"
-    private static final Pattern WORLD_COORDS = Pattern.compile(
-            "(?:@|\\b)([A-Za-z0-9_-]{2,32}):(-?\\d{1,7})\\s*,\\s*(-?\\d{1,4})\\s*,\\s*(-?\\d{1,7})(?![\\d.])");
-    // e.g. "x-207436/y79/z800468" or "X: 100 Y: 64 Z: -200"
-    private static final Pattern XYZ_COORDS = Pattern.compile(
-            "x\\s*[:=]?\\s*(-?\\d{1,7})[/,\\s]+y\\s*[:=]?\\s*(-?\\d{1,4})[/,\\s]+z\\s*[:=]?\\s*(-?\\d{1,7})(?![\\d.])",
-            Pattern.CASE_INSENSITIVE);
-    // e.g. "(-73706, 64, -455963)" or "-73706,64,-455963"
-    private static final Pattern PLAIN_COORDS = Pattern.compile(
-            "(?:^|[\\s(\\[])(-?\\d{1,7})\\s*,\\s*(-?\\d{1,4})\\s*,\\s*(-?\\d{1,7})(?:$|[\\s)\\]])");
+    private static final String COMMAS = "(?<x>-?\\d{1,8})\\s*,\\s*(?<y>-?\\d{1,4})\\s*,\\s*(?<z>-?\\d{1,8})";
+    /** Ways the server writes a place, the ones with a world first. */
+    private static final List<Pattern> PLACES = List.of(
+            // "[ItemValidator] ... @ flatlands: (102214, 64, 537460)"
+            Pattern.compile("@\\s*(?<w>[A-Za-z0-9_-]{1,64}):\\s*\\(?" + COMMAS + "(?![\\d.])"),
+            // "flatlands:-73706,64,-455963"
+            Pattern.compile("\\b(?!(?:at|pos|position|coords?|loc|location):)(?<w>[A-Za-z0-9_-]{2,32}):" + COMMAS + "(?![\\d.])", Pattern.CASE_INSENSITIVE),
+            // "- Location: flatlands, 102214, 64, 537460" in Sundries' /whois
+            Pattern.compile("^\\s*- Location: (?<w>[A-Za-z0-9_-]{1,64}), " + COMMAS + "$"),
+            // "x-207436/y79/z800468", also with "/world" after it, or "X: 100 Y: 64 Z: -200"
+            Pattern.compile("x\\s*[:=]?\\s*(?<x>-?\\d{1,8})[/,\\s]+y\\s*[:=]?\\s*(?<y>-?\\d{1,4})[/,\\s]+z\\s*[:=]?\\s*(?<z>-?\\d{1,8})(?![\\d.])(?:/(?<w>[A-Za-z0-9_-]{1,64}))?",
+                    Pattern.CASE_INSENSITIVE),
+            // "(-73706, 64, -455963)" or "-73706,64,-455963"
+            Pattern.compile("(?:^|[\\s(\\[])" + COMMAS + "(?:$|[\\s)\\]])"));
+
+    /**
+     * A place written in chat.
+     *
+     * @param world  the world's name, or empty if the line doesn't say
+     * @param coords "x y z"
+     */
+    record Place(String world, String coords) {
+        /** Sundries' /tp only takes players and its /tppos only this world, so CoreProtect goes to the others. */
+        String command() {
+            return world.isEmpty() ? "/tppos " + coords : "/co teleport " + world + " " + coords;
+        }
+    }
 
     // e.g. "yamato_1tk has thrown 9 potions (click to teleport)"
     private static final Pattern POTION_THROW = Pattern.compile(
@@ -116,55 +135,26 @@ public final class ChatCoordTp {
             return message;
         }
 
-        String world = null;
-        String x = null, y = null, z = null;
+        Place place = place(raw);
+        if (place == null) return message;
 
-        Matcher m = WORLD_COORDS.matcher(raw);
-        if (m.find()) {
-            world = m.group(1);
-            x = m.group(2);
-            y = m.group(3);
-            z = m.group(4);
-        } else {
-            m = XYZ_COORDS.matcher(raw);
-            if (m.find()) {
-                x = m.group(1);
-                y = m.group(2);
-                z = m.group(3);
-            } else {
-                m = PLAIN_COORDS.matcher(raw);
-                if (m.find()) {
-                    x = m.group(1);
-                    y = m.group(2);
-                    z = m.group(3);
-                }
-            }
-        }
-
-        if (x == null) return message;
-
-        String tpCmd = "/tp " + x + " " + y + " " + z;
-        String hoverText = "Click to teleport: " + tpCmd + (world != null ? (" (world: " + world + ")") : "");
-
-        MutableComponent out = message.copy();
-        MutableComponent tpBtn = Component.literal(" [TP]").withStyle(Style.EMPTY
+        String hoverText = "Click to teleport: " + place.command() + (place.world().isEmpty() ? "\nIn the world you're in" : "\nFrom any world");
+        return message.copy().append(Component.literal(" [TP]").withStyle(Style.EMPTY
                 .withColor(ChatFormatting.GREEN)
                 .withBold(true)
-                .withClickEvent(new ClickEvent.RunCommand(tpCmd))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hoverText).withStyle(ChatFormatting.GREEN))));
-        out.append(tpBtn);
+                .withClickEvent(new ClickEvent.RunCommand(place.command()))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hoverText).withStyle(ChatFormatting.GREEN)))));
+    }
 
-        if (world != null) {
-            String tpposCmd = "/tppos " + x + " " + y + " " + z + " " + world;
-            MutableComponent worldBtn = Component.literal(" [TP:" + world + "]").withStyle(Style.EMPTY
-                    .withColor(ChatFormatting.AQUA)
-                    .withClickEvent(new ClickEvent.SuggestCommand(tpposCmd))
-                    .withHoverEvent(new HoverEvent.ShowText(
-                            Component.literal("Cross-world: " + tpposCmd).withStyle(ChatFormatting.AQUA))));
-            out.append(worldBtn);
+    /** The first place in a line without formatting codes, or null. */
+    static @Nullable Place place(String line) {
+        for (Pattern pattern : PLACES) {
+            Matcher m = pattern.matcher(line);
+            if (!m.find()) continue;
+            String world = m.namedGroups().containsKey("w") ? m.group("w") : null;
+            return new Place(world == null ? "" : world, m.group("x") + " " + m.group("y") + " " + m.group("z"));
         }
-
-        return out;
+        return null;
     }
 
     private static boolean hasDigit(String s) {

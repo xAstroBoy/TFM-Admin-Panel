@@ -390,7 +390,7 @@ public final class NameSuggester {
         String[] words = input.substring(at).split(" ", -1);
         String command = words[0].toLowerCase(Locale.ROOT);
         int skip = switch (command.substring(command.indexOf(':') + 1)) {
-            case "wildcard" -> 1;
+            case "wildcard", "powertool", "pt" -> 1;
             case "gcmd", "sudo" -> 2;
             default -> 0;
         };
