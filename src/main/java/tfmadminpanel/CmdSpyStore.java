@@ -37,7 +37,9 @@ public final class CmdSpyStore {
 
     /** "Name: /command", with the rank in front for admins. Chat has its names in angle brackets. */
     private static final Pattern LINE = Pattern.compile("^(?:([^<>:]{1,32}) )?([A-Za-z0-9_]{1,16}): (/.*)$", Pattern.DOTALL);
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    /** In front of a command that an op's powertool ran. Those of admins aren't shown. */
+    public static final String POWERTOOL = "[PT]";
+    private static final DateTimeFormatter TIME= DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final int MAX_ENTRIES = 600;
     private static final long REPEAT_MS = 10_000L;
 

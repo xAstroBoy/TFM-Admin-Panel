@@ -16,8 +16,9 @@ import tfmadminpanel.ClickedCommands;
 public abstract class ClickedCommandMixin {
     @Inject(method = "sendUnattendedCommand", at = @At("HEAD"), cancellable = true)
     private void tfm$runAtOnce(String command, @Nullable Screen screen, CallbackInfo ci) {
-        if (!ClickedCommands.runsAtOnce(command)) return;
-        ((ClientPacketListener) (Object) this).send(new ServerboundChatCommandPacket(command.startsWith("/") ? command.substring(1) : command));
+        String harmless = ClickedCommands.atOnce(command);
+        if (harmless == null) return;
+        ((ClientPacketListener) (Object) this).send(new ServerboundChatCommandPacket(harmless));
         Minecraft.getInstance().gui.setScreen(screen);
         ci.cancel();
     }

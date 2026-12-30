@@ -98,7 +98,8 @@ public final class NameSuggester {
                     }
                     Component display = info.getTabListDisplayName();
                     String nick = display == null ? "" : IntelStore.stripNoise(display.getString());
-                    if (nick.toLowerCase(Locale.ROOT).contains(q)) ranked.get(2).add(new Match(name, nick));
+                    // Vanished and AFK players have a tag in front, which isn't part of the nickname.
+                    if (nick.replace("[V]", "").replace("[AFK]", "").toLowerCase(Locale.ROOT).contains(q)) ranked.get(2).add(new Match(name, nick));
                 }
             }
         }

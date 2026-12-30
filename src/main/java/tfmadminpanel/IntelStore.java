@@ -39,7 +39,9 @@ public final class IntelStore {
     private static final Pattern COREPROTECT_ROW = Pattern.compile("^[\\d.]+/[smhd]\\s+ago\\s+[+-]\\s+([A-Za-z0-9_]{3,16})\\s+");
     private static final Pattern EDIT_ACTION = Pattern.compile("^([A-Za-z0-9_]{3,16})\\s+(?:edited sign|edited book|signed book|threw a)\\b");
     private static final Pattern MSG_FROM = Pattern.compile("^\\[([A-Za-z0-9_]{3,16}) -> you\\]");
-    private static final Pattern MSG_TO = Pattern.compile("^\\[you -> ([A-Za-z0-9_]{3,16})\\]");
+    /** "New mail from Name. [Read]" and "#3 [new] Name (2h 5m ago): hi" in /mail. The writer is often offline. */
+    private static final Pattern MAIL = Pattern.compile("^(?:New mail from |#\\d+ (?:\\[new\\] )?)([A-Za-z0-9_]{3,16})(?:\\.| \\()");
+    private static final Pattern MSG_TO =Pattern.compile("^\\[you -> ([A-Za-z0-9_]{3,16})\\]");
     private static final Pattern ACTION_PLAYER = Pattern.compile(
             "(?:Banning|Temporarily banning|Unbanning|Kicking|Muting|Unmuting|Smiting|Warning|Freezing|Unfreezing|Caging|Uncaging|Locking up|Deopping|Opping)\\s+([A-Za-z0-9_]{3,16})\\b",
             Pattern.CASE_INSENSITIVE);
@@ -363,7 +365,7 @@ public final class IntelStore {
     private static final Pattern EXACT_USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
 
     private static final List<Pattern> STRUCTURED_LINE_PATTERNS = List.of(
-            FINDIP, SEEN, CreativeKillCheck.WHOIS_HEADER, HISTORY, PH_ENTRY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, MSG_TO, ACTION_PLAYER
+            FINDIP, SEEN, CreativeKillCheck.WHOIS_HEADER, HISTORY, PH_ENTRY, JOIN_LEAVE, COREPROTECT_ROW, EDIT_ACTION, MSG_FROM, MSG_TO, MAIL, ACTION_PLAYER
     );
 
     /**

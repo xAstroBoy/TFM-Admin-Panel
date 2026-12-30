@@ -2,7 +2,9 @@ package tfmadminpanel;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
+import org.jspecify.annotations.Nullable;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -10,7 +12,9 @@ import java.util.regex.Pattern;
  * A player can hide any command in a message, so only those that take you somewhere or look something up are let through.
  */
 public final class ClickedCommands {
-    private static final String NUMBER = " -?\\d{1,8}(?:\\.\\d{1,5})?";
+    private static final String NUMBER = " -?\\d{1,8}(?:\\.\\d{1,17})?";
+    /** What /potionspy's "click to teleport" runs: how Essentials wanted it, which Sundries refuses. */
+    private static final Pattern ESSENTIALS_TPPOS = Pattern.compile("tppos(" + NUMBER + NUMBER + NUMBER + ")" + NUMBER + NUMBER + " ([A-Za-z0-9_-]{1,64})");
     private static final String NAME = " [A-Za-z0-9_.:]{1,45}";
     private static final Pattern HARMLESS = Pattern.compile("(?:"
             + "tppos(?:" + NUMBER + "){3}"
@@ -27,14 +31,20 @@ public final class ClickedCommands {
     private ClickedCommands() {
     }
 
-    /** @param command with or without its slash */
-    static boolean harmless(String command) {
-        return HARMLESS.matcher(command.startsWith("/") ? command.substring(1) : command).matches();
+    /**
+     * @param command with or without its slash
+     * @return what to send without a question, without the slash, or null if the game should ask as usual
+     */
+    static @Nullable String harmless(String command) {
+        String plain = command.startsWith("/") ? command.substring(1) : command;
+        Matcher old = ESSENTIALS_TPPOS.matcher(plain);
+        if (old.matches()) return "co teleport " + old.group(2) + old.group(1);
+        return HARMLESS.matcher(plain).matches() ? plain : null;
     }
 
-    /** If the game shouldn't ask before it sends this one. Only on TotalFreedom, as elsewhere they could mean something else. */
-    public static boolean runsAtOnce(String command) {
+    /** As {@link #harmless}, but only on TotalFreedom, as elsewhere the commands could mean something else. */
+    public static @Nullable String atOnce(String command) {
         ServerData server = Minecraft.getInstance().getCurrentServer();
-        return server != null && ExpelGuard.isTotalFreedom(server.ip) && harmless(command);
+        return server != null && ExpelGuard.isTotalFreedom(server.ip) ? harmless(command) : null;
     }
 }

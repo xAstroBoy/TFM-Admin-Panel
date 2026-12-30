@@ -26,6 +26,10 @@ public final class ChatCoordTp {
             Pattern.compile("@\\s*(?<w>[A-Za-z0-9_-]{1,64}):\\s*\\(?" + COMMAS + "(?![\\d.])"),
             // "flatlands:-73706,64,-455963"
             Pattern.compile("\\b(?!(?:at|pos|position|coords?|loc|location):)(?<w>[A-Za-z0-9_-]{2,32}):" + COMMAS + "(?![\\d.])", Pattern.CASE_INSENSITIVE),
+            // "Name has thrown 3 potions (at 102214, 64, 537460 in flatlands)" of /potionspy
+            Pattern.compile("\\(at " + COMMAS + " in (?<w>[A-Za-z0-9_-]{1,64})\\)"),
+            // "[Zombie] at flatlands (102214, 64, 537460) filtered: ..." of the text filter
+            Pattern.compile("\\bat (?<w>[A-Za-z0-9_-]{1,64}) \\(" + COMMAS + "\\)"),
             // "- Location: flatlands, 102214, 64, 537460" in Sundries' /whois
             Pattern.compile("^\\s*- Location: (?<w>[A-Za-z0-9_-]{1,64}), " + COMMAS + "$"),
             // "x-207436/y79/z800468", also with "/world" after it, or "X: 100 Y: 64 Z: -200"

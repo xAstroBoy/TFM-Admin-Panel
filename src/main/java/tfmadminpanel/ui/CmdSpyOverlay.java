@@ -219,7 +219,7 @@ public final class CmdSpyOverlay extends CompatWidget {
             BoxLook.row(g, x + 4, ry, w - 8, rh, i, entry == chosen, hovered, ACCENT);
             if (entry.alert) g.fill(x + 4, ry, x + 6, ry + rh - 1, ALERT);
             String name = name(entry);
-            g.text(font, name, x + 9, ry + 3, entry.alert ? 0xFFFF8892 : entry.rank.isEmpty() ? BoxLook.TEXT : ACCENT, false);
+            g.text(font, name, x + 9, ry + 3, entry.alert ? 0xFFFF8892 : entry.rank.isEmpty() || entry.rank.equals(CmdSpyStore.POWERTOOL) ? BoxLook.TEXT : ACCENT, false);
             int color = entry.alert ? 0xFFFFCCD2 : 0xFFC9D2DF;
             for (int l = 0; l < lines.size(); l++) {
                 g.text(font, lines.get(l), l == 0 ? x + 14 + font.width(name) : x + 9, ry + 3 + l * 10, color, false);
