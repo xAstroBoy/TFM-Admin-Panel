@@ -83,6 +83,7 @@ public final class AdminPresets {
         public int phHudX = -1;
         public int phHudY = 38;
         public int phHudW = 360;
+        public int phHudH = 0; // 0 = fit the records
         public float phHudScale = 0.85F;
         public boolean muteChatReactionSounds = true;
         public boolean buildDetectorEnabled = true;
