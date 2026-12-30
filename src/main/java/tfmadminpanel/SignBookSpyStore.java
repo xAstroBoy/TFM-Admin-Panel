@@ -21,8 +21,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +45,8 @@ public final class SignBookSpyStore {
     public static final class Entry {
         public final Kind kind;
         public final String player;
+        /** If the server showed a staff rank. */
+        boolean staff;
         public String time;
         public long updatedMs;
         public String summary;
@@ -79,15 +83,15 @@ public final class SignBookSpyStore {
     }
 
     private static final Pattern SIGN_PAT = Pattern.compile(
-            "^(?:\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16})\\s+edited sign\\s+(.+)$");
+            "^(?<rank>\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16})\\s+edited sign\\s+(.+)$");
     private static final Pattern BOOK_PAT = Pattern.compile(
-            "^(?:\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16})\\s+(edited|signed) book\\s+(.+)$");
+            "^(?<rank>\\[[^\\]]+\\]\\s+)?([A-Za-z0-9_]{3,16})\\s+(edited|signed) book\\s+(.+)$");
     private static final Pattern SUS_LINK = Pattern.compile(
             "(?:https?://|discord\\.gg|dsc\\.gg|\\.onion\\b|\\.com\\b|\\.net\\b|\\.org\\b|\\.ru\\b|\\.xyz\\b)",
             Pattern.CASE_INSENSITIVE);
     // Both are matched on normalized text, see GroomDetector#normalize.
     private static final Pattern SUS_NSFW = Pattern.compile(
-            "\\b(?:nsfw|erp|porn|hentai|nudes?|naked|horny|creampie|cummies|free head|blowjob|handjob|cum|cock|pussy|boobs|tits|nigger|nigga|faggot|kys|kill your ?self)\\b");
+            "\\b(?:nsfw|erp|porn|hentai|nudes?|naked|horny|creampie|cummies|free head|blowjob|handjob|cum|cock|dicks?|penis|vagina|pussy|boobs|tits|nigger|nigga|faggot|kys|kill your ?self)\\b");
     /** Only threats: people also warn each other about doxxing. */
     private static final Pattern SUS_THREAT = Pattern.compile(
             "\\b(?:i will|i can|i am (?:gonna|going to)|we will|gonna|imma) (?:\\w+ ){0,2}(?:dox|ddos|swat)\\b");
@@ -96,6 +100,9 @@ public final class SignBookSpyStore {
     /** Follows whole conversations, so it keeps its state even when the feed is cleared. */
     private static final GroomDetector DETECTOR = new GroomDetector();
     private static final SocialCheck SOCIALS = new SocialCheck();
+    private static final ConcernCheck CONCERNS = new ConcernCheck();
+    /** Players whose name was flagged already. */
+    private static final Set<String> BAD_NAMES = new HashSet<>();
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final int MAX_ENTRIES = 600;
@@ -163,18 +170,22 @@ public final class SignBookSpyStore {
         Kind kind;
         String player;
         String body;
+        // Only staff have a rank in front of their name there.
+        boolean staff;
 
         Matcher sm = SIGN_PAT.matcher(clean);
         if (sm.matches()) {
             kind = Kind.SIGN;
-            player = sm.group(1);
-            body = sm.group(2);
+            staff = sm.group("rank") != null;
+            player = sm.group(2);
+            body = sm.group(3);
         } else {
             Matcher bm = BOOK_PAT.matcher(clean);
             if (bm.matches()) {
                 kind = Kind.BOOK;
-                player = bm.group(1);
-                body = (bm.group(2).equals("signed") ? "[Signed] " : "") + bm.group(3);
+                staff = bm.group("rank") != null;
+                player = bm.group(2);
+                body = (bm.group(3).equals("signed") ? "[Signed] " : "") + bm.group(4);
             } else {
                 return null;
             }
@@ -193,8 +204,14 @@ public final class SignBookSpyStore {
         long now = System.currentTimeMillis();
         GroomDetector.Verdict verdict = DETECTOR.accept(player, summary, now);
         SocialCheck.Found social = SOCIALS.accept(player, GroomDetector.addedLines(summary), now);
-        String flagReason = findFlagReason(summary, verdict, social);
-        List<String> flagDetail = detail(verdict, social);
+        List<ConcernCheck.Found> concerns = new ArrayList<>(CONCERNS.accept(player, staff, GroomDetector.addedLines(summary), now));
+        // Once is enough: the name doesn't change with every sign.
+        NameCheck.Verdict name = staff ? null : NameCheck.check(player);
+        if (name != null && name.sure() && BAD_NAMES.add(player.toLowerCase(Locale.ROOT))) {
+            concerns.add(new ConcernCheck.Found("NAME", player + " has an inappropriate name: " + name.what()));
+        }
+        String flagReason = findFlagReason(summary, verdict, social, concerns);
+        List<String> flagDetail = detail(verdict, social, concerns);
         boolean flagged = flagReason != null;
         String time = LocalTime.now().format(TIME_FMT);
         log(time, kind + (flagged ? " " + flagReason : ""), clean, hoverPreview);
@@ -231,6 +248,7 @@ public final class SignBookSpyStore {
         }
 
         Entry entry = new Entry(kind, player, time, now, summary, clean, flagged, flagReason, actions, hoverPreview);
+        entry.staff = staff;
         entry.flagDetail = flagDetail;
         ENTRIES.addFirst(entry);
         while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeLast();
@@ -259,11 +277,33 @@ public final class SignBookSpyStore {
         }
     }
 
-    private static List<String> detail(GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social) {
-        if (social == null) return verdict.detail();
+    private static List<String> detail(GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social, List<ConcernCheck.Found> concerns) {
         List<String> out = new ArrayList<>(verdict.detail());
-        out.add(social.detail());
+        if (social != null) out.add(social.detail());
+        for (ConcernCheck.Found concern : concerns) out.add(concern.detail());
         return out;
+    }
+
+    /** The message only has the first words of each page, so a book is checked again once all of it is here. */
+    static synchronized void checkPages(Entry entry, List<String> pages) {
+        List<String> tags = new ArrayList<>(), details = new ArrayList<>();
+        Set<String> known = entry.flagReason == null ? Set.of() : Set.of(entry.flagReason.split("\\+"));
+        for (int i = 0; i < pages.size(); i++) {
+            for (ConcernCheck.Found found : ConcernCheck.check(entry.staff, List.of(IntelStore.stripNoise(pages.get(i)).replaceAll("\\s+", " ")))) {
+                if (known.contains(found.tag()) || tags.contains(found.tag())) continue;
+                tags.add(found.tag());
+                details.add("Page " + (i + 1) + " " + found.detail());
+            }
+        }
+        if (tags.isEmpty()) return;
+        String reason = String.join("+", tags);
+        entry.flagReason = entry.flagged ? entry.flagReason + "+" + reason : reason;
+        List<String> all = new ArrayList<>(entry.flagDetail);
+        all.addAll(details);
+        entry.flagDetail = all;
+        if (!entry.flagged) unreadFlaggedCount++;
+        entry.flagged = true;
+        log(LocalTime.now().format(TIME_FMT), "BOOK " + reason, entry.player + "'s book from " + entry.time + ", all pages", String.join("\n", details));
     }
 
     /** A translation can show what the checks couldn't read. It's judged by itself, outside of the conversations. */
@@ -271,20 +311,22 @@ public final class SignBookSpyStore {
         if (entry.flagged) return;
         GroomDetector.Verdict verdict = new GroomDetector().accept(entry.player, translated, System.currentTimeMillis());
         SocialCheck.Found social = SocialCheck.check(List.of(translated));
-        String reason = findFlagReason(translated, verdict, social);
+        List<ConcernCheck.Found> concerns = ConcernCheck.check(entry.staff, List.of(translated));
+        String reason = findFlagReason(translated, verdict, social, concerns);
         if (reason == null) return;
         entry.flagged = true;
         entry.flagReason = reason;
-        entry.flagDetail = detail(verdict, social);
+        entry.flagDetail = detail(verdict, social, concerns);
     }
 
-    private static String findFlagReason(String summary, GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social) {
+    private static String findFlagReason(String summary, GroomDetector.Verdict verdict, SocialCheck.@Nullable Found social, List<ConcernCheck.Found> concerns) {
         // Only what the player wrote: removed lines are often someone else's.
         String text = String.join(" ", GroomDetector.addedLines(summary));
         String normalized = GroomDetector.normalize(text);
         List<String> hits = new ArrayList<>();
         if (verdict.flagged()) hits.add(verdict.reason());
         if (social != null) hits.add(social.tag());
+        for (ConcernCheck.Found concern : concerns) hits.add(concern.tag());
         if (SUS_NSFW.matcher(normalized).find()) hits.add("NSFW");
         if (SUS_THREAT.matcher(normalized).find()) hits.add("THREAT");
         if (SUS_LINK.matcher(text).find()) hits.add("LINK");

@@ -231,6 +231,9 @@ public final class SignBookViews {
             oldest.next();
             oldest.remove();
         }
+        if (view instanceof BookView book && complete(job.entry()) && job.click().equals(job.entry().actions.getLast().clickEvent())) {
+            SignBookSpyStore.checkPages(job.entry(), book.pages().stream().map(Component::getString).toList());
+        }
         // While the writer is likely still next to it.
         if (view instanceof SignView && job.entry().where == null && job.click().equals(job.entry().actions.isEmpty() ? null : job.entry().actions.getLast().clickEvent())) {
             job.entry().where = RemoteSign.findLoaded(job.entry());

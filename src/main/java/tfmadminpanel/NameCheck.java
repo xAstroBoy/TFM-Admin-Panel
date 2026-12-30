@@ -35,7 +35,7 @@ public final class NameCheck {
             rule("hate", true, "(?:kill|hate|gas|hang|lynch|burn|shoot|stab|fuck|nuke|exterminate)s?(?:all|the|every|those)?" + GROUP + "(?![a-z])"
                     + "|" + GROUP + "(?:hater|killer|hunter|slayer|burner|lyncher)", null),
             rule("nazi", true, "hitler|siegheil|heilhit|thirdreich|auschwitz|holocaust|swastika|gaydolf|whitepower|kukluxklan|nazi", null),
-            rule("criminal", true, "binladen|osamabin|epstein|epstien|jeff(?:re|er)?y?epst|alqaeda|schoolshoot(?:er|ing)?|columbine|dahmer|tedbundy|jimmysavile|rolfharris|pdiddy|terrorist|jihad", null),
+            rule("criminal", true, "binladen|osamabin|epstein|epstien|jeff(?:re|er)?y?epst|alqaeda|schoolshoot(?:er|ing)?|columbine|sandyhook|adamlanza|dylanklebold|nikolascruz|dylannroof|elliotrodger|brentontarrant|breivik|unabomber|dahmer|tedbundy|jimmysavile|rolfharris|pdiddy|terrorist|jihad", null),
             rule("child abuse", true, "(?:like|love|want|kiss)s?(?:lil|little|young|small|underage)" + CHILD
                     + "|(?:touch|rape|molest|groom|kidnap|fuck|diddle)s?(?:lil|little|young|small)?" + CHILD
                     + "|" + CHILD + "(?:toucher|rapist|raper|molester|groomer|diddler|kidnapper|fucker|predator)|(?:kid|child|minor)s?lover|pedo|paedo|lolicon", null),
