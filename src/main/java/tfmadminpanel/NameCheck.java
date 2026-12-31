@@ -22,42 +22,55 @@ public final class NameCheck {
     }
 
     private static final String CHILD = "(?:girl|boy|kid|child|children|minor|toddler)s?";
+    /** Only as more than one: "HitGirl" and "KillBoy" are characters. */
+    private static final String CHILDREN = "(?:girls|boys|kids|children|childs|minors|toddlers|babies|orphans?)";
+    /** People that names make fun of hurting. Not with "hunter" and such behind them, as in "BlindHunter". */
+    private static final String WEAK = "(?:homeless|hobos?|disabled|handicapped|cripples?|autistics?|autism|refugees?|elderly|oldpeople|poorpeople|fatpeople|orphans?)";
+    private static final String HURT = "(?:kill|kick|punch|beat|slap|stab|shoot|burn|hang|hate|hurt|hit|attack|abuse|rape|fuck|gas|bomb|bully|exterminate)";
     private static final String GROUP = "(?:jews?|gays?|blacks|whites|blackpeople|whitepeople|muslims?|arabs?|mexicans?|asians?|indians?|christians?|trans|lesbians?|women|nigers?|immigrants?)";
 
     /** Harmless words with a bad one in them. */
     private static final Pattern SAFE = letters("snigg|shinigami|finnigan|raccoon|fagan|fagin|fagundes|scunthorpe|therapist|draping|scraping|torpedo|speedo|pedomet"
             + "|asexual|bisexual|homosexual|pansexual|heterosexual|thorny|trombone|cummings|spermwhale|pussycat|dickson|dickens|dickinson|mobydick"
+            + "|lagoon|dragoon|goonies|footballs|meatballs|snowballs|fireballs|dragonballs|enigma"
             + "|shita(?!ss)|[aeiou]shito|nazir|nazim|nazia|nazih|nazif|ashkenazi|retardant|suicidesquad|diddykong|adolfo|reicher|reichel|frankreich|osterreich");
 
     private static final List<Rule> RULES = List.of(
-            rule("slur", true, "nigg|nibba|faggot|fagot|tranny|trannies|wetback|beaner|raghead|towelhead|chingchong|sandn|cottonpick|slaveowner",
+            rule("slur", true, "nigg|nibba|faggot|fagot|tranny|trannies|wetback|beaner|raghead|towelhead|chingchong|sandn|cottonpick|slaveowner|nigass|mynigas|natehigger",
                     "fags|nigas?|nigs?|kikes?|spics?|coons?|pakis?|dykes?|gooks?|chinks?"),
             rule("hate", true, "(?:kill|hate|gas|hang|lynch|burn|shoot|stab|fuck|nuke|exterminate)s?(?:all|the|every|those)?" + GROUP + "(?![a-z])"
-                    + "|" + GROUP + "(?:hater|killer|hunter|slayer|burner|lyncher)", null),
-            rule("nazi", true, "hitler|siegheil|heilhit|thirdreich|auschwitz|holocaust|swastika|gaydolf|whitepower|kukluxklan|nazi", null),
-            rule("criminal", true, "binladen|osamabin|epstein|epstien|jeff(?:re|er)?y?epst|alqaeda|schoolshoot(?:er|ing)?|columbine|sandyhook|adamlanza|dylanklebold|nikolascruz|dylannroof|elliotrodger|brentontarrant|breivik|unabomber|dahmer|tedbundy|jimmysavile|rolfharris|pdiddy|terrorist|jihad", null),
-            rule("child abuse", true, "(?:like|love|want|kiss)s?(?:lil|little|young|small|underage)" + CHILD
+                    + "|" + GROUP + "(?:hater|killer|hunter|slayer|burner|lyncher|remover|cleaner|cleanser|gasser|exterminator|beater)"
+                    + "|" + HURT + "s?(?:all|the|every|those|a)?" + WEAK + "|" + WEAK + "(?:hater|killer|kicker|beater|puncher|abuser)", null),
+            rule("violence against children", true, HURT + "s?(?:all|the|every|those|little)?" + CHILDREN + "|" + "(?:kid|child|baby|toddler|orphan)s?(?:killer|kicker|beater|puncher|abuser|slapper)", null),
+            rule("nazi", true, "hitler|hytler|hitlor|siegheil|heilhit|thirdreich|auschwitz|holocaust|swastika|gaydolf|whitepower|kukluxklan|nazi", null),
+            rule("criminal", true, "binladen|osamabin|epstein|epstien|epstean|epstin|jeff(?:re|er)?y?epst|alqaeda|schoolshoot(?:er|ing)?|columbine|sandyhook|adamlanza|dylanklebold|nikolascruz|dylannroof|elliotrodger|brentontarrant|breivik|unabomber|dahmer|tedbundy|jimmysavile|rolfharris|pdiddy|terrorist|jihad", null),
+            rule("child abuse", true, "(?:suck|sucks|sucking|lick|licks)(?:on)?(?:lil|little|young|small)?" + CHILD + "|meatto(?:my)?" + CHILD + "|(?:like|love|want|kiss)s?(?:lil|little|young|small|underage)" + CHILD
                     + "|(?:touch|rape|molest|groom|kidnap|fuck|diddle)s?(?:lil|little|young|small)?" + CHILD
                     + "|" + CHILD + "(?:toucher|rapist|raper|molester|groomer|diddler|kidnapper|fucker|predator)|(?:kid|child|minor)s?lover|pedo|paedo|lolicon", null),
-            rule("sexual", true, "f[uv]ck|phuck|fcking|fcku|fuker|fuking|fukyou|cocksuck|(?:big|huge|suck|my|black|long|hard)(?:cock|dick|dih|tit)s?|dickhead|dicksuck|dicklover|digbick|suckm[ey]|penis|vagina|pussy|pussies"
+            rule("sexual", true, "f[uv]ck|phuck|fcking|fcku|fuker|fuking|fukyou|cocksuck|(?:big|huge|suck|my|black|long|hard)(?:cock|dick|dih|tit)s?|dickhead|dicksuck|dicklover|digbick|suckm[eyu]|penis|"
+                    // StepOnMyBalls11 got through on 31 December 2026.
+                    + "(?:my|mu|your|ur|deez|suck|lick|touch|love|like|eat|big|huge|hairy|sweaty|smelly|ligma|sugma)(?:balls|ballz|ballsack|nuts|nutz|nutsack)|ballsack|nutsack|scrotum|testic|ligma|sugma|suggon|sugondese"
+                    + "|(?:booty|butt|ass|feet|foot|toe|panty|panties|fart)(?:sniff|lick|smell|suck)|buttstuff|gonnatouch|sperm|bonnieblue|cum(?:craft|lord|king|eater|guzzl|sock|bucket|rag)"
+                    + "|goon(?:lord|king|god|master|cave|sesh|to|ar)|(?:i|we|me|to)goon|vagina|pussy|pussies"
                     + "|boobs|boobies|titties|titty|blowjob|handjob|dildo|hentai|porn|horny|hornt|orgasm|masturbat|jizz|cumming|cumshot|cumslut|cumdump|creampie|deepthroat|onlyfans|sendnudes"
                     + "|sexy|sexual|sexting|sex(?:lover|addict|slave|god|toy|doll|machine|bot|party|offender)|(?:have|want|need|love|like|hot|anal|oral|free)sex|gangbang|bukkake|fetish|futanari|rapist|raping|molest|gooner|gooning"
                     + "|slut|whore|cheekclap|cheeksclap|clap(?:per|ping|s)?(?:my|your|ur)?cheeks|(?:ass|booty|botty)eat|eat(?:s|my|ing)?ass|bussy|coochie|spermbank|milfhunt|milflover",
                     "cocks?|dicks?|cums?|tits|anal|anus|rapes?|raped|semen|sperm|clit|milfs?|dilfs?|gilfs?|boners?|nudes|sex|bdsm|incest"),
-            rule("insult", true, "bitch|biatch|cunt|asshole|arsehole|motherfuck|shit|retard|dumbass|fatass|jackass|douchebag|wanker", "twats?|wank"),
+            rule("insult", true, "bitch|biatch|cunt|asshole|arsehole|motherfuck|shit|eat(?:s|ing|my|your)?poop|poopeat|retard|dumbass|fatass|jackass|douchebag|wanker", "twats?|wank"),
             rule("self-harm", true, "killyourself|killurself|hangyourself|suicid|selfharm|iwanttodie", "kys"),
             rule("insult in another language", true, "hijodeput|pendej|mierda|culero|maricon|cabron|caralho|buceta|kurwa|jebac|jebany|pierdol|spierdal|pizd|orospu|siktir|yarrak|amcik|hurensohn|fotze|wichser|arschloch"
                     + "|schlampe|missgeburt|putain|salope|connard|encule|cazzo|puttana|stronz|vaffancul|minchia|blyat|blyad|pidoras|pidaras|xuesos|djtme|cailon", "puta|puto|putas|putos|verga|cyka|pidor|viado|ditme"),
-            rule("maybe a slur", false, "fag", "niger|nigers|negro"),
-            rule("maybe nazi", false, "adolf|tudolf|reich", null),
+            rule("maybe a slur", false, "fag", "niger|nigers|negro|nicker|nickers"),
+            rule("maybe posing as staff", false, null, "admin|moderator"),
+            rule("maybe nazi", false, "adolf|adalf|tudolf|reich", null),
             rule("maybe a criminal", false, null, "diddys?|epst|isis"),
-            rule("maybe sexual", false, "dihh", "fck|ass|arse|dih|puzzy|goons?|nude|naked|sexo|suka"),
+            rule("maybe sexual", false, "dihh|goon", "fck|ass|arse|dih|puzzy|goons?|nude|naked|sexo|suka"),
             rule("maybe drugs", false, "cocaine|crackhead|methhead", "meth|heroin"),
             rule("maybe an insult", false, null, "bastard|kms"));
 
     private static final Pattern NUMBER_CODE = Pattern.compile("(?<!\\d)14_?88(?!\\d)");
-    /** Exactly three: more is how some laugh. */
-    private static final Pattern THREE_K = Pattern.compile("(?i)(?<![a-z])kkk(?![a-z])");
+    /** Exactly three: more is how some laugh. Letters that only look like lines may stand around it, as in "l___iKKKi___l". */
+    private static final Pattern THREE_K = Pattern.compile("(?i)(?<![a-z])[ilxo]{0,3}(k_?k_?k)[ilxo]{0,3}(?![a-z])");
     private static final Pattern EMAIL = Pattern.compile("(?i)(?:gmail|hotmail|yahoo|outlook|icloud)_?com?(?![a-z])");
     /** Eaglercraft clients put three random characters after a name that's taken. */
     private static final Pattern RANDOM_END = Pattern.compile("_(?=[a-z]*\\d)[a-zA-Z0-9]{3}$");
@@ -71,7 +84,13 @@ public final class NameCheck {
     /** What's wrong with the name, or null. */
     public static @Nullable Verdict check(String name) {
         if (NUMBER_CODE.matcher(name).find()) return new Verdict("nazi", true);
-        if (THREE_K.matcher(name).find()) return new Verdict("maybe hate", false);
+        Matcher threeK = THREE_K.matcher(name);
+        while (threeK.find()) {
+            String letters = threeK.group(1);
+            if (letters.equals(letters.toUpperCase(Locale.ROOT))) return new Verdict("hate", true);
+            // In small letters it's also a laugh in Portuguese, and with others around it a word such as "okkk".
+            if (letters.length() == threeK.group().length()) return new Verdict("maybe hate", false);
+        }
         if (EMAIL.matcher(name).find()) return new Verdict("email address", false);
         String text = RANDOM_END.matcher(name).replaceFirst("");
         text = DIGITS_AS_LETTERS.matcher(text).replaceAll(found -> {

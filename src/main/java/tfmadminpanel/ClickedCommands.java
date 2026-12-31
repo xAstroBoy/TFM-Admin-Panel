@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,7 +30,17 @@ public final class ClickedCommands {
             + "|report list(?:" + NAME + ")?(?: \\d{1,4})?"
             + ")", Pattern.CASE_INSENSITIVE);
 
+    private static final int MOST_OWN = 500;
+    /** What the panel's own buttons run, without the slash. Nobody else can get a command in here. */
+    private static final Set<String> OWN = ConcurrentHashMap.newKeySet();
+
     private ClickedCommands() {
+    }
+
+    /** Lets a command of one of the panel's own buttons run without a question. Only for this exact command. */
+    static void own(String command) {
+        if (OWN.size() >= MOST_OWN) OWN.clear();
+        OWN.add(command.startsWith("/") ? command.substring(1) : command);
     }
 
     /**
@@ -42,9 +54,11 @@ public final class ClickedCommands {
         return HARMLESS.matcher(plain).matches() ? plain : null;
     }
 
-    /** As {@link #harmless}, but only on TotalFreedom, as elsewhere the commands could mean something else. */
+    /** As {@link #harmless}, and the panel's own buttons, but only on TotalFreedom, as elsewhere the commands could mean something else. */
     public static @Nullable String atOnce(String command) {
         ServerData server = Minecraft.getInstance().getCurrentServer();
-        return server != null && ExpelGuard.isTotalFreedom(server.ip) ? harmless(command) : null;
+        if (server == null || !ExpelGuard.isTotalFreedom(server.ip)) return null;
+        String plain = command.startsWith("/") ? command.substring(1) : command;
+        return OWN.contains(plain) ? plain : harmless(command);
     }
 }

@@ -63,6 +63,7 @@ public final class JoinNames {
         boolean sure = verdict.sure();
         ChatFormatting color = sure ? ChatFormatting.RED : ChatFormatting.YELLOW;
         String command = "/banname " + name + " Inappropriate name";
+        if (sure) ClickedCommands.own(command);
         MutableComponent hover = Component.empty()
                 .append(Component.literal("This name looks bad: " + verdict.what() + "\n").withStyle(color))
                 .append(Component.literal(sure ? "Click to ban the name now:\n" : "Click to put this in chat:\n").withStyle(ChatFormatting.GRAY)).append(command);

@@ -52,6 +52,7 @@ public final class GroomDetector {
         MEETUP("meet in real life", 4, false, true),
         // Weak on their own
         INVITE("invited over", 1, false, false),
+        LURE("offered help or gifts", 0.5, false, false),
         FRIEND("befriending", 0.5, false, false),
         FLATTERY("flirting", 1, false, false),
         PRESSURE("pressure", 1, false, false),
@@ -135,10 +136,14 @@ public final class GroomDetector {
             rule(Signal.SECRECY, "(?:do not|dont|never) tell (?:any ?one|any ?body|your (?:mom|mum|dad|parents|friends)|(?:the |an )?(?:admins?|mods?|staff))|our (?:little )?secret|secret between us|keep (?:it|this) (?:a )?secret|between (?:us|you and me)|(?:delete|break|remove) (?:the|this|these|your) signs?(?: after| so| before| when)|(?:he|she|admin|admins|mod|staff|they|someone|somebody) (?:is |bis |are |was )?(?:watching|spectating)(?: us)?|(?:do not|dont|don t) want (?:you|us) to get (?:in trouble|banned|caught)|where no ?(?:one|body) (?:can )?(?:sees?|find)|somewhere private|(?:just|only) (?:us|the two of us|you and me)|be careful (?:of |with )?(?:the )?(?:admins?|mods?|staff)"),
             rule(Signal.MEETUP, "meet (?:up )?(?:me |you )?(?:irl|in real life|in person)|(?:wanna|want to|can we|lets) meet(?: up)? (?:irl|in real|in person|somewhere|outside)|(?:come|go) (?:to|over to) (?:my|your) (?:real )?house irl|pick you up (?:from|after|at) (?:school|home|your)"),
             // "her" is how many of them spell "here".
-            rule(Signal.INVITE, "(?:come|go|get|hop) (?:over |back )?(?:to|in|into|inside) (?:my|the|our) (?:hotel|motel|house|home|room|bedroom|bed|party)|(?:stay|sleep) (?:over|(?:in|at) (?:here?|my|the|our)(?: (?:hotel|motel|house|home|room|bedroom|bed))?|with me)|sleep ?over|come (?:over|stay|sleep|live) (?:here?|with me|at my)"),
+            rule(Signal.INVITE, "(?:come|go|get|hop) (?:over |back )?(?:to|in|into|inside) (?:my|the|our) (?:hotel|motel|house|home|room|bedroom|bed|party)|(?:stay|sleep) (?:over|(?:in|at) (?:here?|my|the|our)(?: (?:hotel|motel|house|home|room|bedroom|bed))?|with me)|sleep ?over|come (?:over|stay|sleep|live) (?:here?|with me|at my)"
+                    + "|(?:want to|wanna|will you|can you|come|you can|please) (?:come )?join (?:me|my (?:\\w+ )?(?:club|group|gang|family|clan|party|house|room))|join my (?:\\w+ )?(?:club|group|gang|family)"),
+            rule(Signal.LURE, "i (?:can |will |could |want to |wanna )?help you|what do you need(?: help)?|(?:do )?you need (?:my |some |any )?help|i (?:can |will )?give you (?:\\w+ ){0,2}(?:free|money|coins|op|admin|rank|gifts?|presents?|diamonds?|stuff)"),
             rule(Signal.FRIEND, "be (?:my|your) (?:best )?friends?|can we be (?:best )?(?:friends?|frends)|be friends?(?: with me)?"),
             // Not "your cute dog" or "you are pretty good".
-            rule(Signal.FLATTERY, "(?:you|your|you are|you re) (?:are |look |just |so |very |really |such |too |a )*(?:beautiful|pretty|cute|cutie|sexy|hot|gorgeous|handsome|mature)(?! (?!(?:and|but|that|too|btw|lol|girl|boy|my|to me|i)\\b)\\w)|(?:hi|hey|hello|bye|good ?night|gn|good ?morning) (?:beautiful|cutie|cutie ?pie|gorgeous|handsome|sexy|pretty|princess)$|my heart (?:hurts|melts|beats)|make my heart|mature for your age|not like other"),
+            rule(Signal.FLATTERY, "(?:you|your|you are|you re) (?:are |look |just |so |very |really |such |too |a )*(?:beautiful|pretty|cute|cutie|sexy|hot|gorgeous|handsome|mature)(?! (?!(?:and|but|that|too|btw|lol|girl|boy|my|to me|i"
+                    // "you look so cute as a ..." was missed on 31 December 2026.
+                    + "|as|like|today|tonight|with|in|when|for|even|because|cuz|omg|haha|hehe|ngl|fr|tbh|please|so|very|wanna|want|can|will|do|are|is|if|hi|hey)\\b)\\w)|(?:hi|hey|hello|bye|good ?night|gn|good ?morning) (?:beautiful|cutie|cutie ?pie|gorgeous|handsome|sexy|pretty|princess)$|my heart (?:hurts|melts|beats)|make my heart|mature for your age|not like other"),
             rule(Signal.PRESSURE, "just (?:answer|answer me|tell me|say it|do it)|(?:please )?answer (?:me|please|where|what|how)|why (?:wont|will not|not) you|if you (?:love|like|trust) me|(?:do you )?(?:not )?trust me|if you are comfortable|come on (?:please|tell)"));
 
     private static final Pattern REFUSAL = Pattern.compile("\\b(?:(?:it is |its )?private|none (?:of )?your (?:business|binnis|buisness|bizness)|why (?:are )?you (?:asking|want to know)|(?:i )?(?:can not|cant|will not|wont|dont want to) (?:tell|say|share|give)|(?:my )?(?:mom|mum|dad|parents) (?:say|said|says)[\\w ]*(?:cant|can not|not)|(?:not|no) (?:telling|comfortable)|not sure|maybe later|(?:just|only|rather)(?: be| stay)? friends|be friends instead|leave me alone|stop asking|dont ask)\\b");
@@ -344,9 +349,9 @@ public final class GroomDetector {
         if (counts.containsKey(Signal.SECRECY) && (probes > 0 || goals > 1)) return new Verdict("SECRECY", detail);
         // Digging for personal details: persistent, or after being told no.
         if (probes >= 2 && score >= 4 || refused && probes > 0) return new Verdict("PROBING", detail);
-        // One "come to my house" is someone showing a build; different invites in a row are worth a look.
+        // One "come to my house" is someone showing a build; different invites in a row are worth a look, and so is one with an offer.
         long invites = who.hits.stream().filter(h -> h.signal() == Signal.INVITE).map(Hit::quote).distinct().count();
-        if (invites >= 2) return new Verdict("INVITE?", detail);
+        if (invites >= 2 || invites == 1 && counts.containsKey(Signal.LURE)) return new Verdict("INVITE?", detail);
         return Verdict.NONE;
     }
 
