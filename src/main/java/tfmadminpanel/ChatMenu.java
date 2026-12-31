@@ -66,12 +66,13 @@ public final class ChatMenu {
      * @param counted    if anything of today counts against the player
      * @param ownName    if the menu doesn't offer the name and UUID to copy by itself
      * @param reply      if the menu has its own way to message the player
+     * @param written    if somebody wrote the line, so there's text to translate
      */
     public record Line(String clean, String player, boolean online, String uuid, List<String> ips, String ip,
                        String coords, String travel, String command, boolean joinLeave, boolean kill,
                        String spy, List<String> spyActions, boolean spyPlace,
                        int smites, int smiteLimit, String record, boolean counted,
-                       boolean ownName, boolean reply, String coTime, List<Reason> reasons) {
+                       boolean ownName, boolean reply, boolean written, String coTime, List<Reason> reasons) {
     }
 
     /** @param copy what is added to the menu's own Copy row */
@@ -101,6 +102,10 @@ public final class ChatMenu {
         List<Row> rows = new ArrayList<>();
 
         if (!line.spy().isEmpty()) rows.add(spyRow(line));
+        if (line.written()) {
+            rows.add(new Row("Translate", "writable_book", Tone.PLAIN, "Shows it in your language, only to you.\nThe text goes to mymemory.translated.net, without names",
+                    new Action(Kind.DO, "translate"), List.of(), false));
+        }
         if (!line.command().isEmpty()) rows.add(commandRow(line));
         if (!p.isEmpty()) {
             if (line.joinLeave()) {

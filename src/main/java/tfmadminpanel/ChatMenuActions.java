@@ -66,7 +66,7 @@ public final class ChatMenuActions {
                 spy == null ? List.of() : spy.actions.stream().map(SignBookSpyStore.ServerAction::label).toList(),
                 spy != null && spy.where != null,
                 PunishmentLog.smites(player), PunishmentLog.LIMIT, PunishmentLog.summary(player), PunishmentLog.counted(player),
-                sender.isBlank(), hasReply, AdminPresets.coTime, reasons);
+                sender.isBlank(), hasReply, ChatTranslator.canTranslate(content), AdminPresets.coTime, reasons);
     }
 
     public ChatMenu.Menu menu() {
@@ -157,6 +157,7 @@ public final class ChatMenuActions {
     private void act(Minecraft mc, String name) {
         String p = line.player();
         switch (name) {
+            case "translate" -> ChatTranslator.show(content);
             case "history" -> SmartPhLookup.run(p);
             case "alts" -> SmartPhLookup.runAlts(p);
             case "killcheck" -> CreativeKillCheck.check(p);

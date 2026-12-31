@@ -37,13 +37,15 @@ public final class IntelStore {
     /** Admins see a vanished admin's with [fake] or [vanished] in front. */
     private static final Pattern JOIN_LEAVE = Pattern.compile("^(?:\\[(?:[+-]|fake|vanished)\\]\\s*)?[^A-Za-z0-9_]*([A-Za-z0-9_]{3,16})\\s+(?:has\\s+)?(?:joined|left) the game");
     private static final Pattern COREPROTECT_ROW = Pattern.compile("^[\\d.]+/[smhd]\\s+ago\\s+[+-]\\s+([A-Za-z0-9_]{3,16})\\s+");
-    private static final Pattern EDIT_ACTION = Pattern.compile("^([A-Za-z0-9_]{3,16})\\s+(?:edited sign|edited book|signed book|threw a)\\b");
+    private static final Pattern EDIT_ACTION = Pattern.compile(
+            "^(?:\\[(?:SIGN|BOOK)\\]\\s*)?([A-Za-z0-9_]{1,16})\\s+(?:edited sign|edited book|signed book|edited a|signed a|threw a|has thrown)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern MSG_FROM = Pattern.compile("^\\[([A-Za-z0-9_]{3,16}) -> you\\]");
     /** "New mail from Name. [Read]" and "#3 [new] Name (2h 5m ago): hi" in /mail. The writer is often offline. */
     private static final Pattern MAIL = Pattern.compile("^(?:New mail from |#\\d+ (?:\\[new\\] )?)([A-Za-z0-9_]{3,16})(?:\\.| \\()");
     private static final Pattern MSG_TO =Pattern.compile("^\\[you -> ([A-Za-z0-9_]{3,16})\\]");
     private static final Pattern ACTION_PLAYER = Pattern.compile(
-            "(?:Banning|Temporarily banning|Unbanning|Kicking|Muting|Unmuting|Smiting|Warning|Freezing|Unfreezing|Caging|Uncaging|Locking up|Deopping|Opping)\\s+([A-Za-z0-9_]{3,16})\\b",
+            "^[^<>:]{1,40}? - (?:Banning the username|Banning|Temporarily banning|Unbanning|Kicking|Muting|Unmuting|Smiting|Warning|Freezing|Unfreezing|Caging|Uncaging"
+                    + "|Locking up|Lifting lockup on|De-?opping|Opping|Taxing|(?:B|Unb)locking all commands for)\\s+(?!(?:all|the)\\b|\\d+ address)([A-Za-z0-9_]{1,16})\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern ANGLE_CHAT = Pattern.compile("<~?([A-Za-z0-9_]{3,16})\\*?>\\s");
     private static final Pattern COLON_CHAT = Pattern.compile("(?:^|\\s)([A-Za-z0-9_]{3,16}):\\s");
@@ -291,7 +293,8 @@ public final class IntelStore {
         }
         String cleaned = sb.toString().replaceAll("\\[\\s*[A-Za-z0-9_]{1,16}\\s+head\\s*\\]", "");
         cleaned = cleaned.replaceAll(" {2,}", " ").trim();
-        return cleaned.replaceAll("\\s*\\(x\\d+\\)$", "");
+        // The button of ChatTranslator isn't part of what the server or a player wrote.
+        return cleaned.replaceAll("\\s*\\(x\\d+\\)$", "").replace(ChatTranslator.BUTTON, "");
     }
 
     /** Strips ChatHeads '[Name head]' fallback text, colors, and trailing junk from a username/IP target. */
@@ -361,7 +364,6 @@ public final class IntelStore {
     }
 
     private static final Pattern MSG_CMD_TARGET = Pattern.compile("^/?(?:msg|tell|w|m|whisper|pm)\\s+([A-Za-z0-9_]{3,16})\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern NICK_BRACKET = Pattern.compile("<~?([^<>]{2,40})>\\s");
     private static final Pattern EXACT_USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
 
     private static final List<Pattern> STRUCTURED_LINE_PATTERNS = List.of(
@@ -378,34 +380,35 @@ public final class IntelStore {
      */
     public static String extractPlayerFromComponent(Component root) {
         if (root == null) return null;
-        String raw = stripNoise(root.getString()).trim();
+        String raw = LineSubject.withoutTime(stripNoise(root.getString()).trim());
+
+        // 0) A command or a staff chat line is about who typed it, whoever it mentions
+        String writer = LineSubject.writer(raw);
+        if (writer != null) return writer;
 
         // 1) Structured lines first so multi-line tooltips (e.g. /ph hover details) never hijack the clicked row
         String structured = matchStructuredLine(raw);
         if (structured != null) return structured;
 
-        // 2) Single-line /nick hover or /msg click event
-        String fromStyle = findRealNameInStyles(root);
+        // 2) Single-line /nick hover or /msg click event. In chat only up to the end of the name, the text can have its own.
+        boolean chat = LineSubject.isChat(raw);
+        int end = chat ? root.getString().indexOf('>') : -1;
+        String fromStyle = findRealNameInStyles(root, 0, end < 0 ? Integer.MAX_VALUE : end);
         if (fromStyle != null && !fromStyle.isBlank()) return fromStyle;
 
         // 3) Try matching a <~Nickname> against online players' tab-list display names
-        Matcher nm = NICK_BRACKET.matcher(raw);
-        if (nm.find()) {
-            String nick = nm.group(1).replaceAll("\\*+$", "").trim();
-            if (!nick.isEmpty()) {
-                Minecraft mc = Minecraft.getInstance();
-                if (mc.getConnection() != null) {
-                    for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
-                        Component tab = pi.getTabListDisplayName();
-                        if (tab != null) {
-                            String cleanTab = stripNoise(tab.getString());
-                            if (!cleanTab.isEmpty() && cleanTab.contains(nick)) {
-                                String real = pi.getProfile().name();
-                                if (real != null && !real.isBlank()) return real;
-                            }
-                        }
-                    }
+        String shown = chat ? LineSubject.shownName(raw) : null;
+        if (shown != null) {
+            String nick = shown.replaceAll("^~|\\*+$", "").trim();
+            Minecraft mc = Minecraft.getInstance();
+            if (!nick.isEmpty() && mc.getConnection() != null) {
+                Set<String> found = new LinkedHashSet<>();
+                for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
+                    Component tab = pi.getTabListDisplayName();
+                    if (tab != null && containsWholeWord(stripNoise(tab.getString()), nick)) found.add(pi.getProfile().name());
                 }
+                // Two that fit say nothing about which one it is.
+                if (found.size() == 1) return found.iterator().next();
             }
         }
         return extractPlayerFromLine(raw);
@@ -422,7 +425,12 @@ public final class IntelStore {
         return null;
     }
 
-    private static String findRealNameInStyles(Component comp) {
+    /**
+     * @param start where this part starts in the whole text
+     * @param end   parts that start after this don't count
+     */
+    private static String findRealNameInStyles(Component comp, int start, int end) {
+        if (start > end) return null;
         Style style = comp.getStyle();
         if (style != null) {
             // 1) ClickEvent: /msg <realname> or /tell <realname>
@@ -444,44 +452,53 @@ public final class IntelStore {
                 }
             }
         }
+        int at = start + comp.getString().length();
+        for (Component sib : comp.getSiblings()) at -= sib.getString().length();
         for (Component sib : comp.getSiblings()) {
-            String found = findRealNameInStyles(sib);
+            String found = findRealNameInStyles(sib, at, end);
             if (found != null) return found;
+            at += sib.getString().length();
         }
         return null;
     }
 
-    /** Extracts a username from any chat/command/join/ban line (works for both online and offline players). */
+    /**
+     * Extracts a username from any chat/command/join/ban line (works for both online and offline players).
+     * Null rather than a guess: punishments go to this name.
+     */
     public static String extractPlayerFromLine(String rawLine) {
         if (rawLine == null || rawLine.isBlank()) return null;
-        String line = stripNoise(rawLine).trim();
+        Set<String> known = new LinkedHashSet<>();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.getConnection() != null) {
+            for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) known.add(pi.getProfile().name());
+        }
+        synchronized (IntelStore.class) {
+            known.addAll(RECENT_PLAYERS);
+        }
+        return playerFromLine(rawLine, known);
+    }
+
+    /** @param known the names of players who are online or were seen */
+    static String playerFromLine(String rawLine, Set<String> known) {
+        String line = LineSubject.withoutTime(stripNoise(rawLine).trim());
+
+        String writer = LineSubject.writer(line);
+        if (writer != null) return writer;
 
         String structured = matchStructuredLine(line);
         if (structured != null) return structured;
 
-        Matcher am = ANGLE_CHAT.matcher(line);
-        if (am.find()) {
-            String g = am.group(1);
-            if (g != null && !g.contains(".") && !isIgnoredWord(g)) return g;
+        // Names in what somebody wrote aren't who the line is about.
+        if (LineSubject.isChat(line)) {
+            String name = LineSubject.chatWriter(line);
+            return name == null || isIgnoredWord(name) ? null : name;
         }
 
-        // Check online players next (whole-word match only)
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.getConnection() != null) {
-            for (PlayerInfo pi : mc.getConnection().getOnlinePlayers()) {
-                String name = pi.getProfile().name();
-                if (name != null && name.length() >= 3 && containsWholeWord(line, name)) {
-                    return name;
-                }
-            }
-        }
+        if (LineSubject.isList(line)) return null;
 
-        // Check recently seen offline players (whole-word match only)
-        synchronized (IntelStore.class) {
-            for (String p : RECENT_PLAYERS) {
-                if (containsWholeWord(line, p)) return p;
-            }
-        }
+        String mentioned = LineSubject.mentioned(line, known);
+        if (mentioned != null || LineSubject.isStaffAction(line)) return mentioned;
 
         // Fallback: "<Rank> Username: message"
         Matcher cm = COLON_CHAT.matcher(line);

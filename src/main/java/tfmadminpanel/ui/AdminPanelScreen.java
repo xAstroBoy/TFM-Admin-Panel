@@ -1084,6 +1084,21 @@ public class AdminPanelScreen extends CompatScreen {
         }).selected(data.suggestionsOnTab)).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
                 "ON TAB: the list in chat opens when you press Tab.\nWHILE TYPING: it pops up by itself, like in the normal game.")));
 
+        y += 22;
+        String translate = tfmadminpanel.ChatTranslator.mode();
+        addRenderableWidget(PanelButton.of(x, y, w, 18, Component.literal("Translate Chat: " + switch (translate) {
+            case "auto" -> "AUTOMATIC";
+            case "off" -> "OFF";
+            default -> "BUTTON";
+        }), () -> {
+            tfmadminpanel.ChatTranslator.nextMode();
+            rebuildWidgets();
+        }).selected(!translate.equals("off"))).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                "Puts chat in other languages into the language of your game, only for you.\n"
+                        + "BUTTON: such a line gets [Translate], and only what you click is sent.\n"
+                        + "AUTOMATIC: the translation shows below the line. Sends every such line.\n"
+                        + "Uses mymemory.translated.net without names. It's free, but only for some 5000 letters a day.")));
+
         // What the TF Admin Toolkit tab shows, if it's there.
         if (Toolkit.hasTab()) {
             y += 22;

@@ -42,6 +42,8 @@ public final class TfmAdminPanel implements ClientModInitializer {
     public static void initClient() {
         AdminPresets.load();
         BanTimeFormatter.register();
+        // Before those that add buttons, so it reads the line as it was written.
+        ChatTranslator.register();
         ChatCoordTp.register();
         ChatReactionSilencer.register();
         CreativeKillCheck.register();

@@ -57,6 +57,11 @@ final class Languages {
         return hits >= 2 || hits == 1 && words <= 2;
     }
 
+    /** As {@link #foreign}, for chat, where the letters of faces such as ¯\_(ツ)_/¯ say nothing about the language. */
+    static boolean foreignChat(String text) {
+        return foreign(text.replaceAll("[ツッシノヽヾゞ益皿ಠ]", ""));
+    }
+
     private static int of(int[] count, Character.UnicodeScript script) {
         return count[script.ordinal()];
     }

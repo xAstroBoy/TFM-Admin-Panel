@@ -41,6 +41,8 @@ public final class Translator {
     /** The service takes 500 characters at a time. */
     private static final int PART = 450, MAX_PARTS = 4;
 
+    static final String USED_UP = "The free translations for today are used up";
+
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private Translator() {
@@ -91,13 +93,14 @@ public final class Translator {
     }
 
     /** The language the game is in. */
-    private static String target(Minecraft mc) {
+    static String target(Minecraft mc) {
         String code = mc.getLanguageManager().getSelected().split("_")[0].toLowerCase(Locale.ROOT);
         if (code.equals("zh")) return "zh-CN";
         return List.of(Locale.getISOLanguages()).contains(code) && code.length() == 2 ? code : "en";
     }
 
-    private static Result translate(String text, String target) {
+    /** Waits for the answer, so never on the game's own thread. */
+    static Result translate(String text, String target) {
         String source = Languages.guess(text);
         if (source.equals(target)) return new Result("Already in " + name(target), State.FAILED);
         StringBuilder out = new StringBuilder();
@@ -117,7 +120,7 @@ public final class Translator {
             if (!status.equals("200") || translated.isBlank()) {
                 String why = translated.toUpperCase(Locale.ROOT);
                 if (why.contains("DISTINCT LANGUAGES")) return new Result("Looks like " + name(target) + " already, or the language isn't clear", State.FAILED);
-                if (status.equals("429") || why.contains("ALL AVAILABLE FREE TRANSLATIONS")) return new Result("The free translations for today are used up", State.FAILED);
+                if (status.equals("429") || why.contains("ALL AVAILABLE FREE TRANSLATIONS")) return new Result(USED_UP, State.FAILED);
                 return new Result("The translator has no answer for this", State.FAILED);
             }
             if (source.isEmpty() && data.has("detectedLanguage") && !data.get("detectedLanguage").isJsonNull()) source = data.get("detectedLanguage").getAsString();
