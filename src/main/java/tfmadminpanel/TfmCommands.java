@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Every command of TotalFreedomMod (09b17b3) and Sundries (a79d927), checked against their source and ranks.json on
- * 30 December 2026, plus the server's other plugins, tagged with category and minimum required rank access.
+ * Every command of TotalFreedomMod (752a69b) and Sundries (35b2790), checked against their source and ranks.json on
+ * 1 January 2027, plus the server's other plugins, tagged with category and minimum required rank access.
  */
 public final class TfmCommands {
     public enum Rank {
@@ -50,7 +50,7 @@ public final class TfmCommands {
                 case "ro" -> "/ro <block> [radius] [player]";
                 case "whohas" -> "/whohas [-clear] <item>";
                 case "restrictblock" -> "/rb [on | off | block <blk> | remove <blk> | clear]";
-                case "protectarea" -> "/protect <list | clear | create|info|update|delete <r>>";
+                case "protectarea" -> "/protect <list | clear | info [area] | create|update|delete|flags <area> | addmember|removemember|addowner|removeowner <area> <player> | flag <area> <flag> [allow | deny | command]>";
                 case "settings" -> "/settings [toggle | set] <setting> [value...]";
                 case "whitelist" -> "/whitelist <on | off | list | count | add <player> | remove <player> | addall>";
                 case "moblimiter" -> "/moblimiter [true | false | limit <n> | block <mob> | allow <mob> | chunk <entity> <n> | global <entity> <n> | clearchunk <entity> | clearglobal <entity>]";
@@ -81,7 +81,7 @@ public final class TfmCommands {
                 case "coinflip" -> "/coinflip <heads | tails> <amount>";
                 case "gravitygun" -> "/gravitygun [optin | optout | release <player>]";
                 case "portalgun" -> "/portalgun [menu | mode <any | restrictive>]";
-                case "bank" -> "/bank [deposit | withdraw | save | unsave] [amount]";
+                case "bank" -> "/bank [deposit | withdraw | save | unsave | repay | donate <amount> | loan]";
                 case "economy" -> "/economy [info <player> | pay <player> <amount> | loan <player> <amount> <interest%> <frequency> <installments> | tax <player> <percent> | mint <amount> | apy <percent>]";
                 case "gamemode" -> "/gamemode <creative | survival | adventure | spectator> [-a | player]";
                 case "repair" -> "/repair [hand | all]";
@@ -256,7 +256,7 @@ public final class TfmCommands {
             new CmdEntry("ro", "", "Server", Rank.SA, "ro tnt 50 {player}", "Remove blocks of a type in radius of players"),
             new CmdEntry("whohas", "wh", "Server", Rank.SA, "whohas tnt", "See who has an item (add -clear to remove)"),
             new CmdEntry("restrictblock", "rb", "Server", Rank.SA, "restrictblock", "Control restricted blocks: on | off | block | remove | clear"),
-            new CmdEntry("protectarea", "protectregion, protect", "Server", Rank.SA, "protectarea list", "Manage protected regions: list | clear | create | info | update | delete"),
+            new CmdEntry("protectarea", "protectregion, protect", "Server", Rank.SA, "protectarea list", "Protected areas: who owns them, who can build there, and what's allowed (flags)"),
             new CmdEntry("disguisetoggle", "dtoggle", "Server", Rank.SA, "disguisetoggle", "Toggle the disguise plugin"),
             new CmdEntry("undisguiseall", "uall", "Server", Rank.SA, "undisguiseall", "Undisguise all players on the server"),
             new CmdEntry("settings", "toggle, set, tfset", "Server", Rank.SA, "settings toggle redstone", "Modify TFM server settings/flags (toggle | set)"),
@@ -319,8 +319,8 @@ public final class TfmCommands {
             new CmdEntry("wallet", "bal, balance", "Shop", Rank.PLAYER, "wallet {player}", "Check your balance or another player's"),
             new CmdEntry("pay", "", "Shop", Rank.PLAYER, "pay {player} ", "Pay another player from your wallet"),
             new CmdEntry("baltop", "", "Shop", Rank.PLAYER, "baltop", "Show the richest players"),
-            new CmdEntry("bank", "", "Shop", Rank.PLAYER, "bank", "Your accounts: deposit | withdraw | save | unsave <amount>"),
-            new CmdEntry("economy", "", "Shop", Rank.SRA, "economy", "Manage the server's bank and economy. Alone, it shows all coins there are"),
+            new CmdEntry("bank", "", "Shop", Rank.PLAYER, "bank", "Your accounts: deposit | withdraw | save | unsave | repay | donate <amount>, or your loan"),
+            new CmdEntry("economy", "eco", "Shop", Rank.SRA, "economy", "Manage the server's bank and economy. Alone, it shows all coins there are"),
             new CmdEntry("coinflip", "", "Shop", Rank.PLAYER, "coinflip heads ", "Wager coins on a coin flip"),
             new CmdEntry("loginmessages", "", "Shop", Rank.PLAYER, "loginmessages", "Browse and select custom login messages"),
             new CmdEntry("gravitygun", "", "Shop", Rank.PLAYER, "gravitygun", "Get the Gravity Gun, or choose if others may pick you up"),

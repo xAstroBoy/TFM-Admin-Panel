@@ -271,6 +271,7 @@ public final class Confiscate {
         private final @Nullable String me;
         private Step step = Step.COUNT;
         private int tries;
+        private boolean donated;
         private long first = -1, last;
         /** What came into your own wallet. */
         long taken;
@@ -291,6 +292,11 @@ public final class Confiscate {
 
         /** @return the command to send now, or null to go on waiting */
         @Nullable String next(String line) {
+            // What they gave to the bank before pays their tax first, so less is taken.
+            if (line.startsWith("Donations covered ")) {
+                donated = true;
+                return null;
+            }
             if (refused(line) || line.equals("Player not found!")) {
                 result = refused(line) ? "The server doesn't let you do this." : player + " just left.";
                 result += first >= 0 && tries > 0 ? " Some coins may be taken already." : " Nothing was taken.";
@@ -308,7 +314,8 @@ public final class Confiscate {
                         result = String.format(Locale.ROOT, me == null ? "%s is at 0 coins, confirmed. About %,d went to the server's bank."
                                 : "%s's wallet is at 0, confirmed. You have %,d coins of theirs now.", player, me == null ? first : taken);
                     } else if (tries++ >= TRIES) {
-                        result = String.format(Locale.ROOT, "%s still has %,d coins, the server doesn't take the rest.", player, last);
+                        result = String.format(Locale.ROOT, donated ? "%s still has %,d coins. What they donated to the bank paid the tax instead. Try again until that's used up."
+                                : "%s still has %,d coins, the server doesn't take the rest.", player, last);
                     } else if (me != null) {
                         step = Step.TAKE;
                         return "gcmd " + id + " pay " + me + " " + now.wallet();

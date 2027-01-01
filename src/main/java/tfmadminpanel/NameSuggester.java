@@ -324,6 +324,11 @@ public final class NameSuggester {
         StringRange range = StringRange.between(start, input.length());
         List<Suggestion> out = new ArrayList<>();
         if (inner > 0 && start == inner) {
+            if (input.toLowerCase(Locale.ROOT).startsWith("/protect")) {
+                if ("list".startsWith(word.toLowerCase(Locale.ROOT))) out.add(new Suggestion(range, "list", Component.literal("the commands of this area")));
+                if ("remove".startsWith(word.toLowerCase(Locale.ROOT))) out.add(new Suggestion(range, "remove", Component.literal(
+                        input.toLowerCase(Locale.ROOT).contains(" blocked-cmds ") ? "and the command" : "and its number in the list")));
+            }
             for (String command : commandNames(context)) if (command.startsWith(word.toLowerCase(Locale.ROOT))) out.add(new Suggestion(range, command));
         }
         if (spot != null) for (String option : ArgOptions.matching(spot, word)) out.add(new Suggestion(range, option));
@@ -385,6 +390,9 @@ public final class NameSuggester {
         return record.isEmpty() ? match.note() : match.note().isEmpty() ? record : match.note() + ", " + record;
     }
 
+    /** Flags of /protectarea that take a command, or list and remove. */
+    private static final Set<String> AREA_COMMANDS = Set.of("command-on-entry", "command-on-exit", "blocked-cmds");
+
     /** Where the command starts that another one runs, as in /gcmd player command, or 0. */
     static int innerCommand(String input) {
         int at = input.startsWith("/") ? 1 : 0;
@@ -393,6 +401,9 @@ public final class NameSuggester {
         int skip = switch (command.substring(command.indexOf(':') + 1)) {
             case "wildcard", "powertool", "pt" -> 1;
             case "gcmd", "sudo" -> 2;
+            // /protectarea flag area command-on-entry command
+            case "protectarea", "protectregion", "protect" -> words.length > 4 && words[1].equalsIgnoreCase("flag")
+                    && AREA_COMMANDS.contains(words[3].toLowerCase(Locale.ROOT)) ? 4 : 0;
             default -> 0;
         };
         if (skip == 0 || words.length <= skip) return 0;

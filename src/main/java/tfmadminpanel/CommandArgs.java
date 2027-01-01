@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What each argument of TotalFreedom's commands takes, checked against the source of TotalFreedomMod (09b17b3)
- * and Sundries (a79d927) of 30 December 2026. The server's own suggestions list every entity, player or word that
+ * What each argument of TotalFreedom's commands takes, checked against the source of TotalFreedomMod (752a69b)
+ * and Sundries (35b2790) of 31 December 2026. The server's own suggestions list every entity, player or word that
  * remotely fits; with this only what the command accepts at that spot is offered.
  */
 final class CommandArgs {
@@ -138,7 +138,7 @@ final class CommandArgs {
             ro || <block> {50,25,10,100} <player>
             whohas wh | -clear | <item>
             restrictblock rb || block <block>; remove <live>; on/off/clear
-            protectarea protectregion protect || list/clear; create <new>; info <live>; update <live>; delete <live>
+            protectarea protectregion protect || list/clear; create <new>; info <live>; update <live>; delete <live>; flags <live>; addmember/removemember/addowner/removeowner <live> <player>; flag <live> build/block-break/block-place/interact/player-damage/block-potions/block-items allow/deny; flag <live> command-on-entry/command-on-exit/blocked-cmds <new>
             settings toggle set tfset || <setting>; toggle <setting>; set <setting> true/false; set explosives {4,8,12,25}; set explosives true/false; set nonuke {10,20,30} {50,100,200}; set nonuke true/false
             whitelist || on/off/list/count/addall; add <player>; remove <fresh>; !purge
             saconfig || list/reload; info <admin>; !setrank/add/remove/rekey/clean
@@ -192,8 +192,8 @@ final class CommandArgs {
             wallet bal balance || <player>
             pay || <player> {10,50,100,500,1000}
             baltop || {1,2,3}
-            bank || deposit {100,500,1000}; withdraw {100,500,1000}; save {100,500,1000}; unsave {100,500,1000}
-            economy || info <player>; pay <player> {100,1000,10000}; loan <player> {100,1000,10000} {0,5,10,25} daily/weekly/biweekly/monthly/quarterly/semiannual/annual {1,4,12,52}; tax <player> {5,10,25}; mint {100,1000,5000}; apy {0,1,2,5,10,100,1000}
+            bank || deposit {100,500,1000}; withdraw {100,500,1000}; save {100,500,1000}; unsave {100,500,1000}; repay {100,500,1000}; donate {100,500,1000}; loan
+            economy eco || info <player>; pay <player> {100,1000,10000}; loan <player> {100,1000,10000} {0,5,10,25} daily/weekly/biweekly/monthly/quarterly/semiannual/annual {1,4,12,52}; tax <player> {5,10,25}; mint {100,1000,5000}; apy {0,1,2,5,10,100,1000}
             gravitygun || optin/optout; release <player>
             portalgun || menu; mode any/restrictive
             loginmessages ||
@@ -333,11 +333,11 @@ final class CommandArgs {
               ~Console = the server's console
             ban
               -s = quietly, without telling everyone
-              -nrb = keep their builds. Normally they're rolled back
+              -nrb = keep their builds. Normally they're rolled back, unless it's another admin who's online
             tempban
               -s = quietly, without telling everyone
-              -rb = also roll back what they did
-              -b = kick and ban, instead of keeping them locked away on the server
+              -rb = also roll back what they did, unless it's another admin who's online
+              -b = kick and ban, instead of keeping them locked away on the server. Admins are always kicked
               [duration] = 30s, 5m, 1h and so on, up to 24h. Normally 5 minutes
               ~* 5m = the default
               ~* 24h = the most
@@ -439,10 +439,37 @@ final class CommandArgs {
             protectarea
               list = all protected areas
               create = protect what you selected with WorldEdit
-              info = where an area is
+              info = where an area is, its owners, members and flags. Without a name, the one you're in
               update = move an area to what you selected now
               delete = stop protecting an area
               clear = delete all of them
+              addmember/removemember = a player who can build there, or not anymore. Admins and the area's owners only
+              addowner/removeowner = a player who can build there and choose who else can. Admins and the area's owners only
+              flags = everything that's set for an area
+              ~flag = what players can do in an area, and its commands
+              flag <area> <flag> allow/deny = what players can do there. Without a value, it's back to normal
+              flag <area> command-on-entry/command-on-exit <command> = each player runs it when they come in or leave, admins don't. More than one works
+              flag <area> blocked-cmds <command> = only admins can use this command there
+              flag <area> <one of these three> list = its commands
+              flag <area> <one of these three> remove = take one away: by its number, or for blocked-cmds by the command
+              ~flag * build = everything that has no flag of its own
+              ~flag * block-break = break blocks
+              ~flag * block-place = place blocks. Also stops what grows, flows, burns or falls
+              ~flag * interact = use items on blocks, buckets, signs, fire, item frames, boats
+              ~flag * player-damage = if players can be hurt there
+              ~flag * block-potions = if thrown potions work on players there
+              ~flag * block-items = if items can be picked up there
+              ~flag * command-on-entry = each player runs it when they come in. <player> becomes their name
+              ~flag * command-on-exit = each player runs it when they leave. <player> becomes their name
+              ~flag * blocked-cmds = commands only admins can use there
+              ~flag * build/block-break/block-place/interact allow = everyone can
+              ~flag * build/block-break/block-place/interact deny = only admins can, not even the owners
+              ~flag * player-damage allow = they can
+              ~flag * player-damage deny = nobody gets hurt
+              ~flag * block-potions allow = they work
+              ~flag * block-potions deny = they do nothing
+              ~flag * block-items allow = they can
+              ~flag * block-items deny = only by admins
             settings
               toggle = switch it on or off
               set = choose true, false or a number
@@ -612,19 +639,22 @@ final class CommandArgs {
               ~off = turns it ON, the server has it the wrong way round
             coinflip
               heads/tails = your guess. Right doubles your bet, wrong loses it
-              <amount> = your bet. The server has a limit for it
+              <amount> = your bet. The server has a limit for it, and the bank must have that much
             bank
               deposit = from your wallet to checking
               withdraw = from checking to your wallet
               save = from checking to savings, where it earns the yearly interest (APY)
               unsave = from savings back to checking
+              loan = what you borrowed, what's left to pay and when
+              repay = pay your loan back early, from checking. Never takes more than you owe
+              donate = give coins from checking to the bank. They pay your taxes later, until they're used up
             economy
               info = what a player has in their wallet, checking and savings
               pay = give a player coins from the bank
               loan = lend a player coins from the bank, one loan at a time. They pay it back from checking
               loan <interest%> = 0 to 100, added once to what they owe
               loan <installments> = in how many parts they pay it back, 1 to 100. Each one missed costs 5% more
-              tax = take 1 to 100% of a player's wallet and checking for the bank. Savings are safe
+              tax = take 1 to 100% of a player's wallet and checking for the bank. Savings are safe, and what they donated pays first
               mint = make new coins for the bank, up to 5,000 a day
               apy = the yearly interest on everyone's savings, 0 to 1000%. The bank pays it, and stops when it's empty
               ~loan * * 0 = no interest

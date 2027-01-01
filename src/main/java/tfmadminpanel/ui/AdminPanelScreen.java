@@ -1217,6 +1217,9 @@ public class AdminPanelScreen extends CompatScreen {
                 new ActionBtn("Save", false, () -> ChatPrefill.prefill(minecraft, "bank save ")),
 
                 new ActionBtn("Unsave", false, () -> ChatPrefill.prefill(minecraft, "bank unsave ")),
+                new ActionBtn("My Loan", false, () -> runCmd("bank loan")),
+                new ActionBtn("Repay Loan", false, () -> ChatPrefill.prefill(minecraft, "bank repay ")),
+                new ActionBtn("Donate", false, () -> ChatPrefill.prefill(minecraft, "bank donate ")),
                 new ActionBtn("My Wallet", false, () -> runCmd("wallet")),
                 new ActionBtn("Baltop", false, () -> runCmd("baltop")),
                 new ActionBtn("Coinflip", false, () -> ChatPrefill.prefill(minecraft, "coinflip heads "))
