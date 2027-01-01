@@ -219,7 +219,7 @@ public final class NameSuggester {
         return CommandArgs.at(inner > 0 ? input.substring(inner) : input);
     }
 
-    /** For {@link CommandArgs}: the server's answer only counts where the mod can't know the options. */
+    /** For {@link CommandArgs}: its options are there at once, and what the server answers is added to them. */
     private static CompletableFuture<Suggestions> completeKnown(String input, CommandArgs.Spot args, CompletableFuture<Suggestions> server) {
         int start = input.lastIndexOf(' ') + 1;
         Suggestions local = known(input, args, null);
@@ -246,8 +246,34 @@ public final class NameSuggester {
         return args == null ? game : game.thenApply(found -> known(input, args, found));
     }
 
+    /**
+     * If something the server suggests is left out. The server decides, so this is only what it offers without a look at
+     * the command: names where no player goes, selectors, and true next to on.
+     *
+     * @param typed  the word so far, in lower case
+     * @param online names of players in lower case
+     * @param have   if the mod has options of its own here
+     */
+    static boolean junk(CommandArgs.Spot args, String text, String typed, Set<String> online, boolean have) {
+        if (args.refused(text)) return true;
+        boolean player = args.has(CommandArgs.Kind.PLAYER);
+        if (text.startsWith("@")) return !player || !typed.startsWith("@");
+        if (args.has(CommandArgs.Kind.LIVE) || args.has(CommandArgs.Kind.FRESH)) return false;
+        // Offered next to on and off, which mean the same.
+        if (text.equals("true") || text.equals("false")) return true;
+        if (text.startsWith("-") && !typed.startsWith("-") && !args.before().isEmpty()) return true;
+        // After the last argument the mod knows of there's nothing to compare with.
+        if (args.tokens().isEmpty()) return false;
+        if (online.contains(text.toLowerCase(Locale.ROOT))) return !player && !args.has(CommandArgs.Kind.ADMIN);
+        // Mobs, blocks and such come from the game itself. The server lists those that the command refuses, too.
+        if (have && args.tokens().stream().anyMatch(token -> token.kind() != null && token.kind().compareTo(CommandArgs.Kind.MOB) >= 0)) return true;
+        return !text.toLowerCase(Locale.ROOT).contains(typed);
+    }
+
     /** What fits an argument of {@link CommandArgs}, best first. */
     private static Suggestions known(String input, CommandArgs.Spot args, @Nullable Suggestions found) {
+        int inner = innerCommand(input);
+        ServerCommands.Here here = ServerCommands.at(inner > 0 ? input.substring(inner) : input);
         int start = input.lastIndexOf(' ') + 1;
         String word = input.substring(start);
         String lower = word.toLowerCase(Locale.ROOT);
@@ -258,6 +284,8 @@ public final class NameSuggester {
             words &= token.exact();
             if (token.console()) continue;
             for (String option : token.words()) {
+                // Only subcommands can go here, and the server has none of that name, or not for this rank.
+                if (token.exact() && here != null && !here.args() && !here.words().contains(option.toLowerCase(Locale.ROOT))) continue;
                 if (option.toLowerCase(Locale.ROOT).startsWith(lower)) add(out, range, option, CommandArgs.note(args, option));
             }
             if (token.kind() == null) continue;
@@ -287,17 +315,19 @@ public final class NameSuggester {
         if (word.startsWith("-") || word.isEmpty() && args.before().isEmpty()) {
             for (String flag : args.flags()) if (flag.startsWith(lower)) add(out, range, flag, CommandArgs.note(args, flag));
         }
-        if (found != null && found.getRange().equals(range)) {
-            boolean live = args.has(CommandArgs.Kind.LIVE) || args.has(CommandArgs.Kind.FRESH);
-            boolean player = args.has(CommandArgs.Kind.PLAYER);
-            Set<String> online = args.has(CommandArgs.Kind.ADMIN) ? onlineNames() : Set.of();
+        // Subcommands that are newer than the table. Flags only where the mod offers them as well.
+        if (here != null) {
+            for (String option : here.words()) {
+                if (option.startsWith(lower) && !args.refused(option) && (!option.startsWith("-") || word.startsWith("-") || word.isEmpty() && args.before().isEmpty())) {
+                    add(out, range, option, CommandArgs.note(args, option));
+                }
+            }
+        }
+        if (found != null && found.getRange().equals(range) && (here != null || !args.tokens().isEmpty())) {
+            Set<String> online = onlineNames();
+            boolean have = !out.isEmpty();
             for (Suggestion suggestion : found.getList()) {
-                String text = suggestion.getText();
-                boolean fits = text.startsWith("@") ? player && word.startsWith("@")
-                        // Offered next to on and off, which mean the same.
-                        : live || !text.equals("true") && !text.equals("false") && (words && !text.startsWith("-") || player && USERNAME.matcher(text).matches())
-                        || online.contains(text.toLowerCase(Locale.ROOT));
-                if (fits && !args.refused(text)) out.putIfAbsent(text, suggestion);
+                if (!junk(args, suggestion.getText(), lower, online, have)) out.putIfAbsent(suggestion.getText(), suggestion);
             }
         }
         // A name typed where a word has to come first, as in /reaction blacklist name: the word is put in front.
