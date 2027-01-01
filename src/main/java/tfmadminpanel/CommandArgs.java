@@ -810,6 +810,11 @@ final class CommandArgs {
         return new Token(List.of(text.split("/")), null, true, false);
     }
 
+    /** If the table has this command, by its name or an alias. */
+    static boolean knows(String name) {
+        return COMMANDS.containsKey(name.toLowerCase(Locale.ROOT));
+    }
+
     /**
      * @param line the command up to the cursor
      * @return the argument being typed, or null if the command isn't one of TotalFreedom's
@@ -841,6 +846,8 @@ final class CommandArgs {
         if (!before.isEmpty()) flags = List.of();
 
         List<List<Token>> usages = command.usages();
+        // Listed as taking nothing: if the server has something to offer here, it's newer than the table.
+        if (usages.isEmpty()) return null;
         StringBuilder key = new StringBuilder(command.name());
         for (int i = 0; i < before.size(); i++) {
             int at = i;
@@ -849,7 +856,10 @@ final class CommandArgs {
             List<List<Token>> exact = usages.stream().filter(usage -> usage.size() > at && usage.get(at).exact() && usage.get(at).words().stream().anyMatch(word::equalsIgnoreCase)).toList();
             if (exact.isEmpty() && !endless.isEmpty()) return new Spot(endless, List.of(), command.name(), before, key.toString(), List.of());
             // "/freeze on" is the word, not a player called on.
-            usages = !exact.isEmpty() ? exact : usages.stream().filter(usage -> usage.size() > at && !usage.get(at).exact()).toList();
+            List<List<Token>> next = !exact.isEmpty() ? exact : usages.stream().filter(usage -> usage.size() > at && !usage.get(at).exact()).toList();
+            // A word the table doesn't have, such as a subcommand added to the server since: leave it to the server.
+            if (next.isEmpty() && usages.stream().anyMatch(usage -> usage.size() > at)) return null;
+            usages = next;
             key.append(' ').append(exact.isEmpty() ? "*" : word);
         }
         int at = before.size();

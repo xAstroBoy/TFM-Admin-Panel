@@ -29,6 +29,6 @@ final class ServerCommands {
 
     /** For the command list: TotalFreedom's own are checked against its source, the other plugins' against the server. */
     static boolean hidden(TfmCommands.CmdEntry entry) {
-        return CommandArgs.at("/" + entry.name().split(" ", 2)[0] + " ") == null && missing(entry.name());
+        return !CommandArgs.knows(entry.name().split(" ", 2)[0]) && missing(entry.name());
     }
 }
