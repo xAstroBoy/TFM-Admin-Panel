@@ -3,6 +3,8 @@ package tfmadminpanel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * What the right-click menu of a chat line offers: a few rows, each with a submenu.
@@ -93,7 +95,21 @@ public final class ChatMenu {
             "Racism", "barrier",
             "E-dating", "poppy");
 
+    private static final Pattern WIN = Pattern.compile("^(\\w{1,16}) won the chat reaction in [\\d.,]+s and earned (\\d[\\d.,]{0,14}) coins!$");
+
+    /** Who won a chat reaction, and how many coins. */
+    record Win(String player, long coins) {
+    }
+
     private ChatMenu() {
+    }
+
+    /** What a win line of the chat reactions says. Null for any other line, and if nothing was paid. */
+    static Win win(String line) {
+        Matcher found = WIN.matcher(LineSubject.withoutTime(line));
+        if (!found.find()) return null;
+        long coins = Long.parseLong(found.group(2).replaceAll("\\D", ""));
+        return coins == 0 ? null : new Win(found.group(1), coins);
     }
 
     public static Menu build(Line line) {
@@ -101,6 +117,15 @@ public final class ChatMenu {
         String ip = line.ip();
         List<Row> rows = new ArrayList<>();
 
+        Win win = win(line.clean());
+        if (win != null) {
+            rows.add(new Row("Confiscate " + win.coins(), "gold_ingot", Tone.STRONG, "/gcmd " + win.player() + " pay <you> " + win.coins()
+                    + "\nClick: takes what they won, at once.\nIf they spent it already, what's left in their wallet",
+                    new Action(Kind.DO, "confiscatewin"), List.of(), false));
+            rows.add(new Row("Share " + win.coins(), "sunflower", Tone.STRONG, "/wildcard gcmd " + win.player() + " pay ? <part>"
+                    + "\nClick: " + win.player() + " pays what they won to everyone online, at once.\nWhat can't be split goes to you",
+                    new Action(Kind.DO, "sharewin"), List.of(), false));
+        }
         if (!line.spy().isEmpty()) rows.add(spyRow(line));
         if (line.written()) {
             rows.add(new Row("Translate", "writable_book", Tone.PLAIN, "Shows it in your language, only to you.\nThe text goes to mymemory.translated.net, without names",
@@ -330,7 +355,7 @@ public final class ChatMenu {
         entries.gap();
         entries.add(act("Confiscate all", "gold_block", Tone.SEVERE, "confiscate",
                 "Takes everything: wallet, checking and savings, into the server's bank.\nBelow Senior Admin only the wallet, and it goes to you"
-                        + "\nClick: shows the amounts and asks first"));
+                        + "\nClick: takes it at once, without asking"));
         entries.add(act("Share their coins", "sunflower", Tone.STRONG, "sharecoins",
                 "Takes all coins in " + p + "'s wallet, checks that it's at 0, then pays everyone online with one /wildcard"
                         + "\nClick: shows the amounts and asks first"));

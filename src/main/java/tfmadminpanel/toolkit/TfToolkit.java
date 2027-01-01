@@ -299,6 +299,10 @@ final class TfToolkit {
                             click("chat: 3", "wait 1s", "chat: 2", "wait 1s", "chat: 1", "wait 1s", "chat: Go!")),
                     tool("poppy", "Welcome", "Says hi in chat", hit("chat: Welcome, {player}!"))),
 
+            section("Pickpocket", 0xFFB300, "yellow",
+                    pickpocket("iron_nugget", "1"), pickpocket("gold_nugget", "10"), pickpocket("gold_ingot", "25"), pickpocket("gold_block", "100"),
+                    pickpocket("bundle", "all")),
+
             section("Fun", 0xD81B60, "pink",
                     tool("diamond_sword", "Instakill Sword", "One hit, whatever they wear", hit("/kill {player}")),
                     tool("firework_rocket", "To the Moon", "Launches them, hit again to let them down", hit("/orbit {player}")),
@@ -356,6 +360,13 @@ final class TfToolkit {
         return new Tool(item, name, about, List.of(does));
     }
 
+    /** Takes coins from a player's wallet into yours. */
+    private static Tool pickpocket(String item, String coins) {
+        boolean all = coins.equals("all");
+        return tool(item, "Pickpocket " + coins.toUpperCase(java.util.Locale.ROOT), all ? "Their whole wallet goes into yours" : "From their wallet into yours, or what's left if they have less",
+                touch("@pickpocket " + coins + " {player}"));
+    }
+
     private static Does hit(String... actions) {
         return new Does("Hit a player", List.of("hit_player"), "any", false, List.of(actions));
     }
@@ -400,6 +411,7 @@ final class TfToolkit {
         String text = action.replace("{player}", "<player>").replace("{self}", "<you>").replace("{target}", "<last target>").replace("{random}", "<someone random>")
                 .replace("{reason}", "<reason>").replace("{entity}", "<mob>").replace("{ip}", "<their IP>").replace("{range24}", "<their /24 range>")
                 .replace("{uuid}", "<UUID>");
+        if (text.startsWith("@pickpocket ")) return text.contains(" all ") ? "take all coins in their wallet" : "take " + text.split(" ")[1] + (text.contains(" 1 ") ? " coin" : " coins");
         if (text.startsWith("@copy ")) return "copy " + text.substring(6);
         return text.startsWith("chat: ") ? "say \"" + text.substring(6) + "\"" : text;
     }

@@ -174,6 +174,8 @@ public final class ChatMenuActions {
             case "clear" -> PunishmentLog.clear(p);
             case "sharecoins" -> CoinShare.start(p);
             case "confiscate" -> Confiscate.start(p);
+            case "confiscatewin" -> CoinGrab.win(line.clean(), false);
+            case "sharewin" -> CoinGrab.win(line.clean(), true);
             case "undo" -> BanUndo.undo(mc, null);
             case "tellraw" -> copyTellraw(mc, false);
             case "tellrawfull" -> copyTellraw(mc, true);

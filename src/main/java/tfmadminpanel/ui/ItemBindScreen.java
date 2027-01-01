@@ -59,6 +59,8 @@ public class ItemBindScreen extends CompatScreen {
             new Template("Teleport to player", Bind.of(Trigger.USE_PLAYER, "/tpo {player}")),
             new Template("Open inventory", Bind.of(Trigger.USE_PLAYER, "/openinv {player}")),
             new Template("Look up all their IPs", Bind.of(Trigger.USE_PLAYER, "@smartph")),
+            new Template("Pickpocket 10 coins", Bind.of(Trigger.HIT_PLAYER, "@pickpocket 10 {player}")),
+            new Template("Pickpocket the whole wallet", Bind.of(Trigger.HIT_PLAYER, "@pickpocket all {player}")),
             new Template("Remove mob", Bind.of(Trigger.HIT_ENTITY, "/kill {uuid}")),
             new Template("Teleport to block", Bind.of(Trigger.USE_BLOCK, "/tppos {bx} {by} {bz}")),
             new Template("Copy block position", Bind.of(Trigger.HIT_BLOCK, "@copy {bx} {by} {bz}")),

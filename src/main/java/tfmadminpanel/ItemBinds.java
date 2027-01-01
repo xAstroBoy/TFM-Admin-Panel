@@ -802,6 +802,7 @@ public final class ItemBinds {
             case "@smartalts" -> SmartPhLookup.runAlts(argument);
             case "@iplookup" -> IpLookupService.lookupPlayerOrIp(argument);
             case "@ck" -> CreativeKillCheck.check(argument);
+            case "@pickpocket" -> CoinGrab.pick(argument);
             case "@copy" -> {
                 mc.keyboardHandler.setClipboard(argument);
                 overlay(mc.player, "Copied " + argument, ChatFormatting.AQUA);

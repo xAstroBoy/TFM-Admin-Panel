@@ -1182,10 +1182,10 @@ public class AdminPanelScreen extends CompatScreen {
     /** "SrA" is on what the server only lets Senior Admins do, which is all of "/economy". */
     private void buildCoinsTab(int x, int y, int w, int h) {
         int half = (w - 4) / 2;
-        // These two count the coins and ask, whatever AutoSend says.
+        // Runs at once, whatever AutoSend says.
         addRenderableWidget(PanelButton.of(x, y, half, 18, Component.literal("Confiscate All"), () -> takeCoins(() -> Confiscate.start(AdminPresets.targetPlayer))).danger(true))
                 .setTooltip(Tooltip.create(Component.literal("Takes all of the target's coins: wallet, checking and savings, into the server's bank. "
-                        + "Shows the amounts and asks first.\n\nBelow Senior Admin only the wallet, and it goes to you.\n\n"
+                        + "Does it at once, without asking.\n\nBelow Senior Admin only the wallet, and it goes to you.\n\n"
                         + "Offline: the server can't do it, so they go on the waiting list and you get a button when they're back.")));
         int waiting = AdminPresets.get().confiscateLater.size();
         addRenderableWidget(PanelButton.of(x + half + 4, y, w - half - 4, 18, Component.literal("Waiting List: " + waiting), () -> takeCoins(Confiscate::showList)).selected(waiting > 0))

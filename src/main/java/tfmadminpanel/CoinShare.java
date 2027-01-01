@@ -49,7 +49,7 @@ public final class CoinShare {
     /** Reads the balance and then asks, with the amounts. Nothing is paid without a yes. */
     public static void start(String target) {
         Minecraft mc = Minecraft.getInstance();
-        if (Confiscate.busy()) {
+        if (Confiscate.busy() || CoinGrab.busy()) {
             say(mc, "Still busy with someone else's coins", ChatFormatting.RED);
             return;
         }
@@ -154,7 +154,7 @@ public final class CoinShare {
     public static void startOwn(long suggested, String nothingTo) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        if (busy() || Confiscate.busy()) {
+        if (busy() || Confiscate.busy() || CoinGrab.busy()) {
             say(mc, "Still busy with other coins, try again in a moment", ChatFormatting.RED);
             return;
         }
@@ -324,7 +324,7 @@ public final class CoinShare {
     }
 
     /** Everyone online but the one who pays, as the server lets nobody pay themselves. */
-    private static int others(Minecraft mc, String payer) {
+    static int others(Minecraft mc, String payer) {
         if (mc.getConnection() == null) return 0;
         return (int) mc.getConnection().getOnlinePlayers().stream()
                 .map(info -> info.getProfile().name())

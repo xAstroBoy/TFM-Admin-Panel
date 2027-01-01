@@ -2,7 +2,6 @@ package tfmadminpanel;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.ClickEvent;
@@ -17,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +35,9 @@ public final class Confiscate {
     private static final Pattern ACCOUNTS = Pattern.compile("(\\w{1,16}) has " + NUMBER + " coins in their wallet, " + NUMBER + " in checking, and " + NUMBER + " in savings\\.");
     private static final Pattern NAME = Pattern.compile("\\w{1,16}");
     /** What the buttons in chat run. It never gets to the server, see {@link #click}. */
-    private static final String TAKE = "/tfmpanel confiscate ", FORGET = "/tfmpanel forget ", SHARE = "/tfmpanel share ";
+    private static final String CONFISCATE = "/tfmpanel confiscate ", FORGET = "/tfmpanel forget ", SHARE = "/tfmpanel share ";
+    /** Taking coins asks nothing, so only buttons made here since the game started do it, not one somebody hides in a message. */
+    private static final String TAKE = CONFISCATE + UUID.randomUUID() + " ";
     private static final long ANSWER_MS = 10_000;
     private static final int LOOK_TICKS = 40;
 
@@ -45,7 +47,7 @@ public final class Confiscate {
         }
     }
 
-    /** Whose coins are being counted before the question. */
+    /** Whose coins are being counted for the first time, which also shows if the server lets you use /economy. */
     private static @Nullable PlayerInfo counting;
     /** If the server refused /economy, so it's about the wallet only. */
     private static boolean walletOnly;
@@ -64,14 +66,14 @@ public final class Confiscate {
         });
     }
 
-    /** Counts the coins and then asks. Someone who's offline goes on the list. */
+    /** Takes the coins at once. Someone who's offline goes on the list. */
     public static void start(String target) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !NAME.matcher(target).matches()) {
             say(mc, "Pick a player first", ChatFormatting.RED);
             return;
         }
-        if (job != null || counting != null || CoinShare.busy()) {
+        if (job != null || counting != null || CoinShare.busy() || CoinGrab.busy()) {
             say(mc, "Still busy with someone else's coins", ChatFormatting.RED);
             return;
         }
@@ -119,7 +121,7 @@ public final class Confiscate {
         say(mc, "Coins to take once they're online:", ChatFormatting.GOLD);
         for (String player : list) {
             MutableComponent line = Component.literal("  " + player).withStyle(ChatFormatting.WHITE);
-            if (online(mc, player) != null) line.append(button(" [Confiscate]", TAKE + player, ChatFormatting.RED, "Counts their coins, then asks"));
+            if (online(mc, player) != null) line.append(button(" [Confiscate]", TAKE + player, ChatFormatting.RED, "Takes them at once, without asking"));
             mc.player.sendSystemMessage(line.append(button(" [Forget]", FORGET + player, ChatFormatting.GRAY, "Takes " + player + " off the list")));
         }
     }
@@ -132,7 +134,7 @@ public final class Confiscate {
             if (online(mc, player) == null) ANNOUNCED.remove(key);
             else if (ANNOUNCED.add(key)) {
                 mc.player.sendSystemMessage(Component.literal(player + " is online. Take their coins?").withStyle(ChatFormatting.GOLD)
-                        .append(button(" [Confiscate]", TAKE + player, ChatFormatting.RED, "Counts their coins, then asks"))
+                        .append(button(" [Confiscate]", TAKE + player, ChatFormatting.RED, "Takes them at once, without asking"))
                         .append(button(" [Forget]", FORGET + player, ChatFormatting.GRAY, "Takes " + player + " off the list")));
             }
         }
@@ -143,12 +145,16 @@ public final class Confiscate {
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
     }
 
-    /** A click in chat. Anyone could hide one in a message, but all it does is ask. False leaves it to the game. */
+    /** A click in chat. False leaves it to the game. */
     public static boolean click(ClickEvent event) {
         if (!(event instanceof ClickEvent.RunCommand run)) return false;
         String command = run.command();
         if (command.startsWith(TAKE)) {
             start(command.substring(TAKE.length()));
+            return true;
+        }
+        if (command.startsWith(CONFISCATE)) {
+            say(Minecraft.getInstance(), "That button is from before you restarted the game. Use the waiting list in the Coins tab.", ChatFormatting.YELLOW);
             return true;
         }
         if (command.startsWith(SHARE)) {
@@ -229,34 +235,13 @@ public final class Confiscate {
             say(mc, player + (walletOnly ? "'s wallet is empty. Only Senior Admins can look into their bank accounts." : " has no coins at all."), ChatFormatting.YELLOW);
             return;
         }
-        ask(mc, info, found, walletOnly);
+        // No question, the user finds those too slow. This line is the first count.
+        job = new Job(found.player(), info.getProfile().id().toString(), walletOnly ? mc.player.getScoreboardName() : null);
+        String command = job.next(line);
+        if (command != null) send(command);
     }
 
-    private static void ask(Minecraft mc, PlayerInfo info, Accounts found, boolean walletOnly) {
-        String player = found.player();
-        String me = mc.player.getScoreboardName();
-        String text = walletOnly
-                ? String.format(Locale.ROOT, "%,d coins in the wallet. They go to YOUR wallet, as only Senior Admins can put them in the bank.\nChecking and savings stay: your rank can't see or take those.\n\n", found.wallet())
-                : String.format(Locale.ROOT, "%,d coins: %,d in the wallet, %,d in checking and %,d in savings.\nAll of it goes to the server's bank, and everyone sees that you did it.\n\n",
-                        found.total(), found.wallet(), found.checking(), found.savings());
-        ConfirmScreen ask = new ConfirmScreen(yes -> {
-            mc.gui.setScreen(null);
-            if (!yes) {
-                say(mc, "Cancelled, nothing was taken", ChatFormatting.GRAY);
-                return;
-            }
-            job = new Job(player, info.getProfile().id().toString(), walletOnly ? me : null);
-            // Once more, as they may have spent or won some since the question.
-            send(job.count());
-        }, Component.literal("Take all of " + player + "'s coins?").withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
-                Component.literal(text).append(Component.literal("Only the bank or you can give them back.").withStyle(ChatFormatting.RED)),
-                Component.literal("Take the coins"), Component.literal("Cancel"));
-        mc.gui.setScreen(ask);
-        // A second in which nothing can be clicked, so a double click doesn't answer it.
-        ask.setDelay(20);
-    }
-
-    /** What happens after the yes, from one line of the server to the next. */
+    /** What happens with the coins, from one line of the server to the next. */
     static final class Job {
         private enum Step {
             COUNT, SAVINGS, TAKE
@@ -345,7 +330,7 @@ public final class Confiscate {
         }
     }
 
-    private static boolean refused(String line) {
+    static boolean refused(String line) {
         return line.startsWith("You do not have permission") || line.startsWith("Unknown or incomplete command");
     }
 
